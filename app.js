@@ -4397,75 +4397,8 @@ function renderWishlistItemCard(p) {
 
         ${summary.cart.length === 0 ? `
           <div class="ram-card p-6 sm:p-10 text-center flex flex-col items-center gap-3.5 bg-white border border-[#e4e0d8] rounded-2xl shadow-xs">
-            <div class="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center lottie-anim-float">
-              <svg class="w-full h-full drop-shadow-sm" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Transparent resin keepsake tray with gold detailing">
-                <defs>
-                  <filter id="bag-tray-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.10" />
-                  </filter>
-                  <linearGradient id="bag-gold-rim" x1="12" y1="24" x2="108" y2="92" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#e8ca78" />
-                    <stop offset="25%" stop-color="#fff4d1" />
-                    <stop offset="50%" stop-color="#c59b27" />
-                    <stop offset="75%" stop-color="#f5e3ad" />
-                    <stop offset="100%" stop-color="#805914" />
-                  </linearGradient>
-                  <linearGradient id="bag-handle-gold" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#fff2cc" />
-                    <stop offset="45%" stop-color="#c59b27" />
-                    <stop offset="100%" stop-color="#734e0f" />
-                  </linearGradient>
-                  <linearGradient id="bag-resin-glass" x1="18" y1="34" x2="102" y2="88" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88" />
-                    <stop offset="30%" stop-color="#faf7f0" stop-opacity="0.45" />
-                    <stop offset="65%" stop-color="#ece2cf" stop-opacity="0.55" />
-                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0.80" />
-                  </linearGradient>
-                  <linearGradient id="bag-resin-wall" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#dfd6c5" stop-opacity="0.6" />
-                    <stop offset="100%" stop-color="#b6a68e" stop-opacity="0.75" />
-                  </linearGradient>
-                  <linearGradient id="bag-gloss-streak" x1="20" y1="38" x2="90" y2="82" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85" />
-                    <stop offset="35%" stop-color="#ffffff" stop-opacity="0.25" />
-                    <stop offset="65%" stop-color="#ffffff" stop-opacity="0.0" />
-                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0.25" />
-                  </linearGradient>
-                </defs>
-                <ellipse cx="60" cy="94" rx="46" ry="11" fill="#0f172a" fill-opacity="0.07" filter="blur(5px)" />
-                <ellipse cx="60" cy="91" rx="40" ry="7" fill="#0f172a" fill-opacity="0.10" filter="blur(2.5px)" />
-                <g filter="url(#bag-tray-shadow)">
-                  <path d="M16 52 L32 40 L88 40 L104 52 L104 76 L88 88 L32 88 L16 76 Z" fill="url(#bag-resin-wall)" stroke="url(#bag-gold-rim)" stroke-width="1.6" stroke-linejoin="round" />
-                  <path d="M16 76 L32 88 L88 88 L104 76 L104 79 L88 91 L32 91 L16 79 Z" fill="#947321" stroke="url(#bag-gold-rim)" stroke-width="0.8" stroke-linejoin="round" />
-                  <path d="M18.5 53 L33 42 L87 42 L101.5 53 L101.5 75 L87 86 L33 86 L18.5 75 Z" fill="url(#bag-resin-glass)" />
-                  <path d="M18.5 53 L34 57 L86 57 L101.5 53" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.85" fill="none" />
-                  <path d="M34 57 L34 81 L18.5 75" stroke="#ffffff" stroke-width="0.9" stroke-opacity="0.55" fill="none" />
-                  <path d="M86 57 L86 81 L101.5 75" stroke="#a3822d" stroke-width="0.9" stroke-opacity="0.45" fill="none" />
-                  <path d="M34 81 L86 81 L87 86 L33 86 Z" fill="#cfc2ac" fill-opacity="0.4" />
-                  <path d="M40 65 L43 62 L46 66 L42 68 Z" fill="#e5c158" fill-opacity="0.95" />
-                  <path d="M52 73 L55 71 L54 75 Z" fill="#c59b27" fill-opacity="0.85" />
-                  <path d="M78 61 L82 59 L83 63 L80 64 Z" fill="#fdf2cb" fill-opacity="0.95" />
-                  <path d="M70 75 L74 74 L73 78 Z" fill="#c59b27" fill-opacity="0.85" />
-                  <circle cx="60" cy="68" r="1.5" fill="#fdf2cb" fill-opacity="0.95" />
-                  <circle cx="48" cy="54" r="1" fill="#e5c158" fill-opacity="0.85" />
-                  <circle cx="68" cy="62" r="1.2" fill="#c59b27" fill-opacity="0.8" />
-                  <circle cx="82" cy="72" r="1" fill="#fef5d6" fill-opacity="0.9" />
-                  <path d="M22 54 L34 44 L76 44 L54 84 L34 84 Z" fill="url(#bag-gloss-streak)" opacity="0.7" />
-                  <line x1="33" y1="40.5" x2="87" y2="40.5" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-opacity="0.95" />
-                  <line x1="16.5" y1="52.5" x2="32.5" y2="40.5" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" stroke-opacity="0.9" />
-                  <line x1="33" y1="88" x2="87" y2="88" stroke="#fef5d6" stroke-width="0.9" stroke-opacity="0.7" />
-                  <g>
-                    <path d="M8 63 C8 56, 13 52, 20 56 L20 58.5 C15 56, 11.5 58.5, 11.5 63 C11.5 67.5, 15 70, 20 67.5 L20 70 C13 74, 8 70, 8 63 Z" fill="url(#bag-handle-gold)" stroke="#805914" stroke-width="0.4" />
-                    <circle cx="19.5" cy="57" r="1.8" fill="#fff4d1" stroke="#734e0f" stroke-width="0.5" />
-                    <circle cx="19.5" cy="69" r="1.8" fill="#fff4d1" stroke="#734e0f" stroke-width="0.5" />
-                  </g>
-                  <g>
-                    <path d="M112 63 C112 56, 107 52, 100 56 L100 58.5 C105 56, 108.5 58.5, 108.5 63 C108.5 67.5, 105 70, 100 67.5 L100 70 C107 74, 112 70, 112 63 Z" fill="url(#bag-handle-gold)" stroke="#805914" stroke-width="0.4" />
-                    <circle cx="100.5" cy="57" r="1.8" fill="#fff4d1" stroke="#734e0f" stroke-width="0.5" />
-                    <circle cx="100.5" cy="69" r="1.8" fill="#fff4d1" stroke="#734e0f" stroke-width="0.5" />
-                  </g>
-                </g>
-              </svg>
+            <div class="relative w-40 h-28 sm:w-48 sm:h-32 flex items-center justify-center lottie-anim-float">
+              <img src="./empty-cart-vk.jpg" alt="Empty golden shopping cart with Vistāra Krafts VK tag" class="w-full h-full object-contain mix-blend-multiply select-none" loading="eager" decoding="async" />
             </div>
             <div class="space-y-1 max-w-sm">
               <h2 class="font-headline-sm text-lg sm:text-2xl text-primary font-bold tracking-tight">Your Bag is Empty</h2>
@@ -4854,75 +4787,8 @@ function renderWishlistItemCard(p) {
         <!-- Orders List or Empty State -->
         ${filteredOrders.length === 0 ? `
           <div class="rounded-2xl border border-[#e4e0d8] bg-white p-8 sm:p-12 text-center flex flex-col items-center gap-3.5 shadow-xs">
-            <div class="w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center relative mb-1">
-              <svg class="w-full h-full drop-shadow-sm" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Premium ivory keepsake box with gold accents and navy satin ribbon">
-                <defs>
-                  <filter id="orders-box-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.14" />
-                  </filter>
-                  <linearGradient id="order-box-lid" x1="60" y1="28" x2="60" y2="65" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#ffffff" />
-                    <stop offset="55%" stop-color="#fbf9f5" />
-                    <stop offset="100%" stop-color="#f0ece2" />
-                  </linearGradient>
-                  <linearGradient id="order-box-left" x1="16" y1="50" x2="60" y2="92" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#eee8dc" />
-                    <stop offset="100%" stop-color="#ded5c4" />
-                  </linearGradient>
-                  <linearGradient id="order-box-right" x1="60" y1="65" x2="104" y2="88" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#ded5c4" />
-                    <stop offset="100%" stop-color="#c6b8a1" />
-                  </linearGradient>
-                  <linearGradient id="order-pinstripe-gold" x1="24" y1="35" x2="96" y2="58" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#e8ca78" />
-                    <stop offset="50%" stop-color="#fff4d1" />
-                    <stop offset="100%" stop-color="#a67c1e" />
-                  </linearGradient>
-                  <linearGradient id="order-ribbon-top" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#122a45" />
-                    <stop offset="45%" stop-color="#244b7a" />
-                    <stop offset="100%" stop-color="#081728" />
-                  </linearGradient>
-                  <linearGradient id="order-ribbon-side" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#18365c" />
-                    <stop offset="100%" stop-color="#091829" />
-                  </linearGradient>
-                  <linearGradient id="order-ribbon-bow" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#2c578c" />
-                    <stop offset="50%" stop-color="#163457" />
-                    <stop offset="100%" stop-color="#081525" />
-                  </linearGradient>
-                  <linearGradient id="order-gold-seal" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#fff1c7" />
-                    <stop offset="50%" stop-color="#c59b27" />
-                    <stop offset="100%" stop-color="#734e0f" />
-                  </linearGradient>
-                </defs>
-                <ellipse cx="60" cy="98" rx="46" ry="12" fill="#0f172a" fill-opacity="0.08" filter="blur(6px)" />
-                <polygon points="14,70 60,96 106,70 60,84" fill="#0f172a" fill-opacity="0.10" filter="blur(2.5px)" />
-                <g filter="url(#orders-box-shadow)">
-                  <polygon points="20,53 60,73 60,95 20,74" fill="url(#order-box-left)" />
-                  <polygon points="60,73 100,53 100,74 60,95" fill="url(#order-box-right)" />
-                  <polygon points="17,50 60,71 60,75 17,54" fill="#ddd4c4" />
-                  <polygon points="60,71 103,50 103,54 60,75" fill="#beaf96" />
-                  <polygon points="60,29 103,50 60,71 17,50" fill="url(#order-box-lid)" stroke="#ffffff" stroke-width="0.9" />
-                  <polygon points="60,34 96,50 60,66 24,50" fill="none" stroke="url(#order-pinstripe-gold)" stroke-width="1.3" stroke-linejoin="round" />
-                  <polygon points="36,41 43,37.5 84,60 77,63.5" fill="url(#order-ribbon-top)" />
-                  <polygon points="56.5,30.5 63.5,30.5 63.5,69.5 56.5,69.5" fill="url(#order-ribbon-top)" />
-                  <polygon points="56.5,71 63.5,71 63.5,95 56.5,95" fill="url(#order-ribbon-side)" />
-                  <line x1="58.2" y1="32" x2="58.2" y2="69" stroke="#ffffff" stroke-width="0.8" stroke-opacity="0.45" />
-                  <path d="M57 51 C48 42, 36 44, 39 51 C40 55, 48 55, 57 52 Z" fill="url(#order-ribbon-bow)" stroke="#122a45" stroke-width="0.5" />
-                  <path d="M41 47 C46 45, 53 48, 56 51" stroke="#487bb0" stroke-width="0.9" stroke-linecap="round" fill="none" />
-                  <path d="M63 51 C72 42, 84 44, 81 51 C80 55, 72 55, 63 52 Z" fill="url(#order-ribbon-bow)" stroke="#122a45" stroke-width="0.5" />
-                  <path d="M79 47 C74 45, 67 48, 64 51" stroke="#487bb0" stroke-width="0.9" stroke-linecap="round" fill="none" />
-                  <ellipse cx="60" cy="51.5" rx="4" ry="3.5" fill="#1b3b63" stroke="#0d1f33" stroke-width="0.5" />
-                  <circle cx="59.3" cy="50.3" r="1.2" fill="#ffffff" fill-opacity="0.55" />
-                  <path d="M57 53 C53 60, 46 67, 43 73 L47 72 L49 75 C51 69, 57 60, 58 53 Z" fill="url(#order-ribbon-side)" />
-                  <path d="M63 53 C67 60, 74 68, 78 74 L75 72 L73 75 C70 68, 65 60, 62 53 Z" fill="url(#order-ribbon-side)" />
-                  <circle cx="60" cy="58" r="3.2" fill="url(#order-gold-seal)" stroke="#734e0f" stroke-width="0.4" />
-                  <circle cx="59.1" cy="57.1" r="0.9" fill="#ffffff" fill-opacity="0.8" />
-                </g>
-              </svg>
+            <div class="w-36 h-32 sm:w-40 sm:h-36 flex items-center justify-center relative mb-1">
+              <img src="./empty-orders-vk.jpg" alt="Empty open keepsake parcel box with Vistāra Krafts VK emblem" class="w-full h-full object-contain mix-blend-multiply select-none" loading="eager" decoding="async" />
             </div>
             <h2 class="text-lg sm:text-xl font-bold text-primary">${allOrders.length === 0 ? 'Your Orders &amp; Keepsakes' : 'No Matching Orders Found'}</h2>
             <p class="text-xs sm:text-sm text-on-surface-variant max-w-md leading-relaxed">${allOrders.length === 0 ? 'When you place an order, live crafting stages, silica dehydration updates, and courier express tracking appear right here.' : 'No orders matched your search query. Try clearing your search.'}</p>

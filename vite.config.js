@@ -20,6 +20,8 @@ const STATIC_ASSETS = [
   'tokens.css',
   'tailwind.min.css',
   'vistara-krafts-logo.jpg',
+  'empty-cart-vk.jpg',
+  'empty-orders-vk.jpg',
   'robots.txt',
   'sitemap.xml',
   'llms.txt',
