@@ -2979,7 +2979,7 @@
   </aside>
 
   <!-- Top Pan-India Logistics & Vistāra Krafts Ribbon -->
-  <header class="sticky top-0 w-full min-w-0 z-40 bg-surface/95 backdrop-blur-xl border-b border-[#e4e0d8] shadow-2xs max-w-full overflow-x-clip">
+  <header class="sticky top-0 w-full min-w-0 z-40 vk-frosted-header max-w-full overflow-x-clip">
     <aside id="top-announcement-bar" aria-label="Highlights" class="w-full min-w-0 bg-[#241a15] text-[#fbf8f2] px-2 sm:px-4 py-1 text-center text-[10px] sm:text-[11px] font-label-sm tracking-wide flex items-center justify-between gap-2 overflow-hidden border-b border-[#3d2c23]">
       <div class="flex items-center gap-1.5 z-10 shrink-0 bg-[#160f0c] text-[#ffd79b] px-2 py-0.5 rounded-full border border-[#ffd79b]/25 shadow-2xs font-bold text-[9px] sm:text-[9.5px] uppercase tracking-wider">
         <span class="w-1.5 h-1.5 rounded-full bg-[#ffdeae] animate-pulse shrink-0"></span>
@@ -3260,27 +3260,9 @@
     </div>
   </footer>
 
-  <!-- Mobile Fixed Bottom Tab Navigation Bar (Thumb Law & High-Contrast Touch Optimization) -->
-  <nav aria-label="Mobile Bottom Navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-50 pb-safe bg-white/95 backdrop-blur-2xl border-t border-[#e4e0d8] shadow-[0_-4px_20px_rgba(3,26,56,0.08)] max-w-full overflow-x-clip">
-    <div class="flex justify-around items-center h-16 sm:h-18 px-1.5 max-w-full">
-      <button type="button" data-nav-route="home" onclick="window.navigateTo('home')" class="bottom-tab-item flex-1 min-w-0 max-w-[96px] flex flex-col items-center justify-center h-14 sm:h-15 text-primary font-bold rounded-2xl cursor-pointer transition-all duration-200 active:scale-95 py-1">
-        <span class="material-symbols-outlined text-[26px] leading-none" aria-hidden="true">storefront</span>
-        <span class="text-[11px] font-semibold mt-1 truncate max-w-full px-0.5 leading-none">Home</span>
-      </button>
-      <button type="button" data-nav-route="catalog" onclick="window.navigateTo('catalog', 'all')" class="bottom-tab-item flex-1 min-w-0 max-w-[96px] flex flex-col items-center justify-center h-14 sm:h-15 text-on-surface-variant font-medium rounded-2xl cursor-pointer transition-all duration-200 active:scale-95 py-1">
-        <span class="material-symbols-outlined text-[26px] leading-none" aria-hidden="true">grid_view</span>
-        <span class="text-[11px] font-semibold mt-1 truncate max-w-full px-0.5 leading-none">Catalogue</span>
-      </button>
-      <button type="button" data-nav-route="orders" onclick="window.navigateTo('orders')" class="bottom-tab-item flex-1 min-w-0 max-w-[96px] flex flex-col items-center justify-center h-14 sm:h-15 text-on-surface-variant font-medium rounded-2xl cursor-pointer transition-all duration-200 active:scale-95 py-1">
-        <span class="material-symbols-outlined text-[26px] leading-none text-secondary" aria-hidden="true">package_2</span>
-        <span class="text-[11px] font-semibold mt-1 truncate max-w-full px-0.5 leading-none">Orders</span>
-      </button>
-      <button type="button" data-nav-route="cart" onclick="window.navigateTo('cart')" class="bottom-tab-item relative flex-1 min-w-0 max-w-[96px] flex flex-col items-center justify-center h-14 sm:h-15 text-on-surface-variant font-medium rounded-2xl cursor-pointer transition-all duration-200 active:scale-95 py-1">
-        <span class="material-symbols-outlined text-[26px] leading-none" aria-hidden="true">shopping_bag</span>
-        <span class="text-[11px] font-semibold mt-1 truncate max-w-full px-0.5 leading-none">Bag</span>
-        <span class="js-cart-badge hidden absolute top-1.5 right-3 sm:right-6 min-w-[18px] h-[18px] px-1 bg-[#9e3322] text-white rounded-full font-spec-numeral text-[10px] font-bold flex items-center justify-center border-2 border-white shadow-xs">0</span>
-      </button>
-    </div>
+  <!-- Mobile Fixed Bottom Tab Navigation Bar (Liquid Glass Tab Bar) -->
+  <nav aria-label="Mobile Bottom Navigation" class="lg:hidden fixed bottom-3 inset-x-0 z-50 px-3 pb-safe pointer-events-none flex justify-center">
+    <div id="mobile-liquid-glass-nav-root" class="pointer-events-auto w-full max-w-[450px] flex justify-center"></div>
   </nav>
 
   <!-- =====================================================================
@@ -4693,5 +4675,6 @@
   <script src="./analytics.js?v=20261106_01" defer></script>
   <script src="./store-bridge.js?v=20261120_02" defer></script>
   <script src="./app.js?v=20261120_02" defer></script>
+  <script type="module" src="./src/mobile-nav-mount.tsx"></script>
 </body>
 </html>

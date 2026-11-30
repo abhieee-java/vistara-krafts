@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 import createOrderHandler from './api/create-order.js';
 import verifyPaymentHandler from './api/verify-payment.js';
 import webhookHandler from './api/razorpay-webhook.js';
@@ -105,7 +106,13 @@ export default defineConfig({
     }
   },
   envPrefix: ['VITE_', 'SUPABASE_', 'CLOUDINARY_'],
+  resolve: {
+    alias: {
+      '@': path.resolve(process.cwd(), '.')
+    }
+  },
   plugins: [
+    react(),
     apiMiddlewarePlugin(),
     {
       name: 'copy-vistara-static-runtime',

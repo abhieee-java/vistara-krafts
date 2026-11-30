@@ -704,6 +704,9 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
         el.classList.add('badge-pop');
       }
     });
+    try {
+      window.dispatchEvent(new CustomEvent('vk-ui-updated'));
+    } catch (_e) {}
     document.querySelectorAll('.js-wishlist-badge').forEach(el => {
       const prevCount = parseInt(el.textContent, 10) || 0;
       el.textContent = wishlist.length;
@@ -1104,6 +1107,9 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
 
   function updateNavHighlight() {
     const active = AppState.currentRoute;
+    try {
+      window.dispatchEvent(new CustomEvent('vk-route-change', { detail: { route: active } }));
+    } catch (_e) {}
     document.querySelectorAll('[data-nav-route]').forEach(btn => {
       const r = btn.getAttribute('data-nav-route');
       const isCurrent = (r === active) || 

@@ -1768,3 +1768,71 @@ ascii-art {
     grid-column: span 1 / span 1 !important;
   }
 }
+
+/* ==========================================================================
+   Vistāra Krafts Frosted Glass Surfaces (Header & Floating Bottom Nav Only)
+   GPU-optimized, WCAG-contrast-safe, with @supports fallback
+   ========================================================================== */
+.vk-frosted-header {
+  /* Fallback for browsers without backdrop-filter support */
+  background-color: rgba(250, 248, 245, 0.96);
+  border-bottom: 1px solid rgba(228, 224, 216, 0.85);
+  box-shadow:
+    0 4px 20px -6px rgba(3, 26, 56, 0.08),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.55);
+  transition:
+    background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateZ(0);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .vk-frosted-header {
+    background-color: rgba(250, 248, 245, 0.74);
+    -webkit-backdrop-filter: blur(14px) saturate(145%);
+    backdrop-filter: blur(14px) saturate(145%);
+  }
+}
+
+.vk-frosted-bottom-bar {
+  /* Fallback for browsers without backdrop-filter support */
+  background: linear-gradient(
+    180deg,
+    rgba(250, 248, 245, 0.97) 0%,
+    rgba(250, 248, 245, 0.94) 100%
+  );
+  border: 1px solid rgba(228, 224, 216, 0.82);
+  box-shadow:
+    0 12px 32px -10px rgba(3, 26, 56, 0.20),
+    0 2px 8px rgba(3, 26, 56, 0.08),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.55);
+  transition:
+    background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateZ(0);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .vk-frosted-bottom-bar {
+    background: linear-gradient(
+      180deg,
+      rgba(250, 248, 245, 0.76) 0%,
+      rgba(255, 255, 255, 0.62) 55%,
+      rgba(250, 248, 245, 0.70) 100%
+    );
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    backdrop-filter: blur(16px) saturate(150%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .vk-frosted-header,
+  .vk-frosted-bottom-bar {
+    background: rgba(250, 248, 245, 0.98) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}

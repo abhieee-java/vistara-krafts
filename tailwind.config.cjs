@@ -5,7 +5,9 @@ module.exports = {
     './app.js',
     './store-bridge.js',
     './privacy.html',
-    './terms.html'
+    './terms.html',
+    './components/**/*.{ts,tsx}',
+    './src/**/*.{ts,tsx}'
   ],
   darkMode: 'class',
   theme: {
