@@ -113,7 +113,7 @@ test('Cart Quantity Zero-Refresh & Luxury Wishlist Suite', async (t) => {
       'index.html footer must embed the balloon-valley-sunrise ASCII art piece'
     );
     assert.ok(
-      indexHtmlContent.includes('Atelier Sunrise') && indexHtmlContent.includes('Guwahati, Assam'),
+      indexHtmlContent.includes('Studio Sunrise') && indexHtmlContent.includes('Guwahati, Assam'),
       'Footer must provide real accompanying heading and text next to the ASCII art'
     );
 

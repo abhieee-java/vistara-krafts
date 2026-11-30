@@ -2273,172 +2273,13 @@
   <noscript><img height="1" width="1" style="display:none" alt="Meta Pixel" src="https://www.facebook.com/tr?id=1183595563273188&amp;ev=PageView&amp;noscript=1" /></noscript>
   <a href="#app-view-root" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-white focus:rounded-md focus:shadow-lg">Skip to main content</a>
 
-  <!-- Vistāra Krafts (VK) Animated Vector Splash Screen -->
-  <div id="vkSplashContainer" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-surface/92 backdrop-blur-2xl transition-opacity duration-600 ease-out select-none cursor-pointer" onclick="window.dismissVkSplash()" role="dialog" aria-modal="true" aria-label="Vistāra Krafts Animated Splash Screen">
-    <div class="relative flex flex-col items-center justify-center text-center max-w-[90vw]" onclick="event.stopPropagation()">
-      <!-- Vistāra Krafts (VK) Transparent Vector Logo -->
-      <div id="vkLogoRoot" class="vk-emblem-container is-animated">
-        <svg id="vkSvgElement" class="vk-svg-canvas" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vistāra Krafts VK Logo">
-          <defs>
-            <!-- Deep Navy Textured Metallic Gradient matching original image -->
-            <linearGradient id="vkNavyGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop id="gradStop1" offset="0%" stop-color="#0d233a"></stop>
-              <stop id="gradStop2" offset="50%" stop-color="#183757"></stop>
-              <stop id="gradStop3" offset="100%" stop-color="#0a1c30"></stop>
-            </linearGradient>
-
-            <!-- Subtle Velvet Radial Sheen for Filled Triangles & Monogram -->
-            <radialGradient id="vkNavyVelvet" cx="45%" cy="40%" r="65%">
-              <stop id="velvetStop1" offset="0%" stop-color="#183757"></stop>
-              <stop id="velvetStop2" offset="55%" stop-color="#0d233a"></stop>
-              <stop id="velvetStop3" offset="100%" stop-color="#0a1c30"></stop>
-            </radialGradient>
-          </defs>
-
-          <!-- 1. UPRIGHT SQUARE & INTERNAL VERTICAL ARCHITECTURE -->
-          <g class="vk-square-group">
-            <!-- Outer Upright Square (296x296 centered at 300,300) -->
-            <rect class="vk-stroke vk-square-frame" x="152" y="152" width="296" height="296"></rect>
-
-            <!-- Left Inner Vertical Line (Runs from top edge y=152 down to bottom-left diamond edge y=404) -->
-            <line class="vk-stroke vk-inner-line" x1="194" y1="152" x2="194" y2="404"></line>
-
-            <!-- Right Inner Vertical Line (Runs from top-right diamond edge y=196 down to bottom edge y=448) -->
-            <line class="vk-stroke vk-inner-line" x1="406" y1="196" x2="406" y2="448"></line>
-          </g>
-
-          <!-- 2. 45-DEGREE INTERLOCKING DIAMOND & DIAGONAL BANDS -->
-          <g class="vk-diamond-group">
-            <!-- Outer Rotated Diamond Square (Vertices at 300,90 | 510,300 | 300,510 | 90,300) -->
-            <polygon class="vk-stroke vk-diamond-frame" points="300,90 510,300 300,510 90,300"></polygon>
-
-            <!-- Upper-Left Inner Diagonal Line (Starts on upper-right diamond edge at 329,119 and extends past left square edge to 133,315) -->
-            <line class="vk-stroke vk-inner-line" x1="329" y1="119" x2="133" y2="315"></line>
-
-            <!-- Lower-Right Inner Diagonal Line (Starts on lower-left diamond edge at 271,481 and extends past right square edge to 467,285) -->
-            <line class="vk-stroke vk-inner-line" x1="271" y1="481" x2="467" y2="285"></line>
-          </g>
-
-          <!-- 3. ALL 10 ARCHITECTURAL FILLED TRIANGLES (Exact Positions & Insets) -->
-          <g class="vk-triangles-layer">
-            <!-- Left Diamond Point Triangle -->
-            <polygon class="vk-tri tri-d1" points="107,300 140,267 140,333"></polygon>
-
-            <!-- Right Diamond Point Triangle -->
-            <polygon class="vk-tri tri-d1" points="493,300 460,267 460,333"></polygon>
-
-            <!-- Top Diamond Sub-Triangle (Resting above top horizontal square edge) -->
-            <polygon class="vk-tri tri-d2" points="329,130 309,144 349,144"></polygon>
-
-            <!-- Bottom Diamond Sub-Triangle (Resting below bottom horizontal square edge) -->
-            <polygon class="vk-tri tri-d2" points="271,470 251,456 291,456"></polygon>
-
-            <!-- Top-Right Upright Square Large Corner Triangle -->
-            <polygon class="vk-tri tri-d2" points="384,164 436,164 436,216"></polygon>
-
-            <!-- Bottom-Left Upright Square Large Corner Triangle -->
-            <polygon class="vk-tri tri-d2" points="164,384 164,436 216,436"></polygon>
-
-            <!-- Top-Left Outer Strip Small Corner Triangle -->
-            <polygon class="vk-tri tri-d3" points="163,163 183,163 163,183"></polygon>
-
-            <!-- Top-Left Inner Strip Small Corner Triangle -->
-            <polygon class="vk-tri tri-d4" points="204,163 222,163 204,181"></polygon>
-
-            <!-- Bottom-Right Outer Strip Small Corner Triangle -->
-            <polygon class="vk-tri tri-d3" points="437,437 417,437 437,417"></polygon>
-
-            <!-- Bottom-Right Inner Strip Small Corner Triangle -->
-            <polygon class="vk-tri tri-d4" points="396,437 378,437 396,419"></polygon>
-          </g>
-
-          <!-- 4. CENTRAL "VK" HIGH-CONTRAST LUXURY SERIF MONOGRAM (Pure Vector Paths) -->
-          <g class="vk-monogram-group">
-            <!-- Letter "V" with classic thick left diagonal, thin right diagonal, and bracketed top serifs -->
-            <path d="
-              M 192 246
-              L 241 246
-              L 241 251
-              C 231 251, 228 254, 232 264
-              L 260 331
-              L 286 265
-              C 290 255, 287 251, 276 251
-              L 276 246
-              L 309 246
-              L 309 251
-              C 299 251, 295 255, 290 267
-              L 256 355
-              L 246 355
-              L 206 263
-              C 202 254, 199 251, 192 251
-              Z
-            "></path>
-
-            <!-- Letter "K" with bold stem, refined upper diagonal arm, and sculpted lower serif leg -->
-            <path d="
-              M 301 350
-              C 309 350, 311 347, 311 338
-              L 311 263
-              C 311 254, 309 251, 301 251
-              L 301 246
-              L 351 246
-              L 351 251
-              C 342 251, 340 254, 340 263
-              L 340 298
-              L 378 262
-              C 384 256, 383 251, 373 251
-              L 373 246
-              L 409 246
-              L 409 251
-              C 399 251, 392 254, 383 263
-              L 360 285
-              L 399 339
-              C 405 347, 409 350, 416 350
-              L 416 355
-              L 368 355
-              L 368 350
-              C 376 350, 377 347, 372 340
-              L 343 299
-              L 340 302
-              L 340 338
-              C 340 347, 342 350, 351 350
-              L 351 355
-              L 301 355
-              Z
-            "></path>
-          </g>
-        </svg>
-
-        <!-- 5. OPTIONAL BRAND NAME ("Vistāra Krafts") -->
-        <div id="vkBrandTitleBlock" class="mt-2 flex flex-col items-center text-center">
-          <div role="heading" aria-level="1" class="vk-brand-title text-xl sm:text-2xl md:text-3xl tracking-[0.28em]">
-            Vistāra Krafts
-          </div>
-          <div class="vk-brand-rule mt-2"></div>
-        </div>
-      </div>
-    </div>
-
-  <!-- Immediate Inline Fail-Safe: define dismissVkSplash and auto-dismiss within 500ms -->
+  <!-- Persistent No-Op Splash Hooks (Splash screen removed per storefront simplification) -->
   <script>
-    window.dismissVkSplash = function () {
-      var s = document.getElementById('vkSplashContainer');
-      if (s) {
-        s.classList.add('splash-dismissed');
-        setTimeout(function () {
-          if (s) {
-            s.style.display = 'none';
-            s.style.pointerEvents = 'none';
-          }
-        }, 300);
-      }
-    };
-    // Guarantee auto-dismissal within 500ms regardless of script loading state
-    setTimeout(window.dismissVkSplash, 500);
+    window.dismissVkSplash = function () {};
+    window.replayVkSplash = function () {};
   </script>
-  </div>
 
-  <!-- Offline Atelier Resilience Banner (Auto-Toggled by Network Monitor) -->
+  <!-- Offline Resilience Banner (Auto-Toggled by Network Monitor) -->
   <aside id="offline-atelier-banner" role="status" aria-live="assertive" class="is-hidden hidden sticky top-0 w-full min-w-0 bg-[#0f172a] text-white px-3 sm:px-6 py-2.5 shadow-lg border-b-2 border-[#d4af37] z-50 transition-all">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -2476,18 +2317,18 @@
       <div class="news-ticker-container flex-1 min-w-0">
         <div class="news-ticker-track">
           <div class="news-ticker-item">
-            <span id="announcement-text" class="js-announcement-headline inline-flex items-center gap-1.5"><strong>Vistāra Krafts</strong> • 24h Bridal Varmala Pickup • Free Express Shipping &gt; ₹999<span class="hidden sm:inline"> • Handcrafted Guwahati Atelier • Insured Express Dispatch</span></span>
+            <span id="announcement-text" class="js-announcement-headline inline-flex items-center gap-1.5"><strong>Vistāra Krafts</strong> • 24h Wedding Varmala Pickup • Free Delivery Over ₹999<span class="hidden sm:inline"> • Handmade in our Guwahati studio • Safe Express Delivery</span></span>
           </div>
           <div class="news-ticker-item">
             <span class="text-[#ffd79b]/60 mr-2 text-[10px]">✦</span>
-            <span class="js-announcement-headline inline-flex items-center gap-1.5"><strong>Vistāra Krafts</strong> • 24h Bridal Varmala Pickup • Free Express Shipping &gt; ₹999<span class="hidden sm:inline"> • Handcrafted Guwahati Atelier • Insured Express Dispatch</span></span>
+            <span class="js-announcement-headline inline-flex items-center gap-1.5"><strong>Vistāra Krafts</strong> • 24h Wedding Varmala Pickup • Free Delivery Over ₹999<span class="hidden sm:inline"> • Handmade in our Guwahati studio • Safe Express Delivery</span></span>
           </div>
           <div class="news-ticker-item" aria-hidden="true">
-            <span id="announcement-text-dup" class="js-announcement-headline inline-flex items-center gap-1.5"><strong>Vistāra Krafts</strong> • 24h Bridal Varmala Pickup • Free Express Shipping &gt; ₹999<span class="hidden sm:inline"> • Handcrafted Guwahati Atelier • Insured Express Dispatch</span></span>
+            <span id="announcement-text-dup" class="js-announcement-headline inline-flex items-center gap-1.5"><strong>Vistāra Krafts</strong> • 24h Wedding Varmala Pickup • Free Delivery Over ₹999<span class="hidden sm:inline"> • Handmade in our Guwahati studio • Safe Express Delivery</span></span>
           </div>
           <div class="news-ticker-item" aria-hidden="true">
             <span class="text-[#ffd79b]/60 mr-2 text-[10px]">✦</span>
-            <span class="js-announcement-headline inline-flex items-center gap-1.5"><strong>Vistāra Krafts</strong> • 24h Bridal Varmala Pickup • Free Express Shipping &gt; ₹999<span class="hidden sm:inline"> • Handcrafted Guwahati Atelier • Insured Express Dispatch</span></span>
+            <span class="js-announcement-headline inline-flex items-center gap-1.5"><strong>Vistāra Krafts</strong> • 24h Wedding Varmala Pickup • Free Delivery Over ₹999<span class="hidden sm:inline"> • Handmade in our Guwahati studio • Safe Express Delivery</span></span>
           </div>
         </div>
       </div>
@@ -2524,15 +2365,15 @@
       <!-- Desktop Route Navigation Links -->
       <nav aria-label="Primary Navigation" class="hidden lg:flex items-center lg:gap-2.5 xl:gap-6 h-full shrink-0">
         <button type="button" data-nav-route="home" onclick="window.navigateTo('home')" class="desktop-nav-item h-full px-2 text-xs xl:text-sm uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
-          <span>Discover</span>
+          <span>Home</span>
         </button>
         <button type="button" data-nav-route="catalog" onclick="window.navigateTo('catalog', 'all')" class="desktop-nav-item h-full px-2 text-xs xl:text-sm uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
           <span>Catalogue<span class="hidden xl:inline"> &amp; Kits</span></span>
         </button>
         <button type="button" data-nav-route="custom-studio" onclick="window.navigateTo('custom-studio')" class="desktop-nav-item h-full px-2 text-xs xl:text-sm uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
           <span class="material-symbols-outlined text-base text-[#9e3322]" aria-hidden="true">local_florist</span>
-          <span>Preserve Flowers</span>
-          <span class="px-1.5 py-0.5 rounded-full bg-[#ffe4de] text-[#9e3322] text-[9px] font-bold">Bespoke</span>
+          <span>Save Flowers</span>
+          <span class="px-1.5 py-0.5 rounded-full bg-[#ffe4de] text-[#9e3322] text-[9px] font-bold">Made to Order</span>
         </button>
         <button type="button" data-nav-route="social" onclick="window.navigateTo('social')" class="desktop-nav-item h-full px-2 text-xs xl:text-sm uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-[#9e3322] shrink-0"></span>
@@ -2578,7 +2419,7 @@
             type="search"
             inputmode="search"
             autocomplete="off"
-            placeholder="Search bridal keepsakes, 3:1 &amp; 2:1 epoxy kits, silicone molds, mica pigments..."
+            placeholder="Search wedding flower keepsakes, resin kits, silicone moulds, colours..."
             class="w-full h-11 sm:h-12 pl-10 sm:pl-11 pr-28 rounded-2xl bg-[#faf8f5] sm:bg-white border border-[#e4e0d8] shadow-2xs text-xs sm:text-sm text-primary placeholder:text-on-surface-variant/70 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all font-medium"
             style="-webkit-appearance: none; appearance: none;"
             oninput="window.handleHomeSearchInput(this.value)"
@@ -2608,7 +2449,7 @@
           <button type="button" onclick="window.applyHomeSearchQuery('UltraClear 3:1')" class="px-3 py-1 rounded-full bg-white border border-[#e4e0d8] hover:border-primary hover:text-primary text-[11px] font-medium text-primary transition-colors whitespace-nowrap shrink-0 shadow-2xs active:scale-95 cursor-pointer">UltraClear 3:1</button>
           <button type="button" onclick="window.applyHomeSearchQuery('River Flow 2:1')" class="px-3 py-1 rounded-full bg-white border border-[#e4e0d8] hover:border-primary hover:text-primary text-[11px] font-medium text-primary transition-colors whitespace-nowrap shrink-0 shadow-2xs active:scale-95 cursor-pointer">River Flow 2:1</button>
           <button type="button" onclick="window.applyHomeSearchQuery('Rose Quartz Geode')" class="px-3 py-1 rounded-full bg-white border border-[#e4e0d8] hover:border-primary hover:text-primary text-[11px] font-medium text-primary transition-colors whitespace-nowrap shrink-0 shadow-2xs active:scale-95 cursor-pointer">Rose Quartz Geode</button>
-          <button type="button" onclick="window.applyHomeSearchQuery('Silicone Mold')" class="px-3 py-1 rounded-full bg-white border border-[#e4e0d8] hover:border-primary hover:text-primary text-[11px] font-medium text-primary transition-colors whitespace-nowrap shrink-0 shadow-2xs active:scale-95 cursor-pointer">Silicone Molds</button>
+          <button type="button" onclick="window.applyHomeSearchQuery('Silicone Mold')" class="px-3 py-1 rounded-full bg-white border border-[#e4e0d8] hover:border-primary hover:text-primary text-[11px] font-medium text-primary transition-colors whitespace-nowrap shrink-0 shadow-2xs active:scale-95 cursor-pointer">Silicone Moulds</button>
         </div>
 
         <!-- Instant Live Search Dropdown -->
@@ -2623,10 +2464,10 @@
     <!-- Static SEO Prerender for Bingbot & Search Indexers (Hydrated dynamically on app boot) -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       <h1 class="font-headline-lg text-2xl min-[360px]:text-3xl sm:text-5xl text-primary font-bold tracking-tight leading-[1.14] break-words">
-        Handcrafted Resin Art &amp; <span class="italic text-[#9e3322] font-serif">Wedding Keepsakes</span> in Guwahati.
+        Handmade Resin Art &amp; <span class="italic text-[#9e3322] font-serif">Wedding Keepsakes</span> in Guwahati.
       </h1>
       <p class="font-body-lg text-xs min-[360px]:text-sm sm:text-base text-on-surface-variant max-w-xl leading-relaxed mt-3">
-        Welcome to <strong>Vistāra Krafts</strong> (@resin.art.memories). We turn your special wedding flowers and memories into crystal-clear resin keepsakes, and provide premium epoxy resin raw materials, silicone molds, and pigments for all your resin art creations.
+        Welcome to <strong>Vistāra Krafts</strong> (@resin.art.memories). We save your wedding flowers inside clear resin keepsakes, and offer easy-to-use resin kits, silicone moulds, and colours for your craft projects.
       </p>
     </div>
   </main>
@@ -2641,7 +2482,7 @@
             <span id="footer-brand-name" class="font-headline-sm text-xl text-primary font-bold">Vistāra Krafts</span>
           </div>
           <p id="footer-brand-description" class="text-xs text-on-surface-variant leading-relaxed">
-            India’s premier bridal varmala &amp; floral memory preservation atelier (@resin.art.memories) and ISO-9001 optical epoxy supplier. Handcrafted to hold your moments in crystal glass forever.
+            India’s trusted wedding varmala and flower preservation studio (@resin.art.memories), plus clear resin supplies. Handmade in Guwahati to keep your special memories safe forever.
           </p>
           <div class="flex flex-wrap items-center gap-3 mt-1">
             <a id="footer-instagram-link" href="https://www.instagram.com/resin.art.memories/" target="_blank" rel="noopener noreferrer" class="min-h-[44px] text-xs font-bold text-[#9e3322] hover:underline inline-flex items-center gap-1">
@@ -2659,10 +2500,10 @@
 
         <div class="flex flex-col gap-1 text-xs">
           <h2 class="font-headline-sm text-sm font-bold text-primary uppercase tracking-wider mb-1">Shop &amp; Craft</h2>
-          <button type="button" onclick="window.navigateTo('catalog', 'casting')" class="py-0.5 sm:py-1 text-left text-on-surface-variant hover:text-primary flex items-center cursor-pointer">2:1 High-Gloss Epoxy Resin</button>
-          <button type="button" onclick="window.navigateTo('catalog', 'deep_pour')" class="py-0.5 sm:py-1 text-left text-on-surface-variant hover:text-primary flex items-center cursor-pointer">3:1 Deep Pour River Table Epoxy</button>
-          <button type="button" onclick="window.navigateTo('catalog', 'molds')" class="py-0.5 sm:py-1 text-left text-on-surface-variant hover:text-primary flex items-center cursor-pointer">Artisanal Silicone Molds</button>
-          <button type="button" onclick="window.navigateTo('custom-studio')" class="py-0.5 sm:py-1 text-left text-on-surface-variant hover:text-primary flex items-center cursor-pointer">Interactive Epoxy Pour Calculator</button>
+          <button type="button" onclick="window.navigateTo('catalog', 'casting')" class="py-0.5 sm:py-1 text-left text-on-surface-variant hover:text-primary flex items-center cursor-pointer">2:1 Gloss Resin (Coasters &amp; Trays)</button>
+          <button type="button" onclick="window.navigateTo('catalog', 'deep_pour')" class="py-0.5 sm:py-1 text-left text-on-surface-variant hover:text-primary flex items-center cursor-pointer">3:1 Deep Pour Resin (Flower Blocks)</button>
+          <button type="button" onclick="window.navigateTo('catalog', 'molds')" class="py-0.5 sm:py-1 text-left text-on-surface-variant hover:text-primary flex items-center cursor-pointer">Silicone Moulds</button>
+          <button type="button" onclick="window.navigateTo('custom-studio')" class="py-0.5 sm:py-1 text-left text-on-surface-variant hover:text-primary flex items-center cursor-pointer">Resin Quantity Calculator</button>
         </div>
 
         <div class="flex flex-col gap-1 text-xs">
@@ -2699,13 +2540,13 @@
 
         <div class="flex flex-col gap-2.5 text-xs">
           <h2 class="font-headline-sm text-sm font-bold text-primary uppercase tracking-wider">Get Vistāra Krafts Updates</h2>
-          <p class="text-on-surface-variant">Get ₹150 off with code <strong>KRAFTFIRST</strong> and early access to bridal preservation slots.</p>
-          <form method="POST" class="flex flex-col min-[380px]:flex-row gap-1.5 w-full" onsubmit="event.preventDefault(); window.showToast('Subscribed!', 'Use coupon code KRAFTFIRST for 10% off your order');">
-            <label for="footer-newsletter-email" class="sr-only">Email address for Atelier Circle newsletter</label>
-            <input id="footer-newsletter-email" type="email" required autocomplete="email" placeholder="Your email address" aria-label="Email address for Atelier Circle newsletter" class="min-w-0 flex-1 h-12 px-3 rounded-xl bg-white border border-[#e4e0d8] text-xs">
+          <p class="text-on-surface-variant">Get ₹150 off with code <strong>KRAFTFIRST</strong>, plus early updates on wedding flower slots.</p>
+          <form method="POST" class="flex flex-col min-[380px]:flex-row gap-1.5 w-full" onsubmit="event.preventDefault(); window.showToast('Subscribed!', 'Use coupon code KRAFTFIRST for ₹150 off your order');">
+            <label for="footer-newsletter-email" class="sr-only">Email address for Vistāra Krafts updates</label>
+            <input id="footer-newsletter-email" type="email" required autocomplete="email" placeholder="Your email address" aria-label="Email address for Vistāra Krafts updates" class="min-w-0 flex-1 h-12 px-3 rounded-xl bg-white border border-[#e4e0d8] text-xs">
             <button type="submit" class="px-4 h-12 min-w-[60px] rounded-xl bg-primary text-white text-xs font-semibold cursor-pointer shrink-0">Join</button>
           </form>
-          <p class="text-[10px] text-on-surface-variant font-medium">By subscribing, you agree to receive promotional notes under DPDP Act 2023. Unsubscribe anytime.</p>
+          <p class="text-[10px] text-on-surface-variant font-medium">By joining, you agree to receive update emails under DPDP Act 2023. You can unsubscribe anytime.</p>
         </div>
       </div>
 
@@ -2726,19 +2567,19 @@
             <span class="material-symbols-outlined text-xs" aria-hidden="true">verified</span>
             <span>DPDP Act 2023 Compliant</span>
           </span>
-          <span>• ISO 9001:2015 Certified • 100% Secure Payments • Insured Pan-India Express Transit</span>
+          <span>• ISO 9001:2015 Certified • 100% Safe Payments • Insured Express Delivery Across India</span>
         </span>
       </div>
 
-            <!-- Panoramic Atelier Signature: Animated ASCII Art ("Balloon Valley Sunrise") -->
+            <!-- Panoramic Studio Signature: Animated ASCII Art ("Balloon Valley Sunrise") -->
       <div class="w-full flex flex-col gap-2.5 sm:gap-3 pt-5 sm:pt-6 border-t border-[#e4e0d8]">
         <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 text-center sm:text-left">
           <div class="flex items-center gap-2 justify-center sm:justify-start">
-            <span class="font-label-sm text-[10.5px] uppercase tracking-widest text-[#9e3322] font-bold">Atelier Sunrise</span>
+            <span class="font-label-sm text-[10.5px] uppercase tracking-widest text-[#9e3322] font-bold">Studio Sunrise</span>
             <span class="text-on-surface-variant/40 hidden sm:inline">•</span>
-            <h3 class="font-headline-sm text-sm sm:text-base text-primary font-bold">Handcrafted in Guwahati, Assam</h3>
+            <h3 class="font-headline-sm text-sm sm:text-base text-primary font-bold">Handmade in Guwahati, Assam</h3>
           </div>
-          <p class="text-[11px] text-on-surface-variant">Preserving floral memories and formulating optical-grade crystal epoxy from the banks of the Brahmaputra.</p>
+          <p class="text-[11px] text-on-surface-variant">Saving wedding flowers and making clear resin supplies from the banks of the Brahmaputra.</p>
         </div>
         <div class="ascii-art-wrapper w-full overflow-hidden rounded-2xl bg-white border border-[#e4e0d8] shadow-2xs p-1 sm:p-2">
           <ascii-art piece="balloon-valley-sunrise" class="w-full block"></ascii-art>
@@ -2766,7 +2607,7 @@
             <img src="./vistara-krafts-logo.jpg" alt="Vistāra Krafts VK Logo" width="36" height="36" decoding="async" class="w-9 h-9 rounded-lg border border-[#e4e0d8] bg-white p-0.5 object-contain shrink-0">
             <div class="min-w-0">
               <span id="drawer-brand-name" class="font-serif text-base font-bold text-primary block truncate">Vistāra Krafts</span>
-              <span id="drawer-brand-tagline" class="text-[10px] uppercase tracking-wider text-[#9e3322] font-semibold block truncate">Curated Resin Art &amp; Keepsakes</span>
+              <span id="drawer-brand-tagline" class="text-[10px] uppercase tracking-wider text-[#9e3322] font-semibold block truncate">Resin Art Supplies &amp; Keepsakes</span>
             </div>
           </div>
           <button type="button" aria-label="Close Navigation Menu" onclick="window.closeModalById('mobile-menu-drawer')" class="w-11 h-11 rounded-full bg-surface-container hover:bg-surface-container-high transition flex items-center justify-center shrink-0 cursor-pointer">
@@ -2795,7 +2636,7 @@
                 <span>Custom Flower Preservation</span>
               </span>
               <div class="flex items-center gap-1.5">
-                <span class="text-[9px] font-bold uppercase tracking-wider text-[#9e3322] bg-[#ffe4de] px-2 py-0.5 rounded-full">Bespoke</span>
+                <span class="text-[9px] font-bold uppercase tracking-wider text-[#9e3322] bg-[#ffe4de] px-2 py-0.5 rounded-full">Made to Order</span>
                 <span class="material-symbols-outlined text-base text-outline drawer-nav-chevron" aria-hidden="true">chevron_right</span>
               </div>
             </button>
@@ -3242,7 +3083,7 @@
     <div class="flex items-start gap-2.5 min-w-0 flex-1">
       <span class="material-symbols-outlined text-secondary text-xl shrink-0 mt-0.5" aria-hidden="true">cookie</span>
       <p class="text-xs text-on-surface-variant leading-relaxed">
-        We use cookies to personalize your atelier experience and analyze traffic. You can choose to accept all or keep only essential cookies.
+        We use cookies to improve your shopping experience and see how our site works. You can accept all cookies or keep only essential ones.
         <a href="/privacy" class="text-primary font-semibold underline hover:text-secondary transition-colors ml-1 whitespace-nowrap">Privacy Policy</a>
       </p>
     </div>
@@ -3308,7 +3149,7 @@
                 <span>Email address and 1-click Google/Apple auth tokens for account login, wishlist synchronization, and order history tracking.</span>
               </div>
               <div class="p-3 rounded-xl bg-surface-container-low border border-[#e4e0d8]">
-                <strong class="text-primary block mb-1">💌 Atelier Circle Promotional Notes (Optional)</strong>
+                <strong class="text-primary block mb-1">💌 Studio Offers &amp; Alerts (Optional)</strong>
                 <span>Email address strictly upon explicit opt-in for discount code KRAFTFIRST and bridal slot release alerts.</span>
               </div>
             </div>
@@ -4098,7 +3939,7 @@
       <img id="mini-cart-toast-img" src="./vistara-krafts-logo.jpg" alt="Cart Item" width="40" height="40" loading="lazy" decoding="async" class="w-10 h-10 rounded-lg object-cover bg-white/10 shrink-0 border border-white/10">
       <div class="min-w-0">
         <p class="text-[11px] font-bold text-white truncate" id="mini-cart-toast-name">Added to Bag</p>
-        <p class="text-[10px] text-white/70 truncate" id="mini-cart-toast-detail">Ready for dispatch</p>
+        <p class="text-[10px] text-white/70 truncate" id="mini-cart-toast-detail">Ready to ship</p>
       </div>
     </div>
     <div class="flex items-center gap-1.5 shrink-0">

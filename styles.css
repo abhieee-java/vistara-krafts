@@ -511,17 +511,23 @@ body.has-mini-cart-toast #global-toast {
 
 @keyframes fadeInSlide {
   0% {
-    opacity: 0;
-    transform: scale(0.988) translateY(4px);
+    opacity: 0.92;
   }
   100% {
     opacity: 1;
-    transform: none;
   }
 }
 
 .route-view-enter {
-  animation: fadeInSlide 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeInSlide 0.14s ease-out forwards;
+}
+
+/* PDP Image Gallery Track: Allow both vertical page scrolling and horizontal photo swiping */
+#pdp-gallery-track {
+  touch-action: pan-x pan-y;
+  overflow-y: hidden;
+  overscroll-behavior-y: auto;
+  overscroll-behavior-x: contain;
 }
 
 /* Native search cancel buttons suppressed globally at lines 95-126 */
