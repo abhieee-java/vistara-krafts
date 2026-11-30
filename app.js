@@ -200,6 +200,9 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     if (el) {
       el.classList.add('hidden');
       syncBodyModalLock();
+      if (id === 'cloudflare-auth-modal' && typeof window.resetGoogleOAuthButtonState === 'function') {
+        window.resetGoogleOAuthButtonState();
+      }
       if (id === 'checkout-modal') {
         AppState.checkoutMode = 'cart';
         AppState.buyNowItem = null;
@@ -1797,7 +1800,7 @@ ${avgRating ? `
 
           <div class="flex justify-center pt-2">
             <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[46px] px-8 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-2 shadow-xs hover:bg-primary-container active:scale-95 transition-all cursor-pointer">
-              <span>View Full Catalogue (${Store.getProducts().length})</span>
+              <span>View Full Catalogue</span>
               <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
             </button>
           </div>
@@ -2337,8 +2340,8 @@ ${avgRating ? `
       `;
     }
     return `
-      <div class="${AppState.catalogView === 'list' ? 'flex flex-col gap-3' : 'grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4'} animate-fadeInOnly" id="catalog-product-grid">
-        ${visible.map((p, idx) => renderProductCard(p, AppState.catalogView === 'list', idx)).join('')}
+      <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 animate-fadeInOnly" id="catalog-product-grid">
+        ${visible.map((p, idx) => renderProductCard(p, false, idx)).join('')}
       </div>
     `;
   }
@@ -2464,18 +2467,10 @@ ${avgRating ? `
             <option value="viscosity" ${AppState.catalogSort === 'viscosity' ? 'selected' : ''}>Viscosity: Low–High</option>
           </select>
 
-          <!-- Unified Single-Tier Compact Controls (Apple-Restrained: Zero Blank Space) -->
-          <div class="flex items-center justify-between gap-2 sm:gap-3 w-full min-w-0 pt-0.5 pb-0.5">
-            <!-- Left: Product Count Badge -->
-            <div class="flex items-center gap-1.5 shrink-0 min-w-0">
-              <span id="catalog-product-count" class="font-spec-numeral font-bold text-primary text-xs sm:text-sm tracking-tight bg-surface-container-low px-2.5 sm:px-3 py-1.5 rounded-full border border-[#e4e0d8]/80 whitespace-nowrap">
-                ${filtered.length} Products
-              </span>
-            </div>
-
-            <!-- Right: Content-Hugging Sort & Filter Pill + Segmented View Switcher -->
+          <!-- Unified Single-Tier Compact Controls (Simplified Sort & Filter Action) -->
+          <div class="flex items-center justify-end gap-2 sm:gap-3 w-full min-w-0 pt-0.5 pb-0.5">
+            <!-- Content-Hugging Sort & Filter Pill -->
             <div class="flex items-center gap-2 shrink-0">
-              <!-- Compact Pill Button (No stretched empty blank space) -->
               <button id="catalog-sort-filter-btn" type="button" onclick="window.toggleCatalogFilterDrawer(true)" class="min-h-[38px] px-3 sm:px-3.5 py-1.5 rounded-full bg-white hover:bg-[#faf7f2] active:scale-[0.97] border border-[#e4e0d8] hover:border-secondary/50 text-primary text-xs font-semibold flex items-center gap-1.5 sm:gap-2 shadow-2xs transition-all cursor-pointer">
                 <span class="material-symbols-outlined text-[17px] text-secondary shrink-0" aria-hidden="true">tune</span>
                 <span class="font-medium text-primary whitespace-nowrap">Sort &amp; Filter</span>
@@ -2489,16 +2484,6 @@ ${avgRating ? `
                 `}
                 </span>
               </button>
-
-              <!-- Grid / List Switcher Capsule -->
-              <div class="flex items-center bg-[#f5f0e8]/90 p-0.5 rounded-full border border-[#e4e0d8] shadow-2xs">
-                <button id="btn-view-grid" type="button" aria-label="Grid View" onclick="window.setCatalogView('grid')" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center ${AppState.catalogView === 'grid' ? 'bg-white text-primary shadow-xs font-bold' : 'text-on-surface-variant hover:text-primary'} cursor-pointer transition-all active:scale-95">
-                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">grid_view</span>
-                </button>
-                <button id="btn-view-list" type="button" aria-label="List View" onclick="window.setCatalogView('list')" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center ${AppState.catalogView === 'list' ? 'bg-white text-primary shadow-xs font-bold' : 'text-on-surface-variant hover:text-primary'} cursor-pointer transition-all active:scale-95">
-                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">view_list</span>
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -2585,8 +2570,8 @@ ${avgRating ? `
             </button>
           </div>
         ` : `
-          <div class="${AppState.catalogView === 'list' ? 'flex flex-col gap-3' : 'grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4'}" id="catalog-product-grid">
-            ${visible.map((p, idx) => renderProductCard(p, AppState.catalogView === 'list', idx)).join('')}
+          <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4" id="catalog-product-grid">
+            ${visible.map((p, idx) => renderProductCard(p, false, idx)).join('')}
           </div>
         `}
 
@@ -2594,8 +2579,8 @@ ${avgRating ? `
         ${filtered.length > visible.length ? `
           <div id="catalog-scroll-sentinel" class="w-full flex flex-col gap-3 pt-2 pb-6">
             <!-- Shimmer Skeleton Placeholders (Streams smoothly as user approaches bottom) -->
-            <div id="catalog-skeleton-loader" class="${AppState.catalogView === 'list' ? 'flex flex-col gap-3' : 'grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4'} ${AppState.isLoadingMoreCatalog ? '' : 'hidden'}" aria-hidden="true">
-              ${[1, 2, 3, 4].map(() => renderProductSkeletonCard(AppState.catalogView === 'list')).join('')}
+            <div id="catalog-skeleton-loader" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 ${AppState.isLoadingMoreCatalog ? '' : 'hidden'}" aria-hidden="true">
+              ${[1, 2, 3, 4].map(() => renderProductSkeletonCard(false)).join('')}
             </div>
             <!-- Invisible Intersection Trigger Sentinel -->
             <div id="catalog-sentinel-trigger" class="w-full h-12 pointer-events-none opacity-0"></div>
@@ -2753,7 +2738,30 @@ ${avgRating ? `
           <!-- Left Column: Gallery (6 cols) -->
           <div class="lg:col-span-6 lg:col-start-1 flex flex-col gap-3">
             <div id="pdp-specimen-stage" class="relative w-full aspect-square rounded-2xl overflow-hidden bg-white border border-[#e4e0d8] shadow-sm group cursor-crosshair">
-              <img id="pdp-main-img" src="${esc(activeImg)}" alt="${esc(product.name)}" class="w-full h-full object-cover transition-all duration-300">
+              <!-- Horizontally Scrollable & Swipeable Main Product Image Gallery -->
+              <div
+                id="pdp-gallery-track"
+                onscroll="window.handlePdpGalleryScroll(this)"
+                role="region"
+                aria-label="Product Photo Gallery"
+                class="flex w-full h-full overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar touch-pan-x"
+                style="scrollbar-width: none; -ms-overflow-style: none;"
+              >
+                ${gallery.map((imgUrl, idx) => `
+                  <div class="w-full h-full shrink-0 snap-center snap-always relative">
+                    <img
+                      ${idx === AppState.pdpGalleryIdx ? 'id="pdp-main-img"' : ''}
+                      data-gallery-slide="${idx}"
+                      src="${esc(imgUrl)}"
+                      alt="${esc(product.name)} — View ${idx + 1}"
+                      class="w-full h-full object-cover select-none"
+                      loading="${idx === 0 ? 'eager' : 'lazy'}"
+                      decoding="async"
+                      draggable="false"
+                    />
+                  </div>
+                `).join('')}
+              </div>
               
               <!-- Liquid Glass Specimen Inspection Loupe -->
               <div id="pdp-specimen-loupe" class="sotd-specimen-loupe hidden">
@@ -2787,11 +2795,11 @@ ${avgRating ? `
               </div>
             </div>
 
-            <!-- Multi-Image Thumbnail Selector -->
-            <div id="pdp-thumbnails-list" class="flex flex-wrap gap-2.5">
+            <!-- Horizontally Scrollable & Tappable Multi-Image Thumbnail Selector -->
+            <div id="pdp-thumbnails-list" class="flex flex-nowrap items-center gap-2.5 overflow-x-auto no-scrollbar snap-x scroll-smooth py-1 px-0.5" style="scrollbar-width: none; -ms-overflow-style: none;">
               ${gallery.map((imgUrl, idx) => `
-                <button type="button" data-gallery-idx="${idx}" aria-label="View Gallery Angle ${idx + 1}" onclick="window.selectPdpGallery(${idx})" class="pdp-thumb-btn w-16 h-16 sm:w-20 sm:h-20 aspect-square rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${idx === AppState.pdpGalleryIdx ? 'border-primary ring-2 ring-primary/30 scale-[1.02]' : 'border-[#e4e0d8] opacity-75 hover:opacity-100'}">
-                  <img src="${esc(imgUrl)}" alt="Angle ${idx + 1}" class="w-full h-full object-cover">
+                <button type="button" data-gallery-idx="${idx}" aria-label="View Gallery Angle ${idx + 1}" onclick="window.selectPdpGallery(${idx})" class="pdp-thumb-btn shrink-0 snap-start w-16 h-16 sm:w-20 sm:h-20 min-w-[64px] min-h-[64px] aspect-square rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${idx === AppState.pdpGalleryIdx ? 'border-primary ring-2 ring-primary/30 scale-[1.02]' : 'border-[#e4e0d8] opacity-75 hover:opacity-100'}">
+                  <img src="${esc(imgUrl)}" alt="Angle ${idx + 1}" class="w-full h-full object-cover select-none" draggable="false" loading="lazy" decoding="async">
                 </button>
               `).join('')}
             </div>
@@ -7500,8 +7508,8 @@ function renderWishlistItemCard(p) {
     }
   };
 
-  window.setCatalogView = function (viewMode) {
-    AppState.catalogView = viewMode;
+  window.setCatalogView = function () {
+    AppState.catalogView = 'grid';
     renderActiveView();
   };
 
@@ -7645,12 +7653,67 @@ function renderWishlistItemCard(p) {
   };
 
   // PDP handlers
-  window.selectPdpGallery = function (idx) {
-    if (AppState.pdpGalleryIdx === idx) return;
-    AppState.pdpGalleryIdx = idx;
+  let pdpGalleryScrollTimer = null;
+  let isProgrammaticGalleryScroll = false;
 
+  function syncPdpGalleryIndicators(idx, gallery, scrollThumbIntoView = true) {
+    const clampedIdx = Math.max(0, Math.min(idx, Math.max(0, gallery.length - 1)));
+    AppState.pdpGalleryIdx = clampedIdx;
+    const newImgUrl = gallery[clampedIdx];
+    const loupeImg = document.getElementById('pdp-loupe-img');
+    const counter = document.getElementById('pdp-gallery-counter');
+    const thumbs = document.querySelectorAll('#pdp-thumbnails-list .pdp-thumb-btn');
+    const slideImgs = document.querySelectorAll('#pdp-gallery-track [data-gallery-slide]');
+
+    if (loupeImg && newImgUrl) loupeImg.src = newImgUrl;
+    if (counter && gallery.length > 0) {
+      counter.textContent = `${clampedIdx + 1} of ${gallery.length}`;
+    }
+    if (slideImgs && slideImgs.length) {
+      slideImgs.forEach((imgEl, sIdx) => {
+        if (sIdx === clampedIdx) imgEl.id = 'pdp-main-img';
+        else if (imgEl.id === 'pdp-main-img') imgEl.removeAttribute('id');
+      });
+    }
+    if (thumbs && thumbs.length) {
+      thumbs.forEach((btn, thumbIdx) => {
+        const isActive = thumbIdx === clampedIdx;
+        btn.classList.toggle('border-primary', isActive);
+        btn.classList.toggle('ring-2', isActive);
+        btn.classList.toggle('ring-primary/30', isActive);
+        btn.classList.toggle('scale-[1.02]', isActive);
+        btn.classList.toggle('border-[#e4e0d8]', !isActive);
+        btn.classList.toggle('opacity-75', !isActive);
+        if (isActive && scrollThumbIntoView && typeof btn.scrollIntoView === 'function') {
+          btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      });
+    }
+  }
+
+  window.handlePdpGalleryScroll = function (trackEl) {
+    if (!trackEl || isProgrammaticGalleryScroll) return;
+    if (pdpGalleryScrollTimer) clearTimeout(pdpGalleryScrollTimer);
+    pdpGalleryScrollTimer = setTimeout(() => {
+      const w = trackEl.clientWidth || 1;
+      const idx = Math.round(trackEl.scrollLeft / w);
+      const prod = Store.getProductById(AppState.currentProductId);
+      if (!prod) return;
+      const gallery = (Array.isArray(prod.gallery) && prod.gallery.length)
+        ? prod.gallery
+        : (Array.isArray(prod.images) && prod.images.length)
+        ? prod.images
+        : (prod.image ? [prod.image] : []);
+      if (idx !== AppState.pdpGalleryIdx && idx >= 0 && idx < gallery.length) {
+        syncPdpGalleryIndicators(idx, gallery, true);
+      }
+    }, 60);
+  };
+
+  window.selectPdpGallery = function (idx) {
     const prod = Store.getProductById(AppState.currentProductId);
     if (!prod) {
+      AppState.pdpGalleryIdx = idx;
       renderActiveView({ preserveScroll: true });
       return;
     }
@@ -7661,34 +7724,24 @@ function renderWishlistItemCard(p) {
       ? prod.images
       : (prod.image ? [prod.image] : []);
 
-    const newImgUrl = gallery[idx] || prod.image;
+    const clampedIdx = Math.max(0, Math.min(idx, Math.max(0, gallery.length - 1)));
+    const newImgUrl = gallery[clampedIdx] || prod.image;
     if (!newImgUrl) return;
 
-    const mainImg = document.getElementById('pdp-main-img');
-    const loupeImg = document.getElementById('pdp-loupe-img');
-    const counter = document.getElementById('pdp-gallery-counter');
-    const thumbs = document.querySelectorAll('#pdp-thumbnails-list .pdp-thumb-btn');
+    const track = document.getElementById('pdp-gallery-track');
+    syncPdpGalleryIndicators(clampedIdx, gallery, true);
 
-    if (mainImg) {
-      // In-place zero-refresh DOM update: NO route reload, NO page jump
-      mainImg.src = newImgUrl;
-      if (loupeImg) loupeImg.src = newImgUrl;
-      if (counter && gallery.length > 0) {
-        counter.textContent = `${idx + 1} of ${gallery.length}`;
+    if (track && track.clientWidth > 0) {
+      isProgrammaticGalleryScroll = true;
+      if (typeof track.scrollTo === 'function') {
+        track.scrollTo({ left: clampedIdx * track.clientWidth, behavior: 'smooth' });
+      } else {
+        track.scrollLeft = clampedIdx * track.clientWidth;
       }
-      if (thumbs && thumbs.length) {
-        thumbs.forEach((btn, thumbIdx) => {
-          const isActive = thumbIdx === idx;
-          btn.classList.toggle('border-primary', isActive);
-          btn.classList.toggle('ring-2', isActive);
-          btn.classList.toggle('ring-primary/30', isActive);
-          btn.classList.toggle('scale-[1.02]', isActive);
-          btn.classList.toggle('border-[#e4e0d8]', !isActive);
-          btn.classList.toggle('opacity-75', !isActive);
-        });
-      }
+      setTimeout(() => { isProgrammaticGalleryScroll = false; }, 350);
     } else {
-      renderActiveView({ preserveScroll: true });
+      const mainImg = document.getElementById('pdp-main-img');
+      if (mainImg) mainImg.src = newImgUrl;
     }
   };
 
@@ -9591,14 +9644,69 @@ function renderWishlistItemCard(p) {
         : 'Sign in with <strong>Google</strong> or your <strong>Email</strong> to save your favorites, personalize your feed, and track orders.';
     }
 
+    if (typeof window.resetGoogleOAuthButtonState === 'function') {
+      window.resetGoogleOAuthButtonState();
+    }
     const modal = document.getElementById('cloudflare-auth-modal');
     if (modal) modal.classList.remove('hidden');
     syncBodyModalLock();
   };
 
   let isGoogleOAuthPending = false;
+  let defaultGoogleBtnHtml = '';
+  let googlePopupPollTimer = null;
 
-  window.redirectToGoogleOAuth = async function () {
+  const FALLBACK_GOOGLE_BTN_HTML = `
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+      <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+    </svg>
+    <span>Continue with Google</span>
+  `.trim();
+
+  function captureDefaultGoogleBtnHtml() {
+    const googleBtn = document.getElementById('cf-oauth-google-btn');
+    if (googleBtn && !defaultGoogleBtnHtml && !googleBtn.innerHTML.includes('Connecting to Google')) {
+      defaultGoogleBtnHtml = googleBtn.innerHTML;
+    }
+  }
+
+  window.resetGoogleOAuthButtonState = function () {
+    isGoogleOAuthPending = false;
+    if (googlePopupPollTimer) {
+      clearInterval(googlePopupPollTimer);
+      googlePopupPollTimer = null;
+    }
+    const googleBtn = document.getElementById('cf-oauth-google-btn');
+    if (googleBtn) {
+      captureDefaultGoogleBtnHtml();
+      googleBtn.disabled = false;
+      googleBtn.removeAttribute('aria-busy');
+      googleBtn.classList.remove('opacity-75', 'cursor-wait');
+      if (googleBtn.innerHTML.includes('Connecting to Google')) {
+        googleBtn.innerHTML = defaultGoogleBtnHtml || FALLBACK_GOOGLE_BTN_HTML;
+      }
+    }
+  };
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', captureDefaultGoogleBtnHtml);
+    } else {
+      captureDefaultGoogleBtnHtml();
+    }
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pageshow', () => {
+      // Clear local Google OAuth spinner when browser restores login page (e.g. Back button / bfcache)
+      window.resetGoogleOAuthButtonState();
+    });
+  }
+
+  window.redirectToGoogleOAuth = async function (opts = {}) {
     if (isGoogleOAuthPending) return false;
     isGoogleOAuthPending = true;
 
@@ -9609,12 +9717,15 @@ function renderWishlistItemCard(p) {
       errEl.classList.add('hidden');
     }
 
-    const originalBtnHtml = googleBtn ? googleBtn.innerHTML : '';
     if (googleBtn) {
+      if (!defaultGoogleBtnHtml && !googleBtn.innerHTML.includes('Connecting to Google')) {
+        defaultGoogleBtnHtml = googleBtn.innerHTML;
+      }
       googleBtn.disabled = true;
+      googleBtn.setAttribute('aria-busy', 'true');
       googleBtn.classList.add('opacity-75', 'cursor-wait');
       googleBtn.innerHTML = `
-        <span class="inline-block w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0"></span>
+        <span class="inline-block w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0" aria-hidden="true"></span>
         <span class="truncate">Connecting to Google...</span>
       `;
     }
@@ -9629,14 +9740,32 @@ function renderWishlistItemCard(p) {
       try {
         const cleanPath = window.location.pathname === '/index.html' ? '/' : window.location.pathname;
         const redirectUri = window.location.origin + cleanPath;
+        const usePopup = Boolean(opts && opts.usePopup);
         const { data, error } = await sb.auth.signInWithOAuth({
           provider: 'google',
           options: {
-            redirectTo: redirectUri
+            redirectTo: redirectUri,
+            ...(usePopup ? { skipBrowserRedirect: true } : {})
           }
         });
         if (!error && data && data.url) {
+          if (usePopup && typeof window.open === 'function') {
+            const popup = window.open(data.url, 'vk-google-oauth', 'width=500,height=640,scrollbars=yes,resizable=yes');
+            if (popup) {
+              googlePopupPollTimer = setInterval(async () => {
+                if (popup.closed) {
+                  window.resetGoogleOAuthButtonState();
+                  // Existing Supabase session handler determines whether sign-in succeeded
+                  try { await sb.auth.getSession(); } catch (_e) {}
+                }
+              }, 250);
+              return true;
+            }
+          }
           window.location.href = data.url;
+          return true;
+        } else if (!error && data && data.session) {
+          window.resetGoogleOAuthButtonState();
           return true;
         } else if (error) {
           console.warn('[Vistāra Auth] Supabase Google OAuth error:', error);
@@ -9663,12 +9792,7 @@ function renderWishlistItemCard(p) {
       }
     }
 
-    isGoogleOAuthPending = false;
-    if (googleBtn) {
-      googleBtn.disabled = false;
-      googleBtn.classList.remove('opacity-75', 'cursor-wait');
-      googleBtn.innerHTML = originalBtnHtml;
-    }
+    window.resetGoogleOAuthButtonState();
     return false;
   };
 
