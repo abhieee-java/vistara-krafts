@@ -909,10 +909,57 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
   window.updateGlobalBadges = updateGlobalBadges;
 
   let lastRenderedRouteKey = '';
+  let pendingCatalogRestorePlace = null;
+
+  function captureCatalogHistoryPlace(productId) {
+    if (typeof window === 'undefined' || !window.history || typeof window.history.replaceState !== 'function') return null;
+    try {
+      const cardEl = productId ? document.getElementById('product-card-' + productId) : null;
+      const viewportTop = cardEl ? Math.round(cardEl.getBoundingClientRect().top) : null;
+      const place = {
+        productId: productId ? String(productId) : null,
+        viewportTop: viewportTop,
+        scrollY: Math.round(window.scrollY || 0),
+        filters: {
+          category: AppState.catalogCategory || 'all',
+          ratio: AppState.catalogRatioFilter || 'all',
+          maxPrice: Number(AppState.catalogMaxPrice || 12000),
+          search: AppState.catalogSearch || '',
+          persona: AppState.feedPersona || 'all'
+        },
+        sort: AppState.catalogSort || 'popular',
+        visibleCount: Number(AppState.catalogVisibleCount || 8)
+      };
+      const nextState = Object.assign({}, window.history.state || {}, { vkCatalogPlace: place });
+      window.history.replaceState(nextState, document.title, window.location.href);
+      return place;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function clearCatalogHistoryPlace() {
+    pendingCatalogRestorePlace = null;
+    try {
+      sessionStorage.removeItem('vk_catalog_scrollY');
+      sessionStorage.removeItem('vk_last_viewed_product_id');
+      sessionStorage.removeItem('vk_catalog_visibleCount');
+    } catch (_e) {}
+    if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+      try {
+        if (window.history.state && window.history.state.vkCatalogPlace) {
+          const nextState = Object.assign({}, window.history.state);
+          delete nextState.vkCatalogPlace;
+          window.history.replaceState(nextState, document.title, window.location.href);
+        }
+      } catch (_e) {}
+    }
+  }
 
   // Route Navigation
   window.navigateTo = function (route, param = null) {
     if (AppState.currentRoute === 'catalog' && route === 'product') {
+      captureCatalogHistoryPlace(param);
       try {
         if (window.scrollY >= 150) {
           sessionStorage.setItem('vk_catalog_scrollY', String(Math.round(window.scrollY)));
@@ -921,9 +968,8 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
         }
       } catch (_e) {}
     } else if (route === 'catalog') {
+      clearCatalogHistoryPlace();
       try {
-        sessionStorage.removeItem('vk_catalog_scrollY');
-        sessionStorage.removeItem('vk_last_viewed_product_id');
         window.scrollTo(0, 0);
       } catch (_e) {}
     }
@@ -1072,12 +1118,37 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     }
 
     if (AppState.currentRoute === 'catalog') {
-      try {
-        const savedCount = parseInt(sessionStorage.getItem('vk_catalog_visibleCount') || '0', 10);
-        if (savedCount > AppState.catalogVisibleCount) {
-          AppState.catalogVisibleCount = savedCount;
+      const historyPlace = pendingCatalogRestorePlace ||
+        (typeof window !== 'undefined' && window.history && window.history.state && window.history.state.vkCatalogPlace
+          ? window.history.state.vkCatalogPlace
+          : null);
+
+      if (historyPlace && typeof historyPlace === 'object') {
+        pendingCatalogRestorePlace = historyPlace;
+        if (historyPlace.filters) {
+          AppState.catalogCategory = historyPlace.filters.category || 'all';
+          AppState.catalogRatioFilter = historyPlace.filters.ratio || 'all';
+          AppState.catalogMaxPrice = Number(historyPlace.filters.maxPrice || 12000);
+          AppState.catalogSearch = historyPlace.filters.search || '';
+          AppState.feedPersona = historyPlace.filters.persona || 'all';
         }
-      } catch (_e) {}
+        if (historyPlace.sort) {
+          AppState.catalogSort = historyPlace.sort;
+        }
+        const filteredForRestore = getFilteredCatalogProducts();
+        const targetIdx = historyPlace.productId
+          ? filteredForRestore.findIndex(p => String(p.id) === String(historyPlace.productId))
+          : -1;
+        const neededCount = targetIdx >= 0 ? targetIdx + 1 : 8;
+        AppState.catalogVisibleCount = Math.max(8, Number(historyPlace.visibleCount || 8), neededCount);
+      } else {
+        try {
+          const savedCount = parseInt(sessionStorage.getItem('vk_catalog_visibleCount') || '0', 10);
+          if (savedCount > AppState.catalogVisibleCount) {
+            AppState.catalogVisibleCount = savedCount;
+          }
+        } catch (_e) {}
+      }
     }
 
     const nextRouteKey = `${AppState.currentRoute}:${AppState.currentRoute === 'product' ? AppState.currentProductId : AppState.currentRoute === 'catalog' ? `${AppState.catalogCategory}:${AppState.catalogSearch}` : ''}`;
@@ -6210,6 +6281,11 @@ function renderWishlistItemCard(p) {
         initCatalogScrollListener();
       } catch (_e) {}
 
+      const historyPlace = pendingCatalogRestorePlace ||
+        (typeof window !== 'undefined' && window.history && window.history.state && window.history.state.vkCatalogPlace
+          ? window.history.state.vkCatalogPlace
+          : null);
+
       let savedCatalogY = null;
       let lastViewedProdId = null;
       try {
@@ -6219,9 +6295,42 @@ function renderWishlistItemCard(p) {
         }
       } catch (_e) {}
 
+      const alignCatalogToPlace = (place) => {
+        if (!place) return false;
+        if (place.productId) {
+          const targetCard = document.getElementById('product-card-' + place.productId);
+          if (targetCard) {
+            if (typeof place.viewportTop === 'number' && !isNaN(place.viewportTop)) {
+              const rect = targetCard.getBoundingClientRect();
+              const targetY = Math.max(0, Math.round(window.scrollY + (rect.top - place.viewportTop)));
+              try {
+                window.scrollTo({ top: targetY, left: 0, behavior: 'instant' });
+              } catch (_e) {
+                window.scrollTo(0, targetY);
+              }
+            } else {
+              targetCard.scrollIntoView({ behavior: 'instant', block: 'center' });
+            }
+            return true;
+          }
+        }
+        if (typeof place.scrollY === 'number' && place.scrollY >= 0) {
+          try {
+            window.scrollTo({ top: place.scrollY, left: 0, behavior: 'instant' });
+          } catch (_e) {
+            window.scrollTo(0, place.scrollY);
+          }
+          return true;
+        }
+        return false;
+      };
+
       const scrollToCatalogTarget = () => {
         let restored = false;
-        if (lastViewedProdId) {
+        if (historyPlace) {
+          restored = alignCatalogToPlace(historyPlace);
+        }
+        if (!restored && lastViewedProdId) {
           const targetCard = document.getElementById('product-card-' + lastViewedProdId);
           if (targetCard) {
             targetCard.scrollIntoView({ behavior: 'instant', block: 'center' });
@@ -6239,19 +6348,52 @@ function renderWishlistItemCard(p) {
             restored = true;
           }
         }
-        if (restored) {
+        return restored;
+      };
+
+      const hasPlaceToRestore = Boolean(historyPlace || lastViewedProdId || savedCatalogY);
+      if (hasPlaceToRestore) {
+        didRestoreCatalogScroll = true;
+        let userInteracted = false;
+        const markInteracted = () => { userInteracted = true; };
+        if (typeof window !== 'undefined') {
+          window.addEventListener('wheel', markInteracted, { once: true, passive: true });
+          window.addEventListener('touchstart', markInteracted, { once: true, passive: true });
+        }
+
+        const runRestore = () => {
+          if (userInteracted) return;
+          if (scrollToCatalogTarget()) {
+            pendingCatalogRestorePlace = null;
+          }
+        };
+
+        if (!scrollToCatalogTarget() && historyPlace && historyPlace.productId && typeof MutationObserver === 'function') {
+          const gridRoot = document.getElementById('catalog-products-container') || document.body;
+          const obs = new MutationObserver(() => {
+            if (userInteracted) {
+              obs.disconnect();
+              return;
+            }
+            if (document.getElementById('product-card-' + historyPlace.productId)) {
+              runRestore();
+              obs.disconnect();
+            }
+          });
+          obs.observe(gridRoot, { childList: true, subtree: true });
+          setTimeout(() => obs.disconnect(), 1500);
+        }
+
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(runRestore);
+        }
+        setTimeout(() => {
+          runRestore();
           try {
             sessionStorage.removeItem('vk_catalog_scrollY');
             sessionStorage.removeItem('vk_last_viewed_product_id');
           } catch (_e) {}
-        }
-        return restored;
-      };
-
-      if (!shouldResetScroll && scrollToCatalogTarget()) {
-        didRestoreCatalogScroll = true;
-        requestAnimationFrame(scrollToCatalogTarget);
-        setTimeout(scrollToCatalogTarget, 60);
+        }, 80);
       }
     }
 
@@ -12048,12 +12190,35 @@ function renderWishlistItemCard(p) {
       localStorage.removeItem('vk_mock_users');
     } catch (_e) {}
 
-    // When booting or refreshing the application, preserve natural scroll position without jumping
+    // App strictly controls scroll restoration so browser refresh cannot jump back down on catalog
     try {
-      if (typeof window !== 'undefined' && 'scrollRestoration' in history) {
-        history.scrollRestoration = 'auto';
+      if (typeof window !== 'undefined' && window.history && 'scrollRestoration' in window.history) {
+        window.history.scrollRestoration = 'manual';
       }
     } catch (_e) {}
+
+    // On browser refresh of the catalogue, clear any saved history place and start at the top
+    let isPageReload = false;
+    try {
+      if (typeof performance !== 'undefined') {
+        const navEntries = typeof performance.getEntriesByType === 'function' ? performance.getEntriesByType('navigation') : null;
+        if (navEntries && navEntries[0]) {
+          isPageReload = navEntries[0].type === 'reload';
+        } else if (performance.navigation) {
+          isPageReload = performance.navigation.type === 1;
+        }
+      }
+    } catch (_e) {}
+    if (isPageReload && parseHash().route === 'catalog') {
+      clearCatalogHistoryPlace();
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        if (document.documentElement) document.documentElement.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
+      } catch (_e) {
+        if (typeof window !== 'undefined') window.scrollTo(0, 0);
+      }
+    }
     try {
       initNetworkMonitor();
     } catch (_e) {
@@ -12154,8 +12319,32 @@ function renderWishlistItemCard(p) {
     });
   }
 
-  // Bind hash change
+  // Bind popstate + hashchange for history-entry place restoration
+  window.addEventListener('popstate', (event) => {
+    try {
+      const statePlace = (event && event.state && event.state.vkCatalogPlace) ||
+        (window.history && window.history.state && window.history.state.vkCatalogPlace) ||
+        null;
+      pendingCatalogRestorePlace = statePlace;
+    } catch (_e) {
+      pendingCatalogRestorePlace = null;
+    }
+  });
   window.addEventListener('hashchange', handleRouteChange);
+
+  // Non-blocking Service Worker registration for lazy on-view product image caching
+  if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !window.__VK_TEST_ENV__) {
+    const registerProductImageSw = () => {
+      try {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+      } catch (_e) {}
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(registerProductImageSw, { timeout: 2500 });
+    } else {
+      setTimeout(registerProductImageSw, 500);
+    }
+  }
 
   // Clear stale scroll locks before unload or refresh on catalog
   window.addEventListener('beforeunload', () => {

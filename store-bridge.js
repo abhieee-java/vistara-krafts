@@ -3463,6 +3463,115 @@
 
   Store.syncFromSupabase = syncFromSupabase;
 
+  const IMAGE_CACHE_NAME = 'vk-product-images-v1';
+  const IMAGE_SYNC_CURSOR_KEY = 'vk_img_sync_cursor_v1';
+
+  function expandProductImageUrlVariants(rawUrl) {
+    const variants = new Set();
+    if (!rawUrl || typeof rawUrl !== 'string') return variants;
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return variants;
+    try {
+      const origin = (typeof window !== 'undefined' && window.location && window.location.origin) ? window.location.origin : 'https://www.vistarakrafts.com';
+      const parsed = new URL(trimmed, origin);
+      variants.add(parsed.href);
+      variants.add(parsed.origin + parsed.pathname);
+      const supaPrefix = '/storage/v1/object/public/';
+      if (parsed.hostname.endsWith('.supabase.co') && parsed.pathname.includes(supaPrefix)) {
+        const rest = parsed.pathname.split(supaPrefix)[1];
+        if (rest) {
+          variants.add(origin + '/cdn-assets/' + rest);
+          variants.add(origin + '/storage/' + rest);
+        }
+      } else if (parsed.origin === origin) {
+        if (parsed.pathname.startsWith('/cdn-assets/')) {
+          variants.add(origin + '/storage/' + parsed.pathname.slice('/cdn-assets/'.length));
+        } else if (parsed.pathname.startsWith('/storage/')) {
+          variants.add(origin + '/cdn-assets/' + parsed.pathname.slice('/storage/'.length));
+        }
+      }
+    } catch (_e) {
+      variants.add(trimmed);
+    }
+    return variants;
+  }
+
+  // Scalable O(changes) background image cache reconciliation
+  // - Never downloads the entire catalogue or scans cache.keys()
+  // - Uses ~50-byte localStorage cursor (vk_img_sync_cursor_v1)
+  // - Preserves cache & cursor on offline/failed checks to retry on next visit
+  async function syncProductImageCacheDelta() {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return { status: 'offline' };
+      if (typeof fetch !== 'function') return { status: 'no_fetch' };
+
+      const url = backendConfig.supabase.url;
+      const key = backendConfig.supabase.anonKey;
+      if (!url || !key || url.includes('xyzcompany')) return { status: 'unconfigured' };
+
+      const prevCursor = safeRead(IMAGE_SYNC_CURSOR_KEY, null);
+      const sinceId = (prevCursor && typeof prevCursor.lastId === 'number') ? prevCursor.lastId : null;
+
+      const res = await fetch(`${url}/rest/v1/rpc/get_product_image_changes`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': key,
+          'Authorization': `Bearer ${key}`
+        },
+        body: JSON.stringify({
+          p_since_id: sinceId,
+          p_limit: 500
+        })
+      });
+
+      if (!res || !res.ok) return { status: 'http_error', httpStatus: res ? res.status : 0 };
+      const payload = await res.json();
+      if (!payload || typeof payload !== 'object') return { status: 'invalid_payload' };
+
+      const swController = (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller)
+        ? navigator.serviceWorker.controller
+        : null;
+
+      if (payload.truncated === true) {
+        if (swController) {
+          swController.postMessage({ type: 'RESET_PRODUCT_IMAGE_CACHE' });
+        } else if (typeof caches !== 'undefined' && typeof caches.delete === 'function') {
+          await caches.delete(IMAGE_CACHE_NAME);
+        }
+        const nextId = Number(payload.latest_id ?? 0);
+        safeWrite(IMAGE_SYNC_CURSOR_KEY, { lastId: nextId, lastCheckedAt: new Date().toISOString() });
+        return { status: 'reset_truncated', lastId: nextId };
+      }
+
+      const changes = Array.isArray(payload.changes) ? payload.changes : [];
+      if (changes.length > 0) {
+        if (swController) {
+          swController.postMessage({ type: 'INVALIDATE_PRODUCT_IMAGES', changes });
+        }
+        if (typeof caches !== 'undefined' && typeof caches.open === 'function') {
+          const cache = await caches.open(IMAGE_CACHE_NAME);
+          await Promise.all(changes.map(async (entry) => {
+            const rawUrl = typeof entry === 'string' ? entry : entry && entry.image_url;
+            const variants = expandProductImageUrlVariants(rawUrl);
+            for (const v of variants) {
+              await cache.delete(v, { ignoreSearch: true });
+            }
+          }));
+        }
+      }
+
+      const nextId = Number(payload.latest_id ?? sinceId ?? 0);
+      safeWrite(IMAGE_SYNC_CURSOR_KEY, { lastId: nextId, lastCheckedAt: new Date().toISOString() });
+      return { status: 'synced', invalidatedCount: changes.length, lastId: nextId };
+    } catch (_err) {
+      // Offline or transient failure: preserve cache & cursor so next visit retries
+      return { status: 'error' };
+    }
+  }
+
+  Store.syncProductImageCacheDelta = syncProductImageCacheDelta;
+
   // Apply cached announcement ribbon settings immediately on startup
   try {
     const cachedSettings = safeRead(STORAGE_KEYS.SETTINGS, null);
@@ -3484,6 +3593,18 @@
         if (typeof Store.syncOrdersFromSupabase === 'function') Store.syncOrdersFromSupabase();
       }, 300);
     }
+
+    // 1b. Off-path Background Product Image Cache Delta Sync (once per visit, zero polling)
+    const scheduleImageCacheDelta = () => {
+      try {
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(() => { syncProductImageCacheDelta(); }, { timeout: 3000 });
+        } else if (typeof setTimeout === 'function') {
+          setTimeout(() => { syncProductImageCacheDelta(); }, 900);
+        }
+      } catch (_e) {}
+    };
+    scheduleImageCacheDelta();
 
     // 2. ZERO PERIODIC POLLING / ZERO TIMERS:
     // Completely stripped setInterval background polling loops and focus/online re-evaluations.
