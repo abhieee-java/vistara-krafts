@@ -649,7 +649,7 @@ test('Visual QA & Accessibility Polish: 2-font limit, WCAG AA tokens, modal scro
   assert.ok(stylesCss.includes('body.modal-open'), 'styles.css must define body.modal-open scroll lock');
   assert.ok(appCode.includes('syncBodyModalLock'), 'app.js must synchronize modal scroll lock');
   assert.ok(appCode.includes("ev.key === 'Escape'"), 'app.js must close open modals on Escape key');
-  assert.ok(appCode.includes('fixed bottom-16 lg:bottom-0'), 'PDP sticky bar must dock at bottom-16 on mobile to avoid overlapping mobile bottom nav');
+  assert.ok(appCode.includes('vk-pdp-dock-wrapper') && appCode.includes('vk-frosted-purchase-dock') && appCode.includes('lg:bottom-0'), 'PDP sticky dock must coordinate above mobile bottom nav and anchor at lg:bottom-0 on desktop');
 
   // 4. 1:1 Doming Resin calculator product resolution via alias
   assert.strictEqual(Store.getProductById('vk-dom-101').id, 'vk-cat-res-201');

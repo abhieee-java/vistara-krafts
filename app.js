@@ -1160,12 +1160,12 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     if (typeof document === 'undefined') return;
 
     // 1. Top Header Bag Icon:
-    // Strictly removed from top header across all pages to eliminate duplicate actions.
-    // The bottom navigation Bag tab serves as the single primary cart entry point on mobile.
+    // Hidden on mobile (<1024px) where the floating bottom Bag tab is primary;
+    // persistently visible on desktop (>=1024px) where the bottom bar is hidden.
     const headerCartBtn = document.getElementById('btn-header-cart');
     if (headerCartBtn) {
-      headerCartBtn.classList.add('hidden');
-      headerCartBtn.style.display = 'none';
+      headerCartBtn.classList.remove('hidden');
+      headerCartBtn.style.display = '';
     }
 
     // 2. Hamburger Menu Button:
@@ -1559,12 +1559,12 @@ ${avgRating ? `
         <section class="w-full px-3.5 sm:px-8 py-3.5 sm:py-5 bg-white border-b border-[#e4e0d8]">
           <div class="atelier-curation-strip flex items-center justify-start lg:justify-between gap-3 sm:gap-6 overflow-x-auto py-1 scroll-smooth [mask-image:linear-gradient(to_right,black_88%,transparent_100%)] lg:[mask-image:none] pr-6 lg:pr-0">
             ${categoryCircles.map(c => `
-              <button type="button" onclick="window.navigateTo('${c.route}', ${c.param ? `'${c.param}'` : 'null'})" class="atelier-curation-item w-[72px] sm:w-[88px] lg:w-auto flex flex-col items-center gap-1.5 sm:gap-2 group cursor-pointer shrink-0 text-center snap-start">
+              <button type="button" onclick="window.navigateTo('${c.route}', ${c.param ? `'${c.param}'` : 'null'})" class="atelier-curation-item w-[84px] sm:w-[96px] lg:w-auto flex flex-col items-center gap-1.5 sm:gap-2 group cursor-pointer shrink-0 text-center snap-start">
                 <div class="atelier-curation-circle w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-[#e4e0d8] overflow-hidden p-0.5 bg-white shadow-2xs relative">
                   <img src="${esc(c.image)}" alt="${esc(c.label)}" class="w-full h-full object-cover rounded-full group-hover:scale-110 transition-transform duration-500">
                 </div>
                 <div class="flex flex-col items-center w-full px-0.5">
-                  <span class="text-[11px] sm:text-xs font-bold text-primary group-hover:text-secondary transition-colors text-center leading-tight line-clamp-1 w-full">${c.label}</span>
+                  <span class="text-[10.5px] sm:text-xs font-bold text-primary group-hover:text-secondary transition-colors text-center leading-tight whitespace-normal break-words w-full">${c.label}</span>
                   <span class="text-[9.5px] sm:text-[10px] text-on-surface-variant/80 font-medium text-center leading-tight whitespace-nowrap mt-0.5">${c.badge}</span>
                 </div>
               </button>
@@ -1742,8 +1742,8 @@ ${avgRating ? `
           <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <div class="flex items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full bg-[#9e3322] text-white text-[10px] font-bold uppercase tracking-wider">Top Rated</span>
-                <span class="text-xs text-secondary font-bold">★ 4.9 Average Customer Rating</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-[#9e3322] text-white text-[10px] font-bold uppercase tracking-wider">Atelier Curated</span>
+                <span class="text-xs text-secondary font-semibold">Handcrafted in Guwahati • Small-Batch Certified</span>
               </div>
               <h2 class="font-headline-sm text-2xl sm:text-3xl text-primary font-bold tracking-tight mt-1">Bestsellers &amp; Trending Now</h2>
             </div>
@@ -2724,7 +2724,7 @@ ${avgRating ? `
     }
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto pb-36 lg:pb-24">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto pb-[calc(10.75rem+env(safe-area-inset-bottom,0px))] lg:pb-24">
         <!-- Unified Luxury Breadcrumb & Status Navigation -->
         <nav aria-label="Breadcrumb" class="px-4 sm:px-8 py-2.5 bg-white border-b border-[#e4e0d8] flex items-center justify-between gap-3 text-xs text-on-surface-variant flex-wrap">
           <div class="flex items-center gap-2 min-w-0">
@@ -3144,7 +3144,10 @@ ${avgRating ? `
                 <div class="ram-card p-4 flex flex-col gap-2 bg-white min-w-0">
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-primary truncate">${esc(r.author)}</span>
-                    <span class="text-[11px] text-[#266b4e] font-semibold shrink-0">✓ Verified Purchase • ${esc(r.date)}</span>
+                    ${r.verified
+                      ? `<span class="text-[11px] text-[#266b4e] font-semibold shrink-0">✓ Verified Purchase • ${esc(r.date)}</span>`
+                      : `<span class="text-[11px] text-on-surface-variant font-medium shrink-0">Customer Review • ${esc(r.date)}</span>`
+                    }
                   </div>
                   <div class="flex items-center text-amber-500 text-xs">${'★'.repeat(r.rating || 5)}${'☆'.repeat(Math.max(0, 5 - (r.rating || 5)))}</div>
                   <p class="text-xs text-on-surface-variant leading-relaxed break-anywhere">${esc(r.text)}</p>
@@ -3177,12 +3180,12 @@ ${avgRating ? `
         </section>
       </div>
 
-      <!-- Sticky Bottom PDP Action Bar (De-cluttered dual-CTA layout, matching reference image & Vistāra brand) -->
-      <aside class="fixed bottom-16 lg:bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#e4e0d8] px-3 sm:px-8 py-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] max-w-full">
-        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3 sm:gap-6 max-w-full">
+      <!-- Coordinated Floating Frosted Glass Purchase Dock (Mobile <1024px) & Preserved Desktop Action Bar (>=1024px) -->
+      <aside id="pdp-purchase-dock" aria-label="Product Purchase Actions" class="vk-pdp-dock-wrapper fixed inset-x-0 z-40 px-3 lg:bottom-0 lg:px-8 lg:py-2.5 lg:block lg:bg-white/95 lg:backdrop-blur-md lg:border-t lg:border-[#e4e0d8] lg:shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pointer-events-none lg:pointer-events-auto flex justify-center">
+        <div class="vk-frosted-purchase-dock pointer-events-auto w-full max-w-[450px] rounded-[24px] p-1.5 lg:p-0 lg:max-w-7xl lg:mx-auto lg:rounded-none lg:flex lg:items-center lg:justify-between lg:gap-6">
           
-          <!-- Left: Product Context (Desktop / Tablet only, hidden on mobile to eliminate clutter) -->
-          <div class="hidden sm:flex items-center gap-3 min-w-0 flex-1">
+          <!-- Left: Product Context (Desktop >=1024px only, preserved identically) -->
+          <div class="vk-pdp-desktop-context items-center gap-3 min-w-0 flex-1">
             ${activeImg ? `
               <img src="${esc(activeImg)}" alt="${esc(product.name)}" class="w-11 h-11 rounded-xl object-cover border border-[#e4e0d8] bg-surface-container shrink-0" loading="lazy">
             ` : ''}
@@ -3199,30 +3202,30 @@ ${avgRating ? `
             </div>
           </div>
 
-          <!-- Right: Clean Dual Action Buttons (50/50 side-by-side on mobile, matching reference design) -->
-          <div class="grid grid-cols-2 gap-2.5 sm:gap-3 w-full sm:w-auto sm:flex sm:items-center sm:justify-end">
-            <!-- Add to Cart (Clean white pill button with crisp subtle border) -->
+          <!-- Right: Coordinated Dual Action Buttons (50/50 inside floating frosted pill on mobile, preserved on desktop) -->
+          <div class="grid grid-cols-2 gap-1.5 sm:gap-2 lg:gap-3 w-full lg:w-auto lg:flex lg:items-center lg:justify-end">
+            <!-- Add to Cart (Translucent secondary action on mobile dock, crisp pill on desktop) -->
             <button
               type="button"
               id="pdp-add-to-cart-btn"
               onclick="window.addPdpToCart()"
               ${product.inStock === false ? 'disabled' : ''}
-              class="w-full sm:min-w-[155px] sm:w-auto h-[50px] min-[380px]:h-[52px] px-3 sm:px-6 rounded-2xl border-[1.5px] border-[#d8d4cb] bg-white hover:bg-surface-container active:scale-[0.97] text-[#1a1a1a] font-bold text-sm min-[380px]:text-base flex items-center justify-center transition-all cursor-pointer shadow-2xs ${product.inStock === false ? 'opacity-50 cursor-not-allowed' : ''}"
+              class="w-full lg:min-w-[155px] lg:w-auto min-h-[48px] h-12 lg:h-[52px] px-3 lg:px-6 rounded-[18px] lg:rounded-2xl border border-[#031a38]/15 lg:border-[1.5px] lg:border-[#d8d4cb] bg-white/60 hover:bg-white/85 lg:bg-white lg:hover:bg-surface-container active:scale-[0.97] text-[#031a38] lg:text-[#1a1a1a] font-bold text-sm lg:text-base flex items-center justify-center transition-all cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#031a38] focus-visible:ring-offset-1 ${product.inStock === false ? 'opacity-50 cursor-not-allowed' : ''}"
             >
               <span id="pdp-cta-label" class="whitespace-nowrap">${product.inStock === false ? 'Out of Stock' : 'Add to Cart'}</span>
             </button>
 
-            <!-- Buy Now with Price (Rich brand terracotta CTA matching reference layout) -->
+            <!-- Buy Now with Dynamic Price (Solid, high-contrast primary brand action) -->
             <button
               type="button"
               id="pdp-buy-now-btn"
               onclick="window.buyNowPdp()"
               ${product.inStock === false ? 'disabled' : ''}
-              class="w-full sm:min-w-[165px] sm:w-auto h-[50px] min-[380px]:h-[52px] px-3 sm:px-6 rounded-2xl bg-[#9e3322] hover:bg-[#852a1b] active:scale-[0.97] text-white font-bold flex flex-col items-center justify-center transition-all cursor-pointer shadow-sm leading-tight py-1 ${product.inStock === false ? 'opacity-50 cursor-not-allowed' : ''}"
+              class="w-full lg:min-w-[165px] lg:w-auto min-h-[48px] h-12 lg:h-[52px] px-3 lg:px-6 rounded-[18px] lg:rounded-2xl bg-[#9e3322] hover:bg-[#852a1b] active:scale-[0.97] text-white font-bold flex flex-col items-center justify-center transition-all cursor-pointer shadow-sm leading-tight py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#031a38] focus-visible:ring-offset-2 ${product.inStock === false ? 'opacity-50 cursor-not-allowed' : ''}"
             >
-              <span class="text-sm min-[380px]:text-base font-bold leading-none">${product.inStock === false ? 'Unavailable' : 'Buy Now'}</span>
+              <span class="text-sm lg:text-base font-bold leading-none">${product.inStock === false ? 'Unavailable' : 'Buy Now'}</span>
               ${product.inStock !== false ? `
-                <span class="text-xs min-[380px]:text-[13px] font-semibold text-[#ffe4de] leading-none mt-1">at ${formatINR(totalCtaPrice)}</span>
+                <span class="text-[11.5px] lg:text-[13px] font-semibold text-[#ffe4de] leading-none mt-1 font-spec-numeral">at ${formatINR(totalCtaPrice)}</span>
               ` : ''}
             </button>
           </div>
@@ -5959,8 +5962,11 @@ function renderWishlistItemCard(p) {
         const prodDepth = activeProduct.pourDepth || 'Up to 50mm';
         const prodCure = activeProduct.cureTime || '24 hrs';
         const prodPotLife = activeProduct.potLife || '45 mins';
-        const prodRating = activeProduct.rating || 4.9;
-        const prodReviewsCount = activeProduct.reviewsCount || 120;
+        const realReviews = (AppState.reviews && AppState.reviews[activeProduct.id]) || [];
+        const prodReviewsCount = realReviews.length;
+        const prodRating = prodReviewsCount > 0
+          ? Number((realReviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / prodReviewsCount).toFixed(1))
+          : 0;
         const prodCategory = activeProduct.category || 'keepsakes';
         const varLabel = activeVariant.label || 'Standard Edition';
 
@@ -7880,14 +7886,14 @@ function renderWishlistItemCard(p) {
     if (form) form.classList.toggle('hidden');
   };
 
-  window.submitPdpReview = function (productId) {
+  window.submitPdpReview = async function (productId) {
     const isAuth = Store && (Store.getAuthSession() || (Store.getPatronProfile() && Store.getPatronProfile().email));
     if (!isAuth) {
       if (typeof window.openCloudflareAuthModal === 'function') {
         window.openCloudflareAuthModal(false);
       }
       if (typeof window.showToast === 'function') {
-        window.showToast('Authentication Required', 'Please sign in to write a verified customer review.');
+        window.showToast('Authentication Required', 'Please sign in to write a customer review.');
       }
       return;
     }
@@ -7897,17 +7903,24 @@ function renderWishlistItemCard(p) {
     const text = document.getElementById('rev-text')?.value.trim();
     if (!author || !text) return;
 
+    const entry = (Store && typeof Store.submitProductReview === 'function')
+      ? await Store.submitProductReview(productId, { author, rating, text })
+      : {
+          author,
+          rating,
+          date: 'Just now',
+          verified: Store && typeof Store.hasUserPurchasedProduct === 'function' ? Store.hasUserPurchasedProduct(productId) : false,
+          text
+        };
+
     if (!AppState.reviews[productId]) AppState.reviews[productId] = [];
-    AppState.reviews[productId].unshift({
-      author,
-      rating,
-      date: 'Just now',
-      verified: true,
-      text
-    });
+    AppState.reviews[productId].unshift(entry);
     saveStoredReviews(AppState.reviews);
     renderActiveView();
-    window.showToast('Thank you for your review!', 'Published to Customer Reviews');
+    window.showToast(
+      'Thank you for your review!',
+      entry.verified ? 'Published as Verified Purchase' : 'Published to Customer Reviews'
+    );
   };
 
   window.shareCurrentProduct = function (productId) {
@@ -11086,8 +11099,8 @@ function renderWishlistItemCard(p) {
         pourDepth: '20mm',
         cureTime: '24h',
         potLife: '45m',
-        rating: 5.0,
-        reviewsCount: 19,
+        rating: 0,
+        reviewsCount: 0,
         inStock: true,
         isCustomizable: true,
         image: Store.IMAGES.jewelryBezel,

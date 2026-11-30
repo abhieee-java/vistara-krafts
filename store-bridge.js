@@ -1113,27 +1113,40 @@
     },
 
     getPincodeInfo() {
-      return safeRead(STORAGE_KEYS.PINCODE, {
-        pin: '560001',
+      const configuredCourier = (this.getSettings && this.getSettings()?.defaultCourier) || 'DTDC Express';
+      const stored = safeRead(STORAGE_KEYS.PINCODE, null);
+      if (stored && stored.pin) {
+        const dirEntry = PINCODE_DIRECTORY[stored.pin];
+        const fixedCity = (stored.pin === '560001' && String(stored.city || '').includes('Guwahati'))
+          ? 'Bengaluru Urban, KA'
+          : (dirEntry ? dirEntry.city : stored.city);
+        return {
+          ...stored,
+          city: fixedCity,
+          courier: configuredCourier
+        };
+      }
+      return {
+        pin: '781001',
         city: 'Guwahati, AS',
-        days: '2 business days',
-        courier: 'DTDC Express',
+        days: '1–2 business days',
+        courier: configuredCourier,
         floralPickup: true
-      });
+      };
     },
 
     verifyPincode(pinInput) {
       const pin = String(pinInput || '').trim();
       if (!/^[1-9][0-9]{5}$/.test(pin)) {
-        return { valid: false, message: 'Please enter a valid 6-digit Indian PIN code (e.g. 560001, 400001, 110001).' };
+        return { valid: false, message: 'Please enter a valid 6-digit Indian PIN code (e.g. 781001, 560001, 400001).' };
       }
+      const configuredCourier = (this.getSettings && this.getSettings()?.defaultCourier) || 'DTDC Express';
       const match = PINCODE_DIRECTORY[pin] || {
         city: `Zone PIN ${pin} (Pan-India Hub)`,
         days: '2–4 business days',
-        courier: 'DTDC Express / Speed Post',
         floralPickup: ['1', '2', '3', '4', '5', '6', '7', '8'].includes(pin[0])
       };
-      const record = { pin, ...match, etaDays: match.days };
+      const record = { pin, city: match.city, days: match.days, courier: configuredCourier, floralPickup: match.floralPickup, etaDays: match.days };
       safeWrite(STORAGE_KEYS.PINCODE, record);
       this.notify('pincode_updated', record);
       return {
@@ -1141,6 +1154,57 @@
         ...record,
         message: `${pin} (${record.city}) — Delivery in ${record.days} via ${record.courier}. Instant UPI, Cards & Express Delivery.`
       };
+    },
+
+    hasUserPurchasedProduct(productId) {
+      if (!productId) return false;
+      const targetId = String(productId).trim();
+      const orders = (typeof this.getOrders === 'function' ? this.getOrders() : []) || [];
+      return orders.some((ord) => {
+        const status = String(ord?.status || ord?.order_status || '').toLowerCase();
+        const payStatus = String(ord?.paymentStatus || ord?.payment_status || '').toLowerCase();
+        if (['cancelled', 'canceled', 'failed', 'refunded'].includes(status)) return false;
+        if (['failed', 'refunded'].includes(payStatus)) return false;
+        const items = Array.isArray(ord?.items) ? ord.items : [];
+        return items.some((it) => String(it?.id || it?.productId || it?.product_id || '').trim() === targetId);
+      });
+    },
+
+    async submitProductReview(productId, reviewData) {
+      const session = this.getAuthSession ? this.getAuthSession() : null;
+      const profile = this.getPatronProfile ? this.getPatronProfile() : null;
+      const verified = this.hasUserPurchasedProduct(productId);
+      const entry = {
+        id: 'rev_' + Date.now(),
+        productId: String(productId),
+        author: String(reviewData?.author || profile?.name || 'Customer').trim(),
+        rating: Math.max(1, Math.min(5, parseInt(reviewData?.rating || '5', 10) || 5)),
+        text: String(reviewData?.text || '').trim(),
+        date: 'Just now',
+        createdAt: new Date().toISOString(),
+        verified
+      };
+
+      try {
+        if (typeof window !== 'undefined' && window.SupabaseClient && typeof window.SupabaseClient.getClient === 'function') {
+          const client = window.SupabaseClient.getClient();
+          if (client && session?.userId) {
+            await client.from('product_reviews').insert([{
+              product_id: entry.productId,
+              user_id: session.userId,
+              author_name: entry.author,
+              author_email: session.email || profile?.email || '',
+              rating: entry.rating,
+              review_text: entry.text,
+              verified_purchase: verified
+            }]);
+          }
+        }
+      } catch (_err) {
+        // Fallback to localStorage persistence if table is not yet provisioned
+      }
+
+      return entry;
     },
 
     getGstInfo() {
@@ -3262,7 +3326,7 @@
       safeWrite(STORAGE_KEYS.SAVED_POSTS, []);
       safeWrite(STORAGE_KEYS.LIKED_POSTS, []);
       safeWrite(STORAGE_KEYS.RECENTLY_VIEWED, []);
-      safeWrite(STORAGE_KEYS.PATRON_PROFILE, { name: '', email: '', phone: '', address: '', pincode: '560001' });
+      safeWrite(STORAGE_KEYS.PATRON_PROFILE, { name: '', email: '', phone: '', address: '', pincode: '781001' });
       safeWrite(STORAGE_KEYS.AUTH_SESSION, null);
       safeWrite(STORAGE_KEYS.DPDP_CONSENT, {
         accepted: false,
