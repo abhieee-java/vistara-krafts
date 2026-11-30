@@ -2375,7 +2375,7 @@ ${avgRating ? `
     } catch (e) {}
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 pt-6 sm:pt-7 pb-44 sm:pb-28 gap-3.5 sm:gap-4">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 pt-6 sm:pt-7 pb-44 sm:pb-28 gap-3">
         <!-- 1. Clean, Uncluttered Catalogue Header (Apple-Restrained) -->
         <div class="max-w-2xl min-w-0 scroll-mt-24">
           <h1 class="font-headline-lg text-2xl sm:text-3xl lg:text-4xl text-primary font-bold tracking-tight leading-snug break-words">
@@ -2405,19 +2405,50 @@ ${avgRating ? `
         </div>
         ` : ''}
 
-        <!-- 3. Search Bar -->
-        <div class="md:sticky md:top-[93px] z-30 bg-surface/95 backdrop-blur-md py-1 flex flex-col gap-2 w-full min-w-0">
-          <div class="relative w-full min-w-0">
-            <label for="catalog-search-input" class="sr-only">Search catalogue products</label>
-            <span class="material-symbols-outlined text-on-surface-variant text-[18px] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
-            <input id="catalog-search-input" type="text" aria-label="Search catalogue products" value="${esc(AppState.catalogSearch)}" oninput="window.setCatalogSearch(this.value)" placeholder="Search keepsakes, resins, supplies..." style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] pl-10 pr-9 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 shadow-2xs text-[13.5px] text-primary placeholder:text-outline/70 focus:outline-none focus:ring-1 focus:ring-secondary/20 focus:border-secondary transition-all box-border leading-normal">
-            <button id="catalog-search-clear-btn" type="button" aria-label="Clear search" onclick="window.setCatalogSearch('')" class="${AppState.catalogSearch ? '' : 'hidden '}w-8 h-8 absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center text-outline hover:text-primary cursor-pointer">
-              <span class="material-symbols-outlined text-sm" aria-hidden="true">close</span>
+        <!-- 3. Search & Sort/Filter Controls (Single Row, 8px Gap) -->
+        <div class="md:sticky md:top-[93px] z-30 bg-surface/95 backdrop-blur-md flex flex-col w-full min-w-0">
+          <!-- Hidden fallback select for programmatic testing -->
+          <label for="catalog-sort-select" class="sr-only">Sort products</label>
+          <select id="catalog-sort-select" aria-label="Sort products" onchange="window.setCatalogSort(this.value)" class="sr-only">
+            <option value="popular" ${AppState.catalogSort === 'popular' ? 'selected' : ''}>Popular</option>
+            <option value="newest" ${AppState.catalogSort === 'newest' ? 'selected' : ''}>Newest First</option>
+            <option value="gifts_him" ${AppState.catalogSort === 'gifts_him' ? 'selected' : ''}>👔 For Him</option>
+            <option value="gifts_her" ${AppState.catalogSort === 'gifts_her' ? 'selected' : ''}>🌸 For Her</option>
+            <option value="gifting" ${AppState.catalogSort === 'gifting' ? 'selected' : ''}>🎁 Gift Sets</option>
+            <option value="price_asc" ${AppState.catalogSort === 'price_asc' ? 'selected' : ''}>Price: Low to High</option>
+            <option value="price_desc" ${AppState.catalogSort === 'price_desc' ? 'selected' : ''}>Price: High to Low</option>
+            <option value="rating" ${AppState.catalogSort === 'rating' ? 'selected' : ''}>Highest Rated</option>
+            <option value="name_asc" ${AppState.catalogSort === 'name_asc' ? 'selected' : ''}>A – Z</option>
+            <option value="viscosity" ${AppState.catalogSort === 'viscosity' ? 'selected' : ''}>Viscosity: Low–High</option>
+          </select>
+
+          <div class="flex items-center gap-2 w-full min-w-0">
+            <div class="relative flex-1 min-w-0">
+              <label for="catalog-search-input" class="sr-only">Search products</label>
+              <span class="material-symbols-outlined text-on-surface-variant text-[18px] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+              <input id="catalog-search-input" type="text" aria-label="Search products" value="${esc(AppState.catalogSearch)}" oninput="window.setCatalogSearch(this.value)" placeholder="Search products" style="height: 44px; min-height: 44px;" class="w-full h-[44px] min-h-[44px] pl-10 pr-9 rounded-xl bg-white border border-[#d1d1d6] hover:border-gray-400 shadow-2xs text-[13.5px] text-primary placeholder:text-outline/70 focus:outline-none focus:ring-1 focus:ring-secondary/20 focus:border-secondary transition-all box-border leading-normal">
+              <button id="catalog-search-clear-btn" type="button" aria-label="Clear search" onclick="window.setCatalogSearch('')" class="${AppState.catalogSearch ? '' : 'hidden '}w-8 h-8 absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center text-outline hover:text-primary cursor-pointer">
+                <span class="material-symbols-outlined text-sm" aria-hidden="true">close</span>
+              </button>
+            </div>
+
+            <button id="catalog-sort-filter-btn" type="button" onclick="window.toggleCatalogFilterDrawer(true)" style="height: 44px; min-height: 44px;" class="h-[44px] min-h-[44px] px-3 sm:px-3.5 rounded-xl bg-white hover:bg-[#faf7f2] active:scale-[0.97] border border-[#e4e0d8] hover:border-secondary/50 text-primary text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer shrink-0 whitespace-nowrap box-border">
+              <span class="material-symbols-outlined text-[17px] text-secondary shrink-0" aria-hidden="true">tune</span>
+              <span class="font-medium text-primary whitespace-nowrap">Sort &amp; Filter</span>
+              <span id="catalog-sort-filter-badge" class="inline-flex items-center">
+              ${hasActiveFilters ? `
+                <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#8a611c] text-white text-[10px] font-bold leading-none shadow-2xs">
+                  ${activeFilterCount}
+                </span>
+              ` : `
+                <span class="text-[11px] text-on-surface-variant font-normal font-spec-numeral hidden sm:inline whitespace-nowrap">• ${currentSortLabel}</span>
+              `}
+              </span>
             </button>
           </div>
 
           <!-- Active Filter Tags Container -->
-          <div id="catalog-active-filter-tags-container">
+          <div id="catalog-active-filter-tags-container" class="${hasActiveFilters ? 'mt-2' : 'hidden'}">
           ${hasActiveFilters ? `
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
               ${AppState.catalogCategory !== 'all' ? `
@@ -2447,44 +2478,6 @@ ${avgRating ? `
               <button type="button" onclick="window.resetCatalogFilters()" class="text-[11px] text-[#9e3322] font-semibold underline shrink-0 px-1 cursor-pointer">Reset All</button>
             </div>
           ` : ''}
-          </div>
-        </div>
-
-        <!-- 4. Compact Catalogue Controls (Row 1: Count & View Switcher | Row 2: Sort & Filter) -->
-        <div class="flex flex-col gap-2.5 w-full min-w-0 pt-0.5 pb-0.5">
-          <!-- Hidden fallback select for programmatic testing -->
-          <label for="catalog-sort-select" class="sr-only">Sort products</label>
-          <select id="catalog-sort-select" aria-label="Sort products" onchange="window.setCatalogSort(this.value)" class="sr-only">
-            <option value="popular" ${AppState.catalogSort === 'popular' ? 'selected' : ''}>Popular</option>
-            <option value="newest" ${AppState.catalogSort === 'newest' ? 'selected' : ''}>Newest First</option>
-            <option value="gifts_him" ${AppState.catalogSort === 'gifts_him' ? 'selected' : ''}>👔 For Him</option>
-            <option value="gifts_her" ${AppState.catalogSort === 'gifts_her' ? 'selected' : ''}>🌸 For Her</option>
-            <option value="gifting" ${AppState.catalogSort === 'gifting' ? 'selected' : ''}>🎁 Gift Sets</option>
-            <option value="price_asc" ${AppState.catalogSort === 'price_asc' ? 'selected' : ''}>Price: Low to High</option>
-            <option value="price_desc" ${AppState.catalogSort === 'price_desc' ? 'selected' : ''}>Price: High to Low</option>
-            <option value="rating" ${AppState.catalogSort === 'rating' ? 'selected' : ''}>Highest Rated</option>
-            <option value="name_asc" ${AppState.catalogSort === 'name_asc' ? 'selected' : ''}>A – Z</option>
-            <option value="viscosity" ${AppState.catalogSort === 'viscosity' ? 'selected' : ''}>Viscosity: Low–High</option>
-          </select>
-
-          <!-- Unified Single-Tier Compact Controls (Simplified Sort & Filter Action) -->
-          <div class="flex items-center justify-end gap-2 sm:gap-3 w-full min-w-0 pt-0.5 pb-0.5">
-            <!-- Content-Hugging Sort & Filter Pill -->
-            <div class="flex items-center gap-2 shrink-0">
-              <button id="catalog-sort-filter-btn" type="button" onclick="window.toggleCatalogFilterDrawer(true)" class="min-h-[38px] px-3 sm:px-3.5 py-1.5 rounded-full bg-white hover:bg-[#faf7f2] active:scale-[0.97] border border-[#e4e0d8] hover:border-secondary/50 text-primary text-xs font-semibold flex items-center gap-1.5 sm:gap-2 shadow-2xs transition-all cursor-pointer">
-                <span class="material-symbols-outlined text-[17px] text-secondary shrink-0" aria-hidden="true">tune</span>
-                <span class="font-medium text-primary whitespace-nowrap">Sort &amp; Filter</span>
-                <span id="catalog-sort-filter-badge" class="inline-flex items-center">
-                ${hasActiveFilters ? `
-                  <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#8a611c] text-white text-[10px] font-bold leading-none shadow-2xs">
-                    ${activeFilterCount}
-                  </span>
-                ` : `
-                  <span class="text-[11px] text-on-surface-variant font-normal font-spec-numeral hidden xs:inline whitespace-nowrap">• ${currentSortLabel}</span>
-                `}
-                </span>
-              </button>
-            </div>
           </div>
         </div>
 
@@ -7186,7 +7179,9 @@ function renderWishlistItemCard(p) {
     // 3. Update Active Filter Tags Container in-place
     const tagsContainer = document.getElementById('catalog-active-filter-tags-container');
     if (tagsContainer) {
-      tagsContainer.innerHTML = renderCatalogActiveFilterTags();
+      const tagsHtml = renderCatalogActiveFilterTags();
+      tagsContainer.innerHTML = tagsHtml;
+      tagsContainer.className = tagsHtml ? 'mt-2' : 'hidden';
     }
 
     // 4. Update Product Count Badge
@@ -7223,7 +7218,7 @@ function renderWishlistItemCard(p) {
         `;
       } else {
         sortFilterBadge.innerHTML = `
-          <span class="text-[11px] text-on-surface-variant font-normal font-spec-numeral hidden xs:inline whitespace-nowrap">• ${currentSortLabel}</span>
+          <span class="text-[11px] text-on-surface-variant font-normal font-spec-numeral hidden sm:inline whitespace-nowrap">• ${currentSortLabel}</span>
         `;
       }
     }
