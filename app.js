@@ -5298,6 +5298,34 @@ function renderWishlistItemCard(p) {
             </div>
           </form>
         </section>
+
+        <!-- 3. Account Settings & Deletion Request -->
+        <section id="account-settings-section" aria-labelledby="account-settings-heading" class="p-3.5 sm:p-5 bg-white border border-[#d1d1d6] rounded-[12px] shadow-2xs flex flex-col gap-3">
+          <div class="flex items-center justify-between pb-2 border-b border-gray-100">
+            <h2 id="account-settings-heading" class="text-[12.5px] font-bold text-gray-900 tracking-tight flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-[#9e3322]" aria-hidden="true">manage_accounts</span>
+              <span>Account Settings</span>
+            </h2>
+            <span class="text-[11px] text-gray-400 font-normal">Privacy &amp; Data</span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-0.5">
+              <p class="text-[13px] font-semibold text-gray-900">Delete your Vistāra Krafts account</p>
+              <p class="text-[11.5px] text-gray-500 leading-relaxed">
+                ${isAuth
+                  ? 'You will have 90 days to restore your account before permanent deletion.'
+                  : 'Sign in to manage or delete your account.'}
+              </p>
+            </div>
+            ${isAuth ? `
+              <button id="request-account-deletion-btn" type="button" onclick="window.openAccountDeletionModal()" class="min-h-[40px] px-4 py-2 rounded-[10px] bg-red-50 hover:bg-red-100 border border-red-200 text-[#9e3322] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition active:scale-95 shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">delete_forever</span>
+                <span>Request Account Deletion</span>
+              </button>
+            ` : ''}
+          </div>
+        </section>
       </div>
     `;
   }
@@ -11964,6 +11992,229 @@ function renderWishlistItemCard(p) {
     }
   };
 
+  let pendingRecoverySession = null;
+  let pendingRecoveryResumeFn = null;
+
+  window.closeAccountDeletionModal = function () {
+    const modal = document.getElementById('account-deletion-confirm-modal');
+    if (modal) modal.remove();
+    if (typeof syncBodyModalLock === 'function') syncBodyModalLock();
+  };
+
+  window.openAccountDeletionModal = function () {
+    if (typeof document === 'undefined') return;
+    window.closeAccountDeletionModal();
+    const modal = document.createElement('div');
+    modal.id = 'account-deletion-confirm-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'acc-del-modal-title');
+    modal.className = 'fixed inset-0 z-[90] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4';
+    modal.innerHTML = `
+      <div class="w-full max-w-md bg-white rounded-2xl border border-[#e4e0d8] shadow-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-red-50 text-[#9e3322] flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-xl" aria-hidden="true">warning</span>
+          </div>
+          <div>
+            <h3 id="acc-del-modal-title" class="text-base font-bold text-gray-900">Request Account Deletion</h3>
+            <p class="text-xs text-gray-500 mt-0.5">Please review what happens when you delete your account:</p>
+          </div>
+        </div>
+        <ul class="space-y-2 text-xs sm:text-[13px] text-gray-700 bg-[#faf8f5] p-3.5 rounded-xl border border-[#eee9de] list-disc pl-6">
+          <li><strong>The account will be permanently deleted after 90 days.</strong></li>
+          <li><strong>You can restore your account within this period</strong> by signing back in before the 90-day countdown ends.</li>
+          <li><strong>Our support team will contact you regarding your request.</strong></li>
+        </ul>
+        <p class="text-[11.5px] text-gray-500">
+          Confirming will immediately start your 90-day countdown, end all active sessions, and sign you out.
+        </p>
+        <div id="acc-del-modal-error" class="hidden p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium"></div>
+        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+          <button type="button" onclick="window.closeAccountDeletionModal()" class="min-h-[42px] px-4 py-2 rounded-xl border border-[#d1d1d6] text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer">
+            Cancel
+          </button>
+          <button id="confirm-account-deletion-btn" type="button" onclick="window.submitAccountDeletionRequest()" class="min-h-[42px] px-4 py-2 rounded-xl bg-[#9e3322] hover:bg-[#7d2618] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">delete_forever</span>
+            <span>Confirm Account Deletion</span>
+          </button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  };
+
+  window.submitAccountDeletionRequest = async function () {
+    const btn = document.getElementById('confirm-account-deletion-btn');
+    const errEl = document.getElementById('acc-del-modal-error');
+    if (errEl) errEl.classList.add('hidden');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Submitting Request...';
+    }
+
+    try {
+      const sb = window.VistaraSupabase && typeof window.VistaraSupabase.getClient === 'function'
+        ? window.VistaraSupabase.getClient()
+        : null;
+      if (!sb || typeof sb.rpc !== 'function') {
+        throw new Error('Authentication service is unavailable. Please try again.');
+      }
+
+      const { data, error } = await sb.rpc('request_account_deletion');
+      if (error || !data || data.success === false) {
+        throw new Error((error && error.message) || (data && data.error) || 'Could not submit account deletion request.');
+      }
+
+      try {
+        await sb.auth.signOut({ scope: 'global' });
+      } catch (_signOutErr) {
+        try { await sb.auth.signOut(); } catch (_e) {}
+      }
+      if (Store && typeof Store.logoutPatron === 'function') {
+        Store.logoutPatron();
+      }
+      window.closeAccountDeletionModal();
+      if (typeof updateGlobalBadges === 'function') updateGlobalBadges();
+      window.navigateTo('home');
+      if (typeof window.showToast === 'function') {
+        window.showToast(
+          'Account Deletion Scheduled',
+          `Your 90-day countdown has started (${data.remaining_days || 90} days to restore). You have been signed out.`
+        );
+      }
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = (err && err.message) || 'Could not register deletion request. Please try again.';
+        errEl.classList.remove('hidden');
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Confirm Account Deletion';
+      }
+    }
+  };
+
+  window.openAccountRecoveryModal = function (statusData, session, resumeFn) {
+    if (typeof document === 'undefined') return;
+    pendingRecoverySession = session;
+    pendingRecoveryResumeFn = resumeFn;
+
+    const existing = document.getElementById('account-recovery-modal');
+    if (existing) existing.remove();
+
+    const remainingDays = Math.max(0, Number(statusData?.remaining_days ?? 0));
+    const scheduledStr = statusData?.scheduled_deletion_at
+      ? new Date(statusData.scheduled_deletion_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+      : '';
+
+    const modal = document.createElement('div');
+    modal.id = 'account-recovery-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'acc-rec-modal-title');
+    modal.className = 'fixed inset-0 z-[95] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4';
+    modal.innerHTML = `
+      <div class="w-full max-w-md bg-white rounded-2xl border border-[#e4e0d8] shadow-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-50 text-[#8a611c] flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-xl" aria-hidden="true">restore_from_trash</span>
+          </div>
+          <div>
+            <h3 id="acc-rec-modal-title" class="text-base font-bold text-gray-900">Restore your account?</h3>
+            <p class="text-xs text-gray-600 mt-1 leading-relaxed">
+              Your account is scheduled for permanent deletion. You can restore your account before the remaining recovery period ends.
+            </p>
+          </div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[#fcf8ef] border border-[#e8d8b8] flex items-center justify-between gap-2">
+          <div>
+            <span class="text-[10.5px] uppercase tracking-wider font-bold text-[#8a611c] block">Remaining Recovery Period</span>
+            ${scheduledStr ? `<span class="text-[11px] text-gray-600">Scheduled deletion: ${esc(scheduledStr)}</span>` : ''}
+          </div>
+          <span id="acc-rec-remaining-days" class="px-3 py-1 rounded-full bg-[#8a611c] text-white text-xs font-bold shrink-0">
+            ${remainingDays} ${remainingDays === 1 ? 'day' : 'days'} left
+          </span>
+        </div>
+        <div id="acc-rec-modal-error" class="hidden p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium"></div>
+        <div class="flex flex-col gap-2 pt-1">
+          <button id="restore-account-btn" type="button" onclick="window.confirmRestoreAccount()" class="min-h-[44px] w-full px-4 py-2.5 rounded-xl bg-primary hover:bg-[#06244c] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">check_circle</span>
+            <span>Restore My Account</span>
+          </button>
+          <button id="continue-deletion-btn" type="button" onclick="window.continueWithAccountDeletion()" class="min-h-[42px] w-full px-4 py-2 rounded-xl border border-[#d1d1d6] hover:bg-red-50 hover:border-red-200 text-gray-700 hover:text-[#9e3322] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+            <span>Continue with Account Deletion</span>
+          </button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  };
+
+  window.confirmRestoreAccount = async function () {
+    const btn = document.getElementById('restore-account-btn');
+    const errEl = document.getElementById('acc-rec-modal-error');
+    if (errEl) errEl.classList.add('hidden');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Restoring Account...';
+    }
+    try {
+      const sb = window.VistaraSupabase && typeof window.VistaraSupabase.getClient === 'function'
+        ? window.VistaraSupabase.getClient()
+        : null;
+      if (!sb || typeof sb.rpc !== 'function') throw new Error('Authentication service unavailable.');
+      const { data, error } = await sb.rpc('restore_deleted_account');
+      if (error || !data || data.success === false) {
+        throw new Error((error && error.message) || (data && data.error) || 'Could not restore account.');
+      }
+
+      const modal = document.getElementById('account-recovery-modal');
+      if (modal) modal.remove();
+      const session = pendingRecoverySession;
+      const resumeFn = pendingRecoveryResumeFn;
+      pendingRecoverySession = null;
+      pendingRecoveryResumeFn = null;
+
+      if (typeof window.showToast === 'function') {
+        window.showToast('Account Restored ✨', 'Your deletion request has been cancelled and full access is restored.');
+      }
+      if (typeof resumeFn === 'function' && session) {
+        await resumeFn(session);
+      }
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = (err && err.message) || 'Failed to restore account.';
+        errEl.classList.remove('hidden');
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Restore My Account';
+      }
+    }
+  };
+
+  window.continueWithAccountDeletion = async function () {
+    const modal = document.getElementById('account-recovery-modal');
+    if (modal) modal.remove();
+    pendingRecoverySession = null;
+    pendingRecoveryResumeFn = null;
+    try {
+      const sb = window.VistaraSupabase && typeof window.VistaraSupabase.getClient === 'function'
+        ? window.VistaraSupabase.getClient()
+        : null;
+      if (sb && sb.auth) await sb.auth.signOut();
+    } catch (_e) {}
+    if (Store && typeof Store.logoutPatron === 'function') {
+      Store.logoutPatron();
+    }
+    if (typeof updateGlobalBadges === 'function') updateGlobalBadges();
+    if (typeof renderActiveView === 'function') renderActiveView();
+    if (typeof window.showToast === 'function') {
+      window.showToast('Deletion Remains Scheduled', 'Your account remains scheduled for deletion. You have been signed out.');
+    }
+  };
+
   // Initialize Supabase Auth Session listener (for Google OAuth redirects and active sessions)
   function initSupabaseAuthListener() {
     try {
@@ -12023,7 +12274,7 @@ function renderWishlistItemCard(p) {
 
       const hasAuthHash = window.location.hash && (window.location.hash.includes('access_token=') || window.location.hash.includes('error_description='));
 
-      const processSupabaseSession = async (session) => {
+      const completePatronLogin = async (session) => {
         if (!session || !session.user || !session.user.email) return;
         const u = session.user;
 
@@ -12125,6 +12376,32 @@ function renderWishlistItemCard(p) {
             window.history.replaceState(null, document.title, window.location.pathname + cleanSearch + targetHash);
           } catch (_e) {}
         }
+      };
+
+      const processSupabaseSession = async (session) => {
+        if (!session || !session.user || !session.user.email) return;
+        // Check server-authoritative 90-day deletion status BEFORE granting normal account access
+        try {
+          if (typeof sb.rpc === 'function') {
+            const { data: delStatus } = await sb.rpc('get_account_deletion_status');
+            if (delStatus && delStatus.status === 'pending_deletion') {
+              if (Store && typeof Store.logoutPatron === 'function') Store.logoutPatron();
+              document.getElementById('cloudflare-auth-modal')?.classList.add('hidden');
+              window.openAccountRecoveryModal(delStatus, session, completePatronLogin);
+              return;
+            }
+            if (delStatus && delStatus.status === 'expired_pending_cleanup') {
+              try { await sb.auth.signOut(); } catch (_e) {}
+              if (Store && typeof Store.logoutPatron === 'function') Store.logoutPatron();
+              if (typeof window.showToast === 'function') {
+                window.showToast('Recovery Period Expired', 'Your 90-day recovery window has ended and your account is being permanently removed.');
+              }
+              return;
+            }
+          }
+        } catch (_delCheckErr) {}
+
+        await completePatronLogin(session);
       };
 
       if (typeof sb.auth.getSession === 'function') {
