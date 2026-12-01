@@ -840,7 +840,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
             </p>
           </div>
 
-          <form onsubmit="window.saveBarAccountDetails(event)" class="p-3.5 rounded-xl bg-white border border-[#e4e0d8] space-y-2.5">
+          <form novalidate id="bar-account-form" onsubmit="window.saveBarAccountDetails(event)" class="p-3.5 rounded-xl bg-white border border-[#e4e0d8] space-y-2.5">
             <h4 class="text-xs font-bold text-primary uppercase tracking-wider">Update Account &amp; Delivery Address</h4>
             <div>
               <label for="bar-prof-name" class="text-[11.5px] font-semibold text-primary block mb-1">Full Name *</label>
@@ -2102,7 +2102,7 @@ ${avgRating ? `
               <span class="material-symbols-outlined text-[#266b4e] text-2xl" aria-hidden="true">local_shipping</span>
             </div>
 
-            <form class="flex gap-2" onsubmit="event.preventDefault(); window.submitHomePincode();">
+            <form novalidate class="flex gap-2" onsubmit="event.preventDefault(); window.submitHomePincode();">
               <label for="home-pincode-input" class="sr-only">Enter 6-digit PIN code</label>
               <input id="home-pincode-input" type="text" maxlength="6" aria-label="Enter 6-digit PIN code" value="${esc(pinInfo.pin)}" placeholder="Enter 6-digit PIN (e.g. 781001)" style="height: 40px; min-height: 40px;" class="min-w-0 flex-1 h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 font-spec-numeral text-[13.5px] text-primary focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition box-border leading-normal">
               <button type="submit" style="height: 40px; min-height: 40px;" class="h-10 min-h-[40px] px-4 rounded-[10px] bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold shrink-0 active:scale-95 transition-transform cursor-pointer shadow-2xs">
@@ -3040,7 +3040,7 @@ ${avgRating ? `
                 </label>
                 <span class="text-[11px] text-secondary font-semibold shrink-0">Solvent Safe Sealed</span>
               </div>
-              <form class="flex gap-2" onsubmit="event.preventDefault(); window.verifyPdpPincode();">
+              <form novalidate class="flex gap-2" onsubmit="event.preventDefault(); window.verifyPdpPincode();">
                 <input id="pdp-pincode-input" type="text" maxlength="6" aria-label="Enter 6-digit PIN code" value="${esc(pinInfo.pin)}" placeholder="Enter 6-digit PIN code" style="height: 40px; min-height: 40px;" class="min-w-0 flex-1 h-10 min-h-[40px] px-3 py-2 bg-white rounded-[10px] border border-[#d1d1d6] hover:border-gray-400 font-spec-numeral text-[13.5px] text-primary focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary transition-all box-border leading-normal">
                 <button type="submit" style="height: 40px; min-height: 40px;" class="px-4 h-10 min-h-[40px] rounded-[10px] bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container active:scale-95 transition-all cursor-pointer shrink-0 shadow-2xs">Verify</button>
               </form>
@@ -3172,7 +3172,7 @@ ${avgRating ? `
             </button>
           </div>
 
-          <form id="pdp-review-form" onsubmit="event.preventDefault(); window.submitPdpReview('${esc(product.id)}');" class="hidden ram-card p-4 flex flex-col gap-3 bg-surface-container-low">
+          <form novalidate id="pdp-review-form" onsubmit="event.preventDefault(); window.submitPdpReview('${esc(product.id)}');" class="hidden ram-card p-4 flex flex-col gap-3 bg-surface-container-low">
             <h3 class="text-xs font-bold text-primary uppercase font-body-md">Write a Customer Review</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -3416,7 +3416,7 @@ ${avgRating ? `
                     </div>
 
                     <!-- Add Comment Input -->
-                    <form class="flex gap-1.5 pt-1" onsubmit="event.preventDefault(); window.handleSocialComment('${esc(post.id)}', this);">
+                    <form novalidate class="flex gap-1.5 pt-1" onsubmit="event.preventDefault(); window.handleSocialComment('${esc(post.id)}', this);">
                       <input type="text" name="commentText" required aria-label="Add a comment for @resin.art.memories" placeholder="Add a comment for @resin.art.memories..." class="min-w-0 flex-1 h-12 px-3 rounded-lg bg-surface-container-low border border-[#e4e0d8] text-xs text-primary">
                       <button type="submit" class="px-4 h-12 rounded-lg bg-primary text-white text-xs font-semibold shrink-0 cursor-pointer">Post</button>
                     </form>
@@ -4642,7 +4642,7 @@ function renderWishlistItemCard(p) {
                   </div>
 
                   <!-- Input Bar (Compact 38px / 40px) -->
-                  <form class="flex gap-2" onsubmit="event.preventDefault(); window.handleApplyCoupon();">
+                  <form novalidate class="flex gap-2" onsubmit="event.preventDefault(); window.handleApplyCoupon();">
                     <div class="relative flex-1 min-w-0">
                       <input 
                         id="cart-coupon-input" 
@@ -5241,7 +5241,7 @@ function renderWishlistItemCard(p) {
             <span class="text-[11px] text-gray-400 font-normal">Auto-applies at checkout</span>
           </div>
 
-          <form id="account-profile-form" onsubmit="window.saveAccountProfile(event)" class="flex flex-col gap-2.5">
+          <form novalidate id="account-profile-form" onsubmit="window.saveAccountProfile(event)" class="flex flex-col gap-2.5">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <!-- Full Name -->
               <div class="flex flex-col gap-1">
@@ -5803,7 +5803,7 @@ function renderWishlistItemCard(p) {
 
         <!-- Direct Search Bar -->
         <div class="w-full max-w-md my-1">
-          <form onsubmit="event.preventDefault(); const q = this.querySelector('input').value; window.navigateTo('catalog', 'all'); window.setCatalogSearch(q);" class="relative flex items-center">
+          <form novalidate onsubmit="event.preventDefault(); const q = this.querySelector('input').value; window.navigateTo('catalog', 'all'); window.setCatalogSearch(q);" class="relative flex items-center">
             <span class="material-symbols-outlined text-lg text-outline absolute left-3.5 pointer-events-none" aria-hidden="true">search</span>
             <input type="search" placeholder="Search resin formulations, varmala blocks, molds..." aria-label="Search catalogue products" class="w-full h-12 pl-10 pr-24 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary shadow-2xs focus:ring-2 focus:ring-secondary focus:border-secondary outline-none">
             <button type="submit" class="absolute right-1.5 px-3.5 h-9 rounded-lg bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer">Find</button>
@@ -8198,10 +8198,23 @@ function renderWishlistItemCard(p) {
       return;
     }
 
-    const author = document.getElementById('rev-author')?.value.trim();
+    const authorEl = document.getElementById('rev-author');
+    const textEl = document.getElementById('rev-text');
+    const author = authorEl?.value.trim() || '';
     const rating = parseInt(document.getElementById('rev-rating')?.value || '5', 10);
-    const text = document.getElementById('rev-text')?.value.trim();
-    if (!author || !text) return;
+    const text = textEl?.value.trim() || '';
+    clearInlineFieldError(authorEl);
+    clearInlineFieldError(textEl);
+    let revErr = false;
+    if (!author) {
+      setInlineFieldError(authorEl, 'Enter your name.');
+      revErr = true;
+    }
+    if (!text) {
+      setInlineFieldError(textEl, 'Write your review before submitting.');
+      revErr = true;
+    }
+    if (revErr) return;
 
     const entry = (Store && typeof Store.submitProductReview === 'function')
       ? await Store.submitProductReview(productId, { author, rating, text })
@@ -9387,17 +9400,32 @@ function renderWishlistItemCard(p) {
   };
 
   window.submitShareMemoryForm = function (ev) {
-    ev.preventDefault();
-    let authorName = (document.getElementById('mem-author-name')?.value || '').trim();
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    clearFormInlineErrors('share-memory-form');
+    const nameEl = document.getElementById('mem-author-name');
+    const captionEl = document.getElementById('mem-caption');
+    let authorName = (nameEl?.value || '').trim();
     let handle = (document.getElementById('mem-author-handle')?.value || '').trim();
     const tag = document.getElementById('mem-tag')?.value || 'ClientLove';
-    let caption = (document.getElementById('mem-caption')?.value || '').trim();
+    let caption = (captionEl?.value || '').trim();
     const productId = document.getElementById('mem-product')?.value || 'vk-cat-res-301';
+
+    if (!authorName) {
+      setInlineFieldError(nameEl, 'Enter your name.');
+      nameEl?.focus?.();
+      return;
+    }
+    if (!caption) {
+      setInlineFieldError(captionEl, 'Enter a short memory or caption.');
+      captionEl?.focus?.();
+      return;
+    }
 
     if (typeof window !== 'undefined' && window.ContentModeration) {
       const captionCheck = window.ContentModeration.moderateContent(caption, { vertical: 'memory_caption' });
       if (!captionCheck.isSafe) {
-        window.showToast('Notice', captionCheck.reason || 'Please remove prohibited language or external links.');
+        setInlineFieldError(captionEl, captionCheck.reason || 'Remove prohibited language or external links.');
+        captionEl?.focus?.();
         return;
       }
       caption = captionCheck.cleanText;
@@ -9426,14 +9454,33 @@ function renderWishlistItemCard(p) {
 
   window.saveAccountProfile = function (ev) {
     if (ev) ev.preventDefault();
-    const name = document.getElementById('acc-prof-name')?.value.trim() || '';
-    const phone = document.getElementById('acc-prof-phone')?.value.trim() || '';
-    const email = document.getElementById('acc-prof-email')?.value.trim() || '';
-    const defaultAddress = document.getElementById('acc-prof-address')?.value.trim() || '';
-    if (!name || !defaultAddress) {
-      window.showToast('Missing Details', 'Please enter your full name and delivery address.');
-      return;
+    clearFormInlineErrors('account-profile-form');
+    const nameEl = document.getElementById('acc-prof-name');
+    const phoneEl = document.getElementById('acc-prof-phone');
+    const emailEl = document.getElementById('acc-prof-email');
+    const addrEl = document.getElementById('acc-prof-address');
+    const name = nameEl?.value.trim() || '';
+    const phone = phoneEl?.value.trim() || '';
+    const email = emailEl?.value.trim() || '';
+    const defaultAddress = addrEl?.value.trim() || '';
+    let hasErr = false;
+    if (!name) {
+      setInlineFieldError(nameEl, 'Enter your full name.');
+      hasErr = true;
     }
+    if (!phone) {
+      setInlineFieldError(phoneEl, 'Enter your mobile number.');
+      hasErr = true;
+    }
+    if (!email || !isValidEmailFormat(email)) {
+      setInlineFieldError(emailEl, 'Enter a valid email address.');
+      hasErr = true;
+    }
+    if (!defaultAddress) {
+      setInlineFieldError(addrEl, 'Enter your delivery address.');
+      hasErr = true;
+    }
+    if (hasErr) return;
     Store.savePatronProfile({ name, phone, email, defaultAddress });
     if (typeof Store.clearCheckoutDraft === 'function') {
       Store.clearCheckoutDraft();
@@ -9454,14 +9501,29 @@ function renderWishlistItemCard(p) {
 
   window.saveBarAccountDetails = function (ev) {
     if (ev) ev.preventDefault();
-    const name = document.getElementById('bar-prof-name')?.value.trim() || '';
-    const phone = document.getElementById('bar-prof-phone')?.value.trim() || '';
-    const email = document.getElementById('bar-prof-email')?.value.trim() || '';
-    const defaultAddress = document.getElementById('bar-prof-address')?.value.trim() || '';
-    if (!name || !defaultAddress) {
-      window.showToast('Missing Details', 'Please enter your full name and shipping address.');
-      return;
+    clearFormInlineErrors('bar-account-form');
+    const nameEl = document.getElementById('bar-prof-name');
+    const phoneEl = document.getElementById('bar-prof-phone');
+    const emailEl = document.getElementById('bar-prof-email');
+    const addrEl = document.getElementById('bar-prof-address');
+    const name = nameEl?.value.trim() || '';
+    const phone = phoneEl?.value.trim() || '';
+    const email = emailEl?.value.trim() || '';
+    const defaultAddress = addrEl?.value.trim() || '';
+    let hasErr = false;
+    if (!name) {
+      setInlineFieldError(nameEl, 'Enter your full name.');
+      hasErr = true;
     }
+    if (email && !isValidEmailFormat(email)) {
+      setInlineFieldError(emailEl, 'Enter a valid email address.');
+      hasErr = true;
+    }
+    if (!defaultAddress) {
+      setInlineFieldError(addrEl, 'Enter your shipping address.');
+      hasErr = true;
+    }
+    if (hasErr) return;
     Store.savePatronProfile({ name, phone, email, defaultAddress });
     if (typeof Store.clearCheckoutDraft === 'function') {
       Store.clearCheckoutDraft();
@@ -9739,11 +9801,7 @@ function renderWishlistItemCard(p) {
     });
     const errEl = document.getElementById('cf-auth-error');
     if (!res.valid) {
-      if (errEl) {
-        errEl.textContent = res.message;
-        errEl.classList.remove('hidden');
-      }
-      window.showToast('Sign-In Notice', res.message);
+      window.showAuthError(res.message);
       return;
     }
     if (errEl) {
@@ -9818,6 +9876,114 @@ function renderWishlistItemCard(p) {
     }
   };
 
+  function clearInlineFieldError(inputOrId) {
+    if (typeof document === 'undefined') return;
+    const el = typeof inputOrId === 'string' ? document.getElementById(inputOrId) : inputOrId;
+    if (!el) return;
+    el.removeAttribute('aria-invalid');
+    el.classList.remove('border-red-500', 'focus:border-red-500', 'focus:ring-red-200');
+    const fieldId = el.id || '';
+    const scope = (el.parentElement && el.parentElement.classList.contains('relative') && el.parentElement.parentElement)
+      ? el.parentElement.parentElement
+      : el.parentElement;
+    if (scope) {
+      const existing = fieldId
+        ? scope.querySelector(`[data-inline-field-error="${fieldId}"]`)
+        : scope.querySelector('[data-inline-field-error]');
+      if (existing) existing.remove();
+    }
+  }
+
+  function setInlineFieldError(inputOrId, message) {
+    if (typeof document === 'undefined') return;
+    const el = typeof inputOrId === 'string' ? document.getElementById(inputOrId) : inputOrId;
+    if (!el) return;
+    clearInlineFieldError(el);
+    el.setAttribute('aria-invalid', 'true');
+    el.classList.add('border-red-500', 'focus:border-red-500', 'focus:ring-red-200');
+
+    const scope = (el.parentElement && el.parentElement.classList.contains('relative') && el.parentElement.parentElement)
+      ? el.parentElement.parentElement
+      : el.parentElement;
+    if (scope) {
+      const errEl = document.createElement('p');
+      errEl.setAttribute('data-inline-field-error', el.id || 'field');
+      errEl.setAttribute('role', 'alert');
+      errEl.className = 'text-[11px] text-[#b91c1c] font-medium mt-1 leading-snug';
+      errEl.textContent = message;
+      scope.appendChild(errEl);
+    }
+
+    if (!el.dataset.inlineErrClearBound) {
+      el.dataset.inlineErrClearBound = '1';
+      el.addEventListener('input', () => clearInlineFieldError(el));
+    }
+  }
+
+  function clearFormInlineErrors(formOrId) {
+    if (typeof document === 'undefined') return;
+    const form = typeof formOrId === 'string' ? document.getElementById(formOrId) : formOrId;
+    if (!form) return;
+    form.querySelectorAll('[data-inline-field-error]').forEach((n) => n.remove());
+    form.querySelectorAll('[aria-invalid="true"]').forEach((el) => {
+      el.removeAttribute('aria-invalid');
+      el.classList.remove('border-red-500', 'focus:border-red-500', 'focus:ring-red-200');
+    });
+  }
+
+  function isValidEmailFormat(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+  }
+
+  function validateStrongPassword(password) {
+    const pwd = String(password || '');
+    if (pwd.length < 8) return 'Password must be at least 8 characters.';
+    if (!/[A-Z]/.test(pwd)) return 'Password must include at least 1 uppercase letter.';
+    if (!/[a-z]/.test(pwd)) return 'Password must include at least 1 lowercase letter.';
+    if (!/[0-9]/.test(pwd)) return 'Password must include at least 1 number.';
+    return null;
+  }
+
+  function mapSupabasePasswordError(rawMsg) {
+    const lower = String(rawMsg || '').toLowerCase();
+    if (lower.includes('upper')) return 'Password must include at least 1 uppercase letter.';
+    if (lower.includes('lower')) return 'Password must include at least 1 lowercase letter.';
+    if (lower.includes('digit') || lower.includes('number')) return 'Password must include at least 1 number.';
+    if (lower.includes('8') || lower.includes('short') || lower.includes('length') || lower.includes('weak')) {
+      return 'Password must be at least 8 characters.';
+    }
+    return 'Password must be at least 8 characters with 1 uppercase, 1 lowercase, and 1 number.';
+  }
+
+  window.submitFooterNewsletter = function (ev) {
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    const input = document.getElementById('footer-newsletter-email');
+    const errEl = document.getElementById('footer-newsletter-err');
+    const email = (input?.value || '').trim();
+    if (!email || !isValidEmailFormat(email)) {
+      if (input) {
+        input.setAttribute('aria-invalid', 'true');
+        input.classList.add('border-red-500');
+      }
+      if (errEl) {
+        errEl.textContent = 'Enter a valid email address.';
+        errEl.classList.remove('hidden');
+      }
+      input?.focus?.();
+      return;
+    }
+    if (input) {
+      input.removeAttribute('aria-invalid');
+      input.classList.remove('border-red-500');
+      input.value = '';
+    }
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
+    window.showToast('Subscribed!', 'Use coupon code KRAFTFIRST for ₹150 off your order');
+  };
+
   window.showAuthError = function (msg) {
     const box = document.getElementById('cf-auth-error-box');
     const errEl = document.getElementById('cf-auth-error');
@@ -9827,6 +9993,7 @@ function renderWishlistItemCard(p) {
   };
 
   window.clearAuthError = function () {
+    clearFormInlineErrors('cloudflare-auth-form');
     const box = document.getElementById('cf-auth-error-box');
     const errEl = document.getElementById('cf-auth-error');
     if (errEl) errEl.textContent = '';
@@ -10511,8 +10678,9 @@ function renderWishlistItemCard(p) {
     if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
     if (isForgotAuthMode) {
       const email = document.getElementById('cf-auth-email')?.value.trim() || '';
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        window.showAuthError('Please enter a valid email address so we can send your password reset instructions.');
+      if (!email || !isValidEmailFormat(email)) {
+        setInlineFieldError('cf-auth-email', 'Enter a valid email address.');
+        document.getElementById('cf-auth-email')?.focus?.();
         return;
       }
       const sb = window.VistaraSupabase?.getClient?.();
@@ -10541,29 +10709,29 @@ function renderWishlistItemCard(p) {
 
     window.clearAuthError();
 
-    // Fast Client-Side Validation with Empathetic Explanations
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      window.showAuthError('Please enter a complete email address (e.g. name@example.com) to continue.');
-      const el = document.getElementById('cf-auth-email');
-      if (typeof el?.focus === 'function') el.focus();
+    // Short, unambiguous inline field validation (zero browser popups or error toasts)
+    if (!email || !isValidEmailFormat(email)) {
+      setInlineFieldError('cf-auth-email', 'Enter a valid email address.');
+      document.getElementById('cf-auth-email')?.focus?.();
       return;
     }
 
     if (mode === 'register' && !name) {
-      window.showAuthError('Please enter your full name.');
-      const el = document.getElementById('cf-auth-name');
-      if (typeof el?.focus === 'function') el.focus();
+      setInlineFieldError('cf-auth-name', 'Enter your full name.');
+      document.getElementById('cf-auth-name')?.focus?.();
       return;
     }
 
-    if (!password || password.length < 6) {
-      window.showAuthError(
-        mode === 'register'
-          ? 'To keep your account secure, your password must be at least 6 characters.'
-          : 'Please enter your password (minimum 6 characters).'
-      );
-      const el = document.getElementById('cf-auth-password');
-      if (typeof el?.focus === 'function') el.focus();
+    if (mode === 'register') {
+      const pwdRuleErr = validateStrongPassword(password);
+      if (pwdRuleErr) {
+        setInlineFieldError('cf-auth-password', pwdRuleErr);
+        document.getElementById('cf-auth-password')?.focus?.();
+        return;
+      }
+    } else if (!password) {
+      setInlineFieldError('cf-auth-password', 'Enter your password.');
+      document.getElementById('cf-auth-password')?.focus?.();
       return;
     }
 
@@ -10601,15 +10769,18 @@ function renderWishlistItemCard(p) {
             });
             if (error) {
               const msg = String(error.message || '').toLowerCase();
+              if (msg.includes('password') || msg.includes('weak')) {
+                setInlineFieldError('cf-auth-password', mapSupabasePasswordError(error.message));
+                return;
+              }
               let friendlyError = error.message;
               if (msg.includes('already registered') || msg.includes('already exists')) {
-                friendlyError = 'An account with this email is already registered. We have switched you to Sign In—please enter your password or continue with Google.';
+                friendlyError = 'An account with this email already exists. Sign in below.';
                 window.setEmailAuthTab('signin');
               } else if (msg.includes('rate limit') || msg.includes('too many')) {
-                friendlyError = 'Too many attempts. For your safety, please wait 60 seconds before trying again.';
+                friendlyError = 'Too many attempts. Please wait 60 seconds before trying again.';
               }
               window.showAuthError(friendlyError);
-              window.showToast('Registration Notice', friendlyError);
               return;
             }
             if (data && data.user && !data.session) {
@@ -10658,13 +10829,12 @@ function renderWishlistItemCard(p) {
                 return;
               }
               let friendlyMsg = error.message;
-              if (errMsg.includes('invalid login credentials') || errMsg.includes('invalid credentials')) {
-                friendlyMsg = 'The email or password you entered is incorrect. Double-check your spelling, or if you originally signed in with Google, tap "Continue with Google" below.';
+              if (errMsg.includes('invalid login credentials') || errMsg.includes('invalid credentials') || errMsg.includes('invalid password')) {
+                friendlyMsg = 'Incorrect email or password.';
               } else if (errMsg.includes('rate limit') || errMsg.includes('too many')) {
                 friendlyMsg = 'Too many sign-in attempts. Please wait 60 seconds before trying again.';
               }
               window.showAuthError(friendlyMsg);
-              window.showToast('Sign-In Notice', friendlyMsg);
               return;
             }
             if (data && data.user) {
@@ -10709,7 +10879,6 @@ function renderWishlistItemCard(p) {
 
       if (!res.valid) {
         window.showAuthError(res.message);
-        window.showToast('Sign-In Notice', res.message);
         return;
       }
 
@@ -11719,12 +11888,31 @@ function renderWishlistItemCard(p) {
 
   window.submitDpdpGrievanceForm = function (ev) {
     if (ev) ev.preventDefault();
+    clearFormInlineErrors('dpdp-grievance-form');
     const typeEl = document.getElementById('dpdp-req-type');
     const nameEl = document.getElementById('dpdp-req-name');
     const emailEl = document.getElementById('dpdp-req-email');
     const mobileEl = document.getElementById('dpdp-req-mobile');
     const orderIdEl = document.getElementById('dpdp-req-orderid');
     const detailsEl = document.getElementById('dpdp-req-details');
+
+    const fullName = nameEl?.value.trim() || '';
+    const email = emailEl?.value.trim() || '';
+    const details = detailsEl?.value.trim() || '';
+    let dpdpErr = false;
+    if (!fullName) {
+      setInlineFieldError(nameEl, 'Enter your full name.');
+      dpdpErr = true;
+    }
+    if (!email || !isValidEmailFormat(email)) {
+      setInlineFieldError(emailEl, 'Enter a valid email address.');
+      dpdpErr = true;
+    }
+    if (!details) {
+      setInlineFieldError(detailsEl, 'Enter details for your request.');
+      dpdpErr = true;
+    }
+    if (dpdpErr) return;
 
     const ticket = ResinStore.submitDpdpTicket({
       requestType: typeEl ? typeEl.value : 'Grievance Redressal',
