@@ -1428,7 +1428,7 @@
       return { ok: true, valid: true, user: userRecord, session: userRecord, token: edgeSessionToken };
     },
 
-    logoutPatron() {
+    logoutPatron(options = {}) {
       // Disable automatic Google One Tap re-selection on sign-out
       try {
         if (global.google && global.google.accounts && global.google.accounts.id && typeof global.google.accounts.id.disableAutoSelect === 'function') {
@@ -1466,7 +1466,7 @@
       callCloudflareEdge('/auth/logout', 'POST');
       edgeSessionToken = '';
 
-      if (global.VistaraSupabase && typeof global.VistaraSupabase.signOut === 'function') {
+      if ((!options || !options.keepSupabaseSession) && global.VistaraSupabase && typeof global.VistaraSupabase.signOut === 'function') {
         try { global.VistaraSupabase.signOut().catch(() => {}); } catch (_e) {}
       }
 

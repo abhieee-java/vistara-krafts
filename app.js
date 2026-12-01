@@ -9851,16 +9851,16 @@ function renderWishlistItemCard(p) {
   window.finishLoginAndNavigate = function (userSession) {
     document.getElementById('cloudflare-auth-modal')?.classList.add('hidden');
     syncBodyModalLock();
-    updateGlobalBadges();
-    renderActiveView();
 
     if (AppState.pendingCheckoutAfterAuth) {
       AppState.pendingCheckoutAfterAuth = false;
+      updateGlobalBadges();
+      renderActiveView({ preserveScroll: true });
       window.openCheckoutModal();
       return;
     }
 
-    let targetRoute = '#/home';
+    let targetRoute = window.location.hash || '#/home';
     try {
       const saved = sessionStorage.getItem('vk_route_before_auth');
       if (saved && saved !== '#' && saved !== '#/' && !saved.includes('access_token=') && !saved.includes('error=')) {
@@ -9869,10 +9869,15 @@ function renderWishlistItemCard(p) {
       sessionStorage.removeItem('vk_route_before_auth');
     } catch (_e) {}
 
-    if (window.location.hash !== targetRoute) {
+    const currentHash = window.location.hash || '#/home';
+    if (currentHash !== targetRoute) {
+      updateGlobalBadges();
       window.location.hash = targetRoute;
     } else {
-      handleRouteChange(true);
+      renderActiveView({ preserveScroll: true });
+      updateNavHighlight();
+      syncAdaptiveNavigation();
+      updateGlobalBadges();
     }
   };
 
@@ -10033,6 +10038,13 @@ function renderWishlistItemCard(p) {
     window.clearAuthError();
     window.closeOAuthChooser();
     window.setEmailAuthTab('signin');
+
+    try {
+      const curHash = window.location.hash || '#/home';
+      if (!curHash.includes('access_token=') && !curHash.includes('error=')) {
+        sessionStorage.setItem('vk_route_before_auth', curHash);
+      }
+    } catch (_e) {}
 
     // Pre-fill remembered email for fast 1-click return experience
     try {
@@ -10674,6 +10686,8 @@ function renderWishlistItemCard(p) {
     } catch (_e) {}
   };
 
+  let isSubmittingEmailAuth = false;
+
   window.submitCloudflareAuthForm = async function (ev) {
     if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
     if (isForgotAuthMode) {
@@ -10755,6 +10769,7 @@ function renderWishlistItemCard(p) {
     }
 
     try {
+      isSubmittingEmailAuth = true;
       // Live Supabase Auth Integration for Email & 6-Digit OTP Verification
       if (provider === 'email' && !window.__VK_TEST_ENV__ && typeof window.process === 'undefined') {
         const sb = window.VistaraSupabase?.getClient?.();
@@ -10908,6 +10923,7 @@ function renderWishlistItemCard(p) {
         renderActiveView();
       }
     } finally {
+      isSubmittingEmailAuth = false;
       if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.classList.remove('opacity-85', 'cursor-wait');
@@ -12346,6 +12362,18 @@ function renderWishlistItemCard(p) {
         ? window.VistaraSupabase.getClient()
         : null;
       if (!sb || typeof sb.rpc !== 'function') throw new Error('Authentication service unavailable.');
+
+      // Fallback safeguard: ensure Supabase JWT session is active before calling restore_deleted_account
+      if (sb.auth && typeof sb.auth.getSession === 'function') {
+        const { data: sessData } = await sb.auth.getSession();
+        if ((!sessData || !sessData.session) && pendingRecoverySession?.access_token && pendingRecoverySession?.refresh_token && typeof sb.auth.setSession === 'function') {
+          await sb.auth.setSession({
+            access_token: pendingRecoverySession.access_token,
+            refresh_token: pendingRecoverySession.refresh_token
+          });
+        }
+      }
+
       const { data, error } = await sb.rpc('restore_deleted_account');
       if (error || !data || data.success === false) {
         throw new Error((error && error.message) || (data && data.error) || 'Could not restore account.');
@@ -12562,12 +12590,16 @@ function renderWishlistItemCard(p) {
 
       const processSupabaseSession = async (session) => {
         if (!session || !session.user || !session.user.email) return;
+        if (isSubmittingEmailAuth) return;
         // Check server-authoritative 90-day deletion status BEFORE granting normal account access
         try {
           if (typeof sb.rpc === 'function') {
             const { data: delStatus } = await sb.rpc('get_account_deletion_status');
             if (delStatus && delStatus.status === 'pending_deletion') {
-              if (Store && typeof Store.logoutPatron === 'function') Store.logoutPatron();
+              // Keep Supabase JWT alive so the user can tap "Restore My Account" without losing auth.uid()
+              if (Store && typeof Store.logoutPatron === 'function') {
+                Store.logoutPatron({ keepSupabaseSession: true });
+              }
               document.getElementById('cloudflare-auth-modal')?.classList.add('hidden');
               window.openAccountRecoveryModal(delStatus, session, completePatronLogin);
               return;
@@ -12762,8 +12794,14 @@ function renderWishlistItemCard(p) {
           updateGlobalBadges();
         }
       }
-      if (event === 'products_updated' || event === 'orders_updated' || event === 'order_updated' || event === 'order_status_changed') {
+      if (event === 'products_updated') {
         renderActiveView({ preserveScroll: true });
+      } else if (event === 'orders_updated' || event === 'order_updated' || event === 'order_status_changed') {
+        if (['orders', 'account', 'profile', 'cart'].includes(AppState.currentRoute)) {
+          renderActiveView({ preserveScroll: true });
+        } else {
+          updateGlobalBadges();
+        }
       }
     });
 

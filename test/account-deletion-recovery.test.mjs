@@ -15,6 +15,7 @@ test('Automated 90-Day Account Deletion & Recovery System Verification Suite', a
     'utf8'
   );
   const appJs = fs.readFileSync(path.join(STOREFRONT_ROOT, 'app.js'), 'utf8');
+  const storeBridgeJs = fs.readFileSync(path.join(STOREFRONT_ROOT, 'store-bridge.js'), 'utf8');
   const grievancesTsx = fs.readFileSync(path.join(ADMIN_ROOT, 'src', 'pages', 'Grievances.tsx'), 'utf8');
   const dpdpServiceTs = fs.readFileSync(path.join(ADMIN_ROOT, 'src', 'services', 'dpdpService.ts'), 'utf8');
   const storeCtxTsx = fs.readFileSync(path.join(ADMIN_ROOT, 'src', 'context', 'StoreContext.tsx'), 'utf8');
@@ -52,6 +53,10 @@ test('Automated 90-Day Account Deletion & Recovery System Verification Suite', a
     assert.ok(appJs.includes('Continue with Account Deletion'));
     assert.ok(appJs.includes("sb.rpc('get_account_deletion_status')"), 'Must check server-side deletion status before granting access');
     assert.ok(appJs.includes("sb.rpc('restore_deleted_account')"), 'Must call server RPC to restore account');
+    assert.ok(storeBridgeJs.includes('options.keepSupabaseSession'), 'logoutPatron must support keepSupabaseSession option');
+    assert.ok(appJs.includes('Store.logoutPatron({ keepSupabaseSession: true })'), 'Must keep Supabase JWT alive while recovery modal is open');
+    assert.ok(appJs.includes('sb.auth.setSession({'), 'confirmRestoreAccount must restore client JWT session if missing');
+    assert.ok(appJs.includes('renderActiveView({ preserveScroll: true })'), 'finishLoginAndNavigate must preserve scroll when staying on same route');
   });
 
   await t.test('4. Admin Panel Grievance Integration: All required fields, Realtime alerts & countdown isolation', () => {

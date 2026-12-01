@@ -1,5 +1,9 @@
 @import "./tokens.css";
 
+html {
+  scrollbar-gutter: stable;
+}
+
 /* ==========================================================================
    Resin Art Memories (@resin.art.memories) × Vistāra Krafts Studio
    60 / 30 / 10 High-RT Color System & Micro-Interaction Stylesheet
