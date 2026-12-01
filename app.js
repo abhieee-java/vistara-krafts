@@ -740,7 +740,6 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     const drawerSlot = document.getElementById('bar-drawer-account-slot');
     if (drawerSlot) {
       if (isAuth) {
-        const providerBadge = String(auth.provider || 'email').toUpperCase();
         const addrText = auth.address || profile.defaultAddress || '';
         const userFullName = displayName || auth.name || profile.name || auth.email || 'Patron';
         const userInitial = (userFullName[0] || 'V').toUpperCase();
@@ -749,15 +748,10 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="w-10 h-10 rounded-full bg-primary text-white font-bold flex items-center justify-center text-sm shrink-0 shadow-2xs">${esc(userInitial)}</div>
               <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-800">${esc(providerBadge)} VERIFIED</span>
-                </div>
                 <p class="text-sm font-bold text-primary truncate mt-0.5" title="${esc(userFullName)}">${esc(userFullName)}</p>
                 ${auth.email ? `<p class="text-[11px] text-on-surface-variant truncate">${esc(auth.email)}</p>` : ''}
               </div>
             </div>
-            <span class="material-symbols-outlined text-secondary text-xl shrink-0 mt-1" aria-hidden="true">verified_user</span>
           </div>
           ${addrText ? `<p class="text-[11px] text-on-surface-variant line-clamp-1 mt-2 bg-surface-container-low px-2 py-1 rounded border border-[#e4e0d8]">📍 ${esc(addrText)}</p>` : ''}
         `;

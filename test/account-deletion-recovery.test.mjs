@@ -15,7 +15,7 @@ test('Automated 90-Day Account Deletion & Recovery System Verification Suite', a
     'utf8'
   );
   const appJs = fs.readFileSync(path.join(STOREFRONT_ROOT, 'app.js'), 'utf8');
-  const customersTsx = fs.readFileSync(path.join(ADMIN_ROOT, 'src', 'pages', 'Customers.tsx'), 'utf8');
+  const grievancesTsx = fs.readFileSync(path.join(ADMIN_ROOT, 'src', 'pages', 'Grievances.tsx'), 'utf8');
   const dpdpServiceTs = fs.readFileSync(path.join(ADMIN_ROOT, 'src', 'services', 'dpdpService.ts'), 'utf8');
   const storeCtxTsx = fs.readFileSync(path.join(ADMIN_ROOT, 'src', 'context', 'StoreContext.tsx'), 'utf8');
 
@@ -55,11 +55,11 @@ test('Automated 90-Day Account Deletion & Recovery System Verification Suite', a
   });
 
   await t.test('4. Admin Panel Grievance Integration: All required fields, Realtime alerts & countdown isolation', () => {
-    assert.ok(customersTsx.includes('Account Deletion Requests (90-Day Automated Lifecycle)'));
-    assert.ok(customersTsx.includes('req.fullName') && customersTsx.includes('req.email') && customersTsx.includes('req.phone'));
-    assert.ok(customersTsx.includes('req.requestedAt') && customersTsx.includes('req.scheduledDeletionAt') && customersTsx.includes('req.remainingDays'));
-    assert.ok(customersTsx.includes('req.supportContactStatus') && customersTsx.includes('req.status'));
-    assert.ok(customersTsx.includes('never pauses or resets the 90-day timer'));
+    assert.ok(grievancesTsx.includes('Account Deletion Requests (90-Day Automated Lifecycle)'));
+    assert.ok(grievancesTsx.includes('req.fullName') && grievancesTsx.includes('req.email') && grievancesTsx.includes('req.phone'));
+    assert.ok(grievancesTsx.includes('req.requestedAt') && grievancesTsx.includes('req.scheduledDeletionAt') && grievancesTsx.includes('req.remainingDays'));
+    assert.ok(grievancesTsx.includes('req.supportContactStatus') && grievancesTsx.includes('req.status'));
+    assert.ok(grievancesTsx.includes('never pauses, delays, or restarts the countdown'));
     assert.ok(dpdpServiceTs.includes('admin_get_account_deletion_requests') && dpdpServiceTs.includes('admin_update_deletion_support_status'));
     assert.ok(storeCtxTsx.includes("table: 'account_deletion_requests'"), 'Admin StoreContext must subscribe to realtime deletion events');
   });
