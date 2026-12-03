@@ -177,6 +177,40 @@ summary:focus-visible,
   -webkit-font-smoothing: antialiased;
 }
 
+/* Component 2: Premium Review Bottom Sheet & Floating Bar Isolation */
+body.vk-review-sheet-open #mobile-bottom-nav,
+body.vk-review-sheet-open #pdp-purchase-dock,
+body.vk-review-sheet-open .vk-pdp-dock-wrapper {
+  display: none !important;
+}
+
+.vk-review-sheet-backdrop {
+  background-color: rgba(231, 229, 224, 0.86);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vk-review-sheet-panel {
+  background-color: #FFFFFF;
+  transform: translateY(100%);
+  opacity: 0;
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.vk-review-sheet-panel.is-open {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vk-review-sheet-backdrop,
+  .vk-review-sheet-panel {
+    transition: none !important;
+  }
+}
+
 /* Tabular Figures for Pricing & Formulation Metrics (DESIGN.md Mandate) */
 .tabular-nums,
 .font-spec-numeral,

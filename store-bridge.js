@@ -1173,38 +1173,56 @@
     async submitProductReview(productId, reviewData) {
       const session = this.getAuthSession ? this.getAuthSession() : null;
       const profile = this.getPatronProfile ? this.getPatronProfile() : null;
+      const rating = Math.max(1, Math.min(5, parseInt(reviewData?.rating || '0', 10) || 0));
+      const tags = Array.isArray(reviewData?.tags) ? reviewData.tags.slice(0, 4) : [];
+      const text = String(reviewData?.text || '').trim();
+      const photos = Array.isArray(reviewData?.photos) ? reviewData.photos.slice(0, 4) : [];
+
+      // Obtain active Supabase access token for server-authoritative verification
+      let accessToken = '';
+      try {
+        if (global.VistaraSupabase && typeof global.VistaraSupabase.getClient === 'function') {
+          const client = global.VistaraSupabase.getClient();
+          if (client && client.auth && typeof client.auth.getSession === 'function') {
+            const { data } = await client.auth.getSession();
+            accessToken = data?.session?.access_token || '';
+          }
+        }
+      } catch (_e) {}
+
+      if (accessToken && typeof fetch === 'function') {
+        const res = await fetch('/api/submit-review', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${accessToken}`
+          },
+          body: JSON.stringify({ productId, rating, tags, text, photos })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          const err = new Error(data.error || 'Unable to submit review.');
+          err.code = data.code || 'REVIEW_ERROR';
+          throw err;
+        }
+        return data.review;
+      }
+
+      // Offline / local test fallback when no live Supabase JWT is present
       const verified = this.hasUserPurchasedProduct(productId);
-      const entry = {
+      const rawAuthor = session?.name || profile?.name || 'Customer';
+      return {
         id: 'rev_' + Date.now(),
         productId: String(productId),
-        author: String(reviewData?.author || profile?.name || 'Customer').trim(),
-        rating: Math.max(1, Math.min(5, parseInt(reviewData?.rating || '5', 10) || 5)),
-        text: String(reviewData?.text || '').trim(),
+        author: String(rawAuthor).trim() || 'Customer',
+        rating: rating || 5,
+        tags,
+        text,
+        photos,
         date: 'Just now',
         createdAt: new Date().toISOString(),
         verified
       };
-
-      try {
-        if (typeof window !== 'undefined' && window.SupabaseClient && typeof window.SupabaseClient.getClient === 'function') {
-          const client = window.SupabaseClient.getClient();
-          if (client && session?.userId) {
-            await client.from('product_reviews').insert([{
-              product_id: entry.productId,
-              user_id: session.userId,
-              author_name: entry.author,
-              author_email: session.email || profile?.email || '',
-              rating: entry.rating,
-              review_text: entry.text,
-              verified_purchase: verified
-            }]);
-          }
-        }
-      } catch (_err) {
-        // Fallback to localStorage persistence if table is not yet provisioned
-      }
-
-      return entry;
     },
 
     getGstInfo() {
@@ -1616,7 +1634,15 @@
     },
 
     getOrders() {
-      return safeRead(STORAGE_KEYS.ORDERS, DEFAULT_ORDERS);
+      const list = safeRead(STORAGE_KEYS.ORDERS, DEFAULT_ORDERS);
+      return Array.isArray(list)
+        ? list.filter(o => {
+            if (!o) return false;
+            const os = String(o.orderStatus || o.order_status || '').toLowerCase();
+            const ps = String(o.paymentStatus || o.payment_status || '').toLowerCase();
+            return os !== 'pending_payment' && os !== 'payment_failed' && ps !== 'failed';
+          })
+        : [];
     },
 
     findOrder(query) {
@@ -2025,6 +2051,8 @@
 
           return new Promise((resolve) => {
             let paymentSucceeded = false;
+            let paymentFailed = false;
+            let lastFailureMessage = '';
             const options = {
               key: rzpData.keyId || 'rzp_test_TpT9QQKuBwPSmm',
               amount: rzpData.amount,
@@ -2042,15 +2070,55 @@
                 color: '#031a38'
               },
               handler: async (response) => {
-                // Critical: Flag immediate payment success to guard against modal ondismiss race condition
+                // Critical: Guard against modal ondismiss race condition while verifying with server
                 paymentSucceeded = true;
 
                 if (typeof window.clearActivePaymentTimeout === 'function') {
                   window.clearActivePaymentTimeout();
                 }
 
-                // Hide processing modal and checkout modal immediately
+                // Keep processing modal visible while backend verifies signature & captured status
+                const statusEl = document.getElementById('pay-proc-status');
+                if (statusEl) {
+                  statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-secondary animate-ping"></span><span>Verifying Payment with Gateway...</span>';
+                }
+                if (procModal) procModal.classList.remove('hidden');
+
+                let vRes = null;
+                let vData = {};
+                try {
+                  vRes = await fetch('/api/verify-payment', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      orderId: rzpData.orderId,
+                      razorpay_order_id: response.razorpay_order_id,
+                      razorpay_payment_id: response.razorpay_payment_id,
+                      razorpay_signature: response.razorpay_signature
+                    })
+                  });
+                  vData = await vRes.json().catch(() => ({}));
+                } catch (verifyErr) {
+                  console.warn('[Vistāra Gateway] Verification request error:', verifyErr);
+                }
+
                 if (procModal) procModal.classList.add('hidden');
+
+                // NEVER confirm an order or clear cart unless backend verifies a captured payment
+                if (!vRes || !vRes.ok || !vData || vData.success !== true || vData.verified !== true || vData.status !== 'paid') {
+                  paymentSucceeded = false;
+                  paymentFailed = true;
+                  const failMsg = (vData && vData.error) || 'Payment could not be verified by our server. Your cart and address have been preserved.';
+                  resolve({
+                    success: false,
+                    paymentFailed: true,
+                    outOfStock: Boolean(vData && vData.status === 'out_of_stock'),
+                    message: failMsg
+                  });
+                  return;
+                }
+
+                // Hide checkout modal only after verified captured payment
                 const chkModal = document.getElementById('checkout-modal');
                 if (chkModal) chkModal.classList.add('hidden');
                 if (typeof window.closeModalById === 'function') {
@@ -2084,6 +2152,7 @@
                   shippingFee: rzpData.summary.shippingFee,
                   paymentMethod: 'UPI / Razorpay Verified',
                   payment_status: 'paid',
+                  paymentStatus: 'paid',
                   customerName,
                   customerEmail: (authSession && authSession.email) || checkoutDetails.email || 'patron@vistarakrafts.com',
                   phone: customerPhone,
@@ -2092,7 +2161,7 @@
                   giftWrap: false,
                   mockupApproved: false,
                   status: 'Confirmed & Prepping',
-                  orderStatus: 'confirmed',
+                  orderStatus: 'processing',
                   stageIndex: 1,
                   stages: ['Order Confirmed', 'Botanicals & Materials Prepped', 'Degassing & Optical Pour', 'Diamond Polish & QA', 'Dispatched'],
                   items: authoritativeItems,
@@ -2105,7 +2174,7 @@
                   createdAt: new Date().toISOString()
                 };
 
-                // Commit confirmed order to local state immediately so it's impossible to lose
+                // Commit confirmed order to local state only after server verification
                 const orders = [confirmedOrder, ...this.getOrders().filter(o => o.orderId !== confirmedOrder.orderId)];
                 safeWrite(STORAGE_KEYS.ORDERS, orders);
                 if (!isBuyNow) {
@@ -2123,26 +2192,6 @@
                   }
                 } catch (_e) {}
 
-                // Background Edge verification & Supabase server update
-                fetch('/api/verify-payment', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    orderId: rzpData.orderId,
-                    razorpay_order_id: response.razorpay_order_id,
-                    razorpay_payment_id: response.razorpay_payment_id,
-                    razorpay_signature: response.razorpay_signature
-                  })
-                }).then(async (vRes) => {
-                  const vData = await vRes.json().catch(() => ({}));
-                  if (vData.success && vData.verified) {
-                    console.log('[Vistāra Gateway] Background edge payment verification succeeded for', rzpData.orderId);
-                  }
-                }).catch(err => {
-                  console.warn('[Vistāra Gateway] Background verification notice:', err);
-                });
-
-                // Resolve immediately so storefront transitions directly to orders page
                 resolve({ success: true, order: confirmedOrder, verifiedByServer: true });
               },
               modal: {
@@ -2155,11 +2204,41 @@
                     window.clearActivePaymentTimeout();
                   }
                   if (procModal) procModal.classList.add('hidden');
+                  if (paymentFailed) {
+                    resolve({
+                      success: false,
+                      paymentFailed: true,
+                      cancelled: false,
+                      message: lastFailureMessage || 'Payment failed at Razorpay gateway. Your cart and address have been preserved.'
+                    });
+                    return;
+                  }
                   resolve({ success: false, cancelled: true, message: 'Payment window was closed. Your cart and draft address have been preserved.' });
                 }
               }
             };
             const rzpInstance = new window.Razorpay(options);
+            if (typeof rzpInstance.on === 'function') {
+              rzpInstance.on('payment.failed', (failResp) => {
+                paymentFailed = true;
+                const errObj = (failResp && failResp.error) || {};
+                const meta = errObj.metadata || {};
+                lastFailureMessage = errObj.description || errObj.reason || 'Payment was declined by your bank or Razorpay.';
+                try {
+                  fetch('/api/payment-failed', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    keepalive: true,
+                    body: JSON.stringify({
+                      orderId: rzpData.orderId,
+                      razorpay_order_id: meta.order_id || rzpData.razorpayOrderId,
+                      razorpay_payment_id: meta.payment_id || null,
+                      reason: lastFailureMessage
+                    })
+                  }).catch(() => {});
+                } catch (_e) {}
+              });
+            }
             rzpInstance.open();
           });
         } catch (_apiErr) {
@@ -2203,29 +2282,36 @@
 
     normalizeStorefrontOrder(row) {
       if (!row || typeof row !== 'object') return null;
-      const ordStatus = String(row.order_status || row.orderStatus || 'new').toLowerCase();
+      const ordStatus = String(row.order_status || row.orderStatus || 'pending_payment').toLowerCase();
+      const payStatus = String(row.payment_status || row.paymentStatus || 'pending').toLowerCase();
       const configuredDefault = (this.getSettings && this.getSettings()?.defaultCourier) || 'DTDC Express';
       const rawCourier = row.courier || row.carrier || '';
       const isBlueDart = String(rawCourier).toLowerCase().includes('bluedart');
       const courierName = (rawCourier && !isBlueDart) ? rawCourier : configuredDefault;
       const trackingNum = row.tracking_number || row.trackingNumber || '';
-      const statusText = ordStatus === 'shipped'
-        ? `Dispatched via ${courierName} (AWB: ${trackingNum || 'Pending'})`
-        : (ordStatus === 'delivered'
-          ? 'Order Delivered • Handcrafted Keepsake Received'
-          : (ordStatus === 'cancelled'
-            ? 'Order Cancelled'
-            : (ordStatus === 'refunded'
-              ? 'Order Cancelled & Refunded'
-              : (ordStatus === 'packed'
-                ? 'Packed & Ready for Courier Dispatch'
-                : (ordStatus === 'curing'
-                  ? 'Deep Optical Cast Pour & Curing in Progress'
-                  : (ordStatus === 'processing'
-                    ? 'Flowers / Materials Prepped in Studio'
-                    : 'Order Confirmed • Studio Batch Allocated'))))));
+      const statusText = (ordStatus === 'payment_failed' || payStatus === 'failed')
+        ? 'Payment Failed • Order Not Confirmed'
+        : (ordStatus === 'pending_payment'
+          ? 'Payment Pending • Awaiting Confirmation'
+          : (ordStatus === 'shipped'
+            ? `Dispatched via ${courierName} (AWB: ${trackingNum || 'Pending'})`
+            : (ordStatus === 'delivered'
+              ? 'Order Delivered • Handcrafted Keepsake Received'
+              : (ordStatus === 'cancelled'
+                ? 'Order Cancelled'
+                : (ordStatus === 'refunded'
+                  ? 'Order Cancelled & Refunded'
+                  : (ordStatus === 'packed'
+                    ? 'Packed & Ready for Courier Dispatch'
+                    : (ordStatus === 'curing'
+                      ? 'Deep Optical Cast Pour & Curing in Progress'
+                      : (ordStatus === 'processing'
+                        ? 'Flowers / Materials Prepped in Studio'
+                        : 'Order Confirmed • Studio Batch Allocated'))))))));
 
-      const stageIdx = ordStatus === 'delivered' ? 4 : (ordStatus === 'shipped' ? 4 : (ordStatus === 'packed' ? 3 : (ordStatus === 'curing' ? 2 : (ordStatus === 'processing' ? 1 : (ordStatus === 'cancelled' || ordStatus === 'refunded' ? -1 : 0)))));
+      const stageIdx = (ordStatus === 'payment_failed' || ordStatus === 'pending_payment' || payStatus === 'failed' || ordStatus === 'cancelled' || ordStatus === 'refunded')
+        ? -1
+        : (ordStatus === 'delivered' ? 4 : (ordStatus === 'shipped' ? 4 : (ordStatus === 'packed' ? 3 : (ordStatus === 'curing' ? 2 : (ordStatus === 'processing' ? 1 : 0)))));
 
       const dateStr = (row.date) || ((row.created_at || row.createdAt)
         ? new Date(row.created_at || row.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -2265,6 +2351,8 @@
         gstAmount: Number(row.gst_amount ?? row.gstAmount ?? 0),
         shippingFee: Number(row.shipping_fee ?? row.shippingFee ?? 0),
         paymentMethod: row.payment_method || row.paymentMethod || 'UPI / Razorpay',
+        paymentStatus: payStatus,
+        payment_status: payStatus,
         customerName: row.customer_name || row.customerName || (row.shippingAddress && row.shippingAddress.fullName) || 'Valued Patron',
         customerEmail: row.customer_email || row.customerEmail || row.email || '',
         email: row.customer_email || row.customerEmail || row.email || '',

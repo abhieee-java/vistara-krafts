@@ -207,7 +207,7 @@ export class OrderService {
       total: calc.total,
       payment_method: paymentMethod,
       payment_status: 'pending', // Starts strictly pending
-      order_status: 'new', // Valid constraint in orders_order_status_check
+      order_status: 'pending_payment', // Never 'new' or fulfillable until captured payment is verified
       stage_index: 1,
       gift_wrap: Boolean(giftWrap),
       mockup_approved: false,
@@ -295,8 +295,8 @@ export class OrderService {
       throw new Error(`Order ID mismatch: Gateway (${gatewayPayment.order_id}) vs Client (${razorpay_order_id})`);
     }
 
-    if (gatewayPayment.status !== 'captured' && gatewayPayment.status !== 'authorized') {
-      throw new Error(`Payment is not in captured or authorized state: ${gatewayPayment.status}`);
+    if (gatewayPayment.status !== 'captured') {
+      throw new Error(`Payment is not captured (current status: ${gatewayPayment.status}). Order cannot be confirmed.`);
     }
 
     if (gatewayPayment.currency !== CONFIG.CURRENCY) {
@@ -452,16 +452,26 @@ export class OrderService {
     const event = typeof rawBody === 'string' ? JSON.parse(rawBody) : rawBody;
     const eventId = event.id || `${event.event}_${event.created_at}`;
 
-    // Deduplicate webhook event in memory
+    // Deduplicate webhook event in memory and cross-instance in Supabase
     if (processedWebhookEvents.has(eventId)) {
       return { success: true, duplicate: true, message: 'Event already processed.' };
     }
+    try {
+      const existingEvt = await this.supabaseRequest(`processed_webhook_events?event_id=eq.${encodeURIComponent(eventId)}&select=event_id`);
+      if (existingEvt.data && Array.isArray(existingEvt.data) && existingEvt.data.length > 0) {
+        processedWebhookEvents.add(eventId);
+        return { success: true, duplicate: true, message: 'Event already processed.' };
+      }
+    } catch (_e) {}
 
     const eventType = event.event;
     const payload = event.payload || {};
 
     if (eventType === 'payment.captured' || eventType === 'order.paid') {
       const paymentEntity = payload.payment ? payload.payment.entity : null;
+      if (paymentEntity && paymentEntity.status && paymentEntity.status !== 'captured') {
+        return { success: true, ignored: true, reason: `Payment status is ${paymentEntity.status}, not captured.` };
+      }
       const rzpOrderId = paymentEntity ? paymentEntity.order_id : (payload.order && payload.order.entity ? payload.order.entity.id : null);
 
       if (rzpOrderId) {
@@ -522,6 +532,12 @@ export class OrderService {
 
           // Mark event as processed only upon confirmed database success
           processedWebhookEvents.add(eventId);
+          await this.supabaseRequest('processed_webhook_events', 'POST', {
+            event_id: eventId,
+            event_type: eventType,
+            razorpay_order_id: rzpOrderId,
+            razorpay_payment_id: paymentId
+          }, { 'Prefer': 'resolution=ignore-duplicates,return=minimal' }).catch(() => {});
 
           return { success: true, processed: true, event: eventType, recon: reconData };
         }
@@ -530,23 +546,90 @@ export class OrderService {
       const paymentEntity = payload.payment ? payload.payment.entity : null;
       const rzpOrderId = paymentEntity ? paymentEntity.order_id : null;
       if (rzpOrderId) {
+        const failReason = paymentEntity?.error_description || paymentEntity?.error_reason || 'Payment failed at gateway';
         let order = inMemoryOrders.get(rzpOrderId);
         // Never allow a failed event to overwrite an already paid order!
         if (order && order.payment_status !== 'paid') {
           order.payment_status = 'failed';
+          order.order_status = 'payment_failed';
           order.updated_at = new Date().toISOString();
           inMemoryOrders.set(order.order_number, order);
-          await this.supabaseRequest(
-            `orders?order_number=eq.${encodeURIComponent(order.order_number)}`,
-            'PATCH',
-            { payment_status: 'failed', updated_at: order.updated_at }
-          );
+          inMemoryOrders.set(rzpOrderId, order);
         }
+        // Always persist failure to Supabase via atomic RPC (works even when inMemoryOrders is cold)
+        await this.supabaseRpc('mark_order_payment_failed', {
+          p_order_number: order ? order.order_number : null,
+          p_razorpay_order_id: rzpOrderId,
+          p_payment_id: paymentEntity ? paymentEntity.id : null,
+          p_reason: failReason
+        });
       }
     }
 
     processedWebhookEvents.add(eventId);
+    await this.supabaseRequest('processed_webhook_events', 'POST', {
+      event_id: eventId,
+      event_type: eventType
+    }, { 'Prefer': 'resolution=ignore-duplicates,return=minimal' }).catch(() => {});
     return { success: true, processed: true, event: eventType };
+  }
+
+  /**
+   * Record a failed payment attempt reported by checkout SDK after verifying with Razorpay
+   * that the payment was NOT actually captured. Never overwrites a paid order.
+   */
+  static async recordPaymentFailure(payload = {}) {
+    const orderId = payload.orderId || null;
+    const razorpay_order_id = payload.razorpay_order_id || payload.razorpayOrderId || null;
+    const razorpay_payment_id = payload.razorpay_payment_id || payload.razorpayPaymentId || null;
+    const reason = String(payload.reason || payload.description || 'Payment failed at gateway').slice(0, 200);
+
+    if (!orderId && !razorpay_order_id) {
+      throw new Error('Missing order identifier for payment failure reconciliation.');
+    }
+
+    const rzpClient = this.razorpayService || razorpayService;
+    if (razorpay_payment_id && typeof rzpClient.fetchPayment === 'function') {
+      try {
+        const gwPayment = await rzpClient.fetchPayment(razorpay_payment_id);
+        if (gwPayment && gwPayment.status === 'captured') {
+          return {
+            success: false,
+            ignored: true,
+            reason: 'Gateway reports payment was captured; cannot mark as failed.'
+          };
+        }
+      } catch (_e) {
+        // Proceed if Razorpay fetch fails or payment doesn't exist yet
+      }
+    }
+
+    const cachedOrder = (orderId && inMemoryOrders.get(orderId)) || (razorpay_order_id && inMemoryOrders.get(razorpay_order_id));
+    if (cachedOrder && cachedOrder.payment_status !== 'paid') {
+      cachedOrder.payment_status = 'failed';
+      cachedOrder.order_status = 'payment_failed';
+      cachedOrder.updated_at = new Date().toISOString();
+      inMemoryOrders.set(cachedOrder.order_number, cachedOrder);
+      if (razorpay_order_id) inMemoryOrders.set(razorpay_order_id, cachedOrder);
+    }
+
+    const rpcRes = await this.supabaseRpc('mark_order_payment_failed', {
+      p_order_number: orderId,
+      p_razorpay_order_id: razorpay_order_id,
+      p_payment_id: razorpay_payment_id,
+      p_reason: reason
+    });
+
+    if (rpcRes.error) {
+      return { success: false, error: rpcRes.error };
+    }
+
+    return {
+      success: true,
+      status: 'failed',
+      orderStatus: 'payment_failed',
+      ...(rpcRes.data || {})
+    };
   }
 }
 

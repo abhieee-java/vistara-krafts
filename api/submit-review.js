@@ -1,0 +1,139 @@
+import { CONFIG } from '../server/config.js';
+import { OrderService } from '../server/order-service.js';
+
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') {
+    return res.status(405).json({ success: false, error: 'Method Not Allowed. Use POST.' });
+  }
+
+  try {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!token) {
+      return res.status(401).json({ success: false, code: 'AUTH_REQUIRED', error: 'Please sign in to submit a review.' });
+    }
+
+    // 1. Verify authenticated customer identity via Supabase Auth API (never trust client claims)
+    const userRes = await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/user`, {
+      headers: {
+        'apikey': CONFIG.SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${token}`
+      }
+    });
+    if (!userRes.ok) {
+      return res.status(401).json({ success: false, code: 'AUTH_REQUIRED', error: 'Your session has expired. Please sign in again.' });
+    }
+    const authUser = await userRes.json();
+    if (!authUser || !authUser.id) {
+      return res.status(401).json({ success: false, code: 'AUTH_REQUIRED', error: 'Authentication required.' });
+    }
+
+    let body = req.body;
+    if (typeof body === 'string') {
+      try { body = JSON.parse(body); } catch (_e) { return res.status(400).json({ success: false, error: 'Malformed JSON payload.' }); }
+    }
+
+    const productId = String(body?.productId || '').trim();
+    const rating = parseInt(body?.rating, 10);
+    const reviewText = String(body?.text || '').trim();
+    const allowedTags = new Set(['Product quality', 'Packaging', 'Design', 'Value for money']);
+    const tags = Array.isArray(body?.tags)
+      ? body.tags.map(t => String(t).trim()).filter(t => allowedTags.has(t)).slice(0, 4)
+      : [];
+    const photos = Array.isArray(body?.photos)
+      ? body.photos.filter(p => typeof p === 'string' && (p.startsWith('data:image/') || p.startsWith('https://'))).slice(0, 4)
+      : [];
+
+    if (!productId) {
+      return res.status(400).json({ success: false, error: 'Invalid product.' });
+    }
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ success: false, error: 'Select your rating from 1 to 5 stars.' });
+    }
+    if (reviewText.length < 3) {
+      return res.status(400).json({ success: false, error: 'Please share your experience before submitting.' });
+    }
+
+    // Derive non-private display name from authenticated identity
+    const rawName = authUser.user_metadata?.full_name || authUser.user_metadata?.name || (authUser.email ? authUser.email.split('@')[0] : 'Customer');
+    const authorName = String(rawName).replace(/<[^>]*>?/gm, '').trim().slice(0, 60) || 'Customer';
+
+    // 2. Server-authoritative verified purchase check against paid orders
+    let verifiedPurchase = false;
+    try {
+      const emailFilter = authUser.email ? `,customer_email.ilike.${encodeURIComponent(authUser.email)}` : '';
+      const ordRes = await OrderService.supabaseRequest(
+        `orders?payment_status=eq.paid&order_status=not.in.(cancelled,refunded,payment_failed,pending_payment)&or=(user_id.eq.${encodeURIComponent(authUser.id)}${emailFilter})&select=items`
+      );
+      if (ordRes && Array.isArray(ordRes.data)) {
+        verifiedPurchase = ordRes.data.some(row =>
+          Array.isArray(row.items) && row.items.some(it => String(it?.productId || it?.id || it?.product_id || '').trim() === productId)
+        );
+      }
+    } catch (_e) {
+      verifiedPurchase = false;
+    }
+
+    // 3. Persist to product_reviews (with duplicate check)
+    const dupCheck = await OrderService.supabaseRequest(
+      `product_reviews?product_id=eq.${encodeURIComponent(productId)}&user_id=eq.${encodeURIComponent(authUser.id)}&select=id`
+    );
+    if (dupCheck && Array.isArray(dupCheck.data) && dupCheck.data.length > 0) {
+      return res.status(409).json({
+        success: false,
+        code: 'DUPLICATE_REVIEW',
+        error: 'You have already submitted a review for this product.'
+      });
+    }
+
+    const insertRes = await OrderService.supabaseRequest('product_reviews', 'POST', {
+      product_id: productId,
+      user_id: authUser.id,
+      author_name: authorName,
+      rating,
+      tags,
+      review_text: reviewText.slice(0, 2000),
+      photos,
+      verified_purchase: verifiedPurchase
+    });
+
+    if (insertRes && insertRes.error) {
+      if (String(insertRes.error).includes('uq_product_reviews_user_product') || String(insertRes.error).includes('duplicate key')) {
+        return res.status(409).json({
+          success: false,
+          code: 'DUPLICATE_REVIEW',
+          error: 'You have already submitted a review for this product.'
+        });
+      }
+      throw new Error(insertRes.error);
+    }
+
+    const savedRow = Array.isArray(insertRes?.data) ? insertRes.data[0] : null;
+    return res.status(200).json({
+      success: true,
+      review: {
+        id: savedRow?.id || `rev_${Date.now()}`,
+        productId,
+        author: authorName,
+        rating,
+        tags,
+        text: reviewText.slice(0, 2000),
+        photos,
+        verified: verifiedPurchase,
+        date: 'Just now',
+        createdAt: savedRow?.created_at || new Date().toISOString()
+      }
+    });
+  } catch (err) {
+    console.error('[API submit-review Error]:', err.message);
+    return res.status(500).json({
+      success: false,
+      error: err.message || 'Unable to submit review right now.'
+    });
+  }
+}
