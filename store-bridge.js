@@ -3802,14 +3802,18 @@
               if (val && typeof val === 'object') {
                 const curr = Store.getSettings();
                 if (val.announcementBarText) curr.announcementBarText = val.announcementBarText;
-                if (val.announcementBarActive !== undefined) curr.announcementBarActive = val.announcementBarActive;
+                if (val.announcementBarActive !== undefined) curr.announcementBarActive = Boolean(val.announcementBarActive);
                 if (val.freeShippingThreshold !== undefined && !isNaN(Number(val.freeShippingThreshold))) {
                   curr.freeShippingThreshold = Number(val.freeShippingThreshold);
                 }
                 safeWrite(STORAGE_KEYS.SETTINGS, curr);
                 safeWrite('vk_settings_v1', curr);
                 safeWrite('ram_vk_settings_v2', curr);
-                Store.applyAnnouncementBar(curr.announcementBarText, curr.announcementBarActive, curr.freeShippingThreshold);
+                if (val.announcementBarActive !== undefined) {
+                  Store.applyAnnouncementBar(curr.announcementBarText, curr.announcementBarActive ? 'enabled' : 'disabled', curr.freeShippingThreshold);
+                } else if (typeof Store.syncSettingsFromSupabase === 'function') {
+                  Store.syncSettingsFromSupabase();
+                }
               }
               if (typeof Store.refreshCatalog === 'function') {
                 Store.refreshCatalog({ smooth: true });
@@ -3886,15 +3890,21 @@
             safeWrite('vk_store_published_version', incomingVersion);
             const curr = Store.getSettings();
             const pubText = ev.data.settings?.announcementBarText || ev.data.announcementBarText;
+            const pubActive = ev.data.settings?.announcementBarActive !== undefined ? ev.data.settings.announcementBarActive : ev.data.announcementBarActive;
             const pubThreshold = ev.data.settings?.freeShippingThreshold || ev.data.freeShippingThreshold;
             if (pubText) curr.announcementBarText = pubText;
+            if (pubActive !== undefined) curr.announcementBarActive = Boolean(pubActive);
             if (pubThreshold !== undefined && !isNaN(Number(pubThreshold))) {
               curr.freeShippingThreshold = Number(pubThreshold);
             }
             safeWrite(STORAGE_KEYS.SETTINGS, curr);
             safeWrite('vk_settings_v1', curr);
             safeWrite('ram_vk_settings_v2', curr);
-            Store.applyAnnouncementBar(curr.announcementBarText, curr.announcementBarActive, curr.freeShippingThreshold);
+            if (pubActive !== undefined) {
+              Store.applyAnnouncementBar(curr.announcementBarText, curr.announcementBarActive ? 'enabled' : 'disabled', curr.freeShippingThreshold);
+            } else if (typeof Store.syncSettingsFromSupabase === 'function') {
+              Store.syncSettingsFromSupabase();
+            }
             if (typeof Store.refreshCatalog === 'function') {
               Store.refreshCatalog({ smooth: true });
             }
