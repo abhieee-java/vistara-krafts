@@ -2308,7 +2308,7 @@
 
   <!-- Top Pan-India Logistics & Vistāra Krafts Ribbon -->
   <header class="sticky top-0 w-full min-w-0 z-40 vk-frosted-header max-w-full overflow-x-clip">
-    <aside id="top-announcement-bar" aria-label="Highlights" class="w-full min-w-0 bg-[#241a15] text-[#fbf8f2] px-2 sm:px-4 py-1 text-center text-[10px] sm:text-[11px] font-label-sm tracking-wide flex items-center justify-between gap-2 overflow-hidden border-b border-[#3d2c23]">
+    <aside id="top-announcement-bar" data-announcement-state="unknown" aria-label="Highlights" style="display: none;" class="hidden w-full min-w-0 bg-[#241a15] text-[#fbf8f2] px-2 sm:px-4 py-1 text-center text-[10px] sm:text-[11px] font-label-sm tracking-wide flex items-center justify-between gap-2 overflow-hidden border-b border-[#3d2c23]">
       <div class="flex items-center gap-1.5 z-10 shrink-0 bg-[#160f0c] text-[#ffd79b] px-2 py-0.5 rounded-full border border-[#ffd79b]/25 shadow-2xs font-bold text-[9px] sm:text-[9.5px] uppercase tracking-wider">
         <span class="w-1.5 h-1.5 rounded-full bg-[#ffdeae] animate-pulse shrink-0"></span>
         <span class="hidden min-[380px]:inline">HEADLINES</span>
@@ -2336,10 +2336,11 @@
     <script>
       (function () {
         try {
-          var h = window.location.hash || '';
-          if (h && h !== '#/' && h !== '#' && !h.startsWith('#/home')) {
-            var b = document.getElementById('top-announcement-bar');
-            if (b) { b.classList.add('hidden'); b.style.display = 'none'; }
+          var b = document.getElementById('top-announcement-bar');
+          if (b) {
+            b.setAttribute('data-announcement-state', 'unknown');
+            b.classList.add('hidden');
+            b.style.display = 'none';
           }
         } catch (_e) {}
       })();

@@ -1276,17 +1276,17 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     }
 
     // 4. NEWS Announcement System:
-    // Home: Retain full, visible, functional NEWS announcement ticker.
-    // Non-Home pages: Hide large scrolling ticker to maximize product browsing space and checkout focus.
+    // Three-state guard ('unknown' | 'enabled' | 'disabled'): never show unless verified enabled on Home route.
     const topAnnouncementBar = document.getElementById('top-announcement-bar');
     if (topAnnouncementBar) {
       const isHome = (active === 'home');
-      if (isHome) {
-        const settings = (typeof Store !== 'undefined' && typeof Store.getSettings === 'function') ? Store.getSettings() : {};
-        if (settings.announcementBarActive !== false) {
-          topAnnouncementBar.classList.remove('hidden');
-          topAnnouncementBar.style.display = '';
-        }
+      const annState = (typeof Store !== 'undefined' && typeof Store.getAnnouncementState === 'function')
+        ? Store.getAnnouncementState()
+        : 'unknown';
+      topAnnouncementBar.setAttribute('data-announcement-state', annState);
+      if (isHome && annState === 'enabled') {
+        topAnnouncementBar.classList.remove('hidden');
+        topAnnouncementBar.style.display = '';
       } else {
         topAnnouncementBar.classList.add('hidden');
         topAnnouncementBar.style.display = 'none';
@@ -5196,7 +5196,7 @@ function renderWishlistItemCard(p) {
                   <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#f0ece4]">
                     <div class="flex items-center gap-1.5 text-[11px] sm:text-xs text-on-surface-variant font-medium">
                       <span class="material-symbols-outlined text-sm text-emerald-700" aria-hidden="true">check_circle</span>
-                      <span>${ord.paymentMethod ? esc(ord.paymentMethod) : 'Payment Confirmed'} • Tax Invoice Included</span>
+                      <span>${ord.paymentMethod ? esc(ord.paymentMethod) : 'Payment Confirmed'} • ${Number(ord.shippingFee ?? ord.shipping_fee ?? 0) === 0 ? 'Free Delivery (₹0)' : 'Delivery: ' + formatINR(Number(ord.shippingFee ?? ord.shipping_fee ?? 0))} • Tax Invoice Included</span>
                     </div>
                     <div class="flex items-center gap-2 shrink-0 ml-auto">
                       <button type="button" onclick="window.openOrderInvoiceModal('${esc(cleanOrderId)}')" class="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[#e4e0d8] bg-white hover:bg-surface-container-low text-xs font-semibold text-primary flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer">
@@ -11432,14 +11432,26 @@ function renderWishlistItemCard(p) {
   };
 
   window.openOrderInvoiceModal = function (orderId) {
-    const ord = Store.getOrders().find(o => o.orderId === orderId);
+    const ord = Store.getOrders().find(o => o.orderId === orderId || o.orderNumber === orderId || o.id === orderId);
     if (!ord) return;
     const modal = document.getElementById('tds-spec-modal');
     const title = document.getElementById('tds-modal-title');
     const body = document.getElementById('tds-modal-body');
     if (!modal || !title || !body) return;
 
-    const gstAmt = Number(ord.gstAmount) || Number((ord.total * (18 / 118)).toFixed(2));
+    const totalNum = Number(ord.total ?? ord.totalAmount ?? 0);
+    const itemsList = Array.isArray(ord.items) ? ord.items : [];
+    const computedItemsSubtotal = itemsList.reduce((acc, it) => {
+      const lineTotal = Number(it.totalPrice ?? ((Number(it.price ?? it.unitPrice ?? 0)) * Number(it.qty ?? it.quantity ?? 1)));
+      return acc + (isNaN(lineTotal) ? 0 : lineTotal);
+    }, 0);
+    const subtotalNum = (ord.subtotal != null && Number(ord.subtotal) > 0) ? Number(ord.subtotal) : computedItemsSubtotal;
+    const discountNum = Number(ord.discount ?? ord.discountAmount ?? 0);
+    const rawShipping = ord.shippingFee ?? ord.shipping_fee;
+    const shippingFeeNum = (rawShipping !== undefined && rawShipping !== null && !isNaN(Number(rawShipping)))
+      ? Number(rawShipping)
+      : Math.max(0, Number((totalNum - Math.max(0, subtotalNum - discountNum)).toFixed(2)));
+    const gstAmt = Number(ord.gstAmount) || Number((totalNum * (18 / 118)).toFixed(2));
     const cleanId = String(ord.orderId || ord.orderNumber || ord.id || '').replace(/^#/, '');
     title.textContent = `Tax Invoice — Order #${cleanId}`;
     body.innerHTML = `
@@ -11459,29 +11471,43 @@ function renderWishlistItemCard(p) {
             <span>Item Description</span>
             <span>Amount</span>
           </div>
-          ${(ord.items || []).map(it => `
+          ${itemsList.map(it => `
             <div class="flex justify-between p-2.5 border-t border-surface-container">
               <div>
-                <span>${it.qty}× ${esc(it.name)}</span>
+                <span>${it.qty || it.quantity || 1}× ${esc(it.name || it.productName || 'Artisan Item')}</span>
                 ${(it.color || it.shape || it.size) ? `
                   <p class="text-[10px] text-on-surface-variant font-medium mt-0.5">
                     ${[it.color ? 'Color: ' + esc(it.color) : '', it.shape ? 'Shape: ' + esc(it.shape) : '', it.size ? 'Size: ' + esc(it.size) : ''].filter(Boolean).join(' • ')}
                   </p>
                 ` : ''}
               </div>
-              <span class="font-spec-numeral font-semibold">${formatINR((it.price || ord.total) * (it.qty || 1))}</span>
+              <span class="font-spec-numeral font-semibold">${formatINR(it.totalPrice ?? ((it.price || it.unitPrice || totalNum) * (it.qty || it.quantity || 1)))}</span>
             </div>
           `).join('')}
+          <div class="flex justify-between p-2.5 border-t border-surface-container bg-surface-container-low/40 text-on-surface-variant">
+            <span>Items Subtotal</span>
+            <span class="font-spec-numeral">${formatINR(subtotalNum)}</span>
+          </div>
+          ${discountNum > 0 ? `
+          <div class="flex justify-between p-2.5 border-t border-surface-container bg-surface-container-low/40 text-[#266b4e]">
+            <span>Discount (${esc(ord.couponCode || 'Applied')})</span>
+            <span class="font-spec-numeral">-${formatINR(discountNum)}</span>
+          </div>
+          ` : ''}
+          <div class="flex justify-between p-2.5 border-t border-surface-container bg-surface-container-low/40 ${shippingFeeNum === 0 ? 'text-[#266b4e]' : 'text-primary'}">
+            <span>Delivery Charges (${shippingFeeNum === 0 ? 'Free Delivery' : esc(ord.courier || 'Express Insured Shipping')})</span>
+            <span class="font-spec-numeral font-semibold">${shippingFeeNum === 0 ? 'FREE (₹0.00)' : formatINR(shippingFeeNum)}</span>
+          </div>
           <div class="flex justify-between p-2.5 border-t border-surface-container bg-surface-container-low/50 text-on-surface-variant">
             <span>Included IGST / CGST+SGST (18%)</span>
             <span class="font-spec-numeral">₹${gstAmt.toFixed(2)}</span>
           </div>
           <div class="flex justify-between p-2.5 border-t border-[#e4e0d8] bg-surface-container-low font-bold text-sm">
             <span>Total Paid (${esc(ord.paymentMethod || 'UPI Instant')})</span>
-            <span class="font-spec-numeral text-secondary">${formatINR(ord.total)}</span>
+            <span class="font-spec-numeral text-secondary">${formatINR(totalNum)}</span>
           </div>
         </div>
-        <p class="text-[11px] text-on-surface-variant">Shipped to: <strong>${esc(ord.customerName || 'Verified Buyer')}</strong> — ${esc(ord.address || 'Bengaluru, KA 560001')} (${esc(ord.courier)})</p>
+        <p class="text-[11px] text-on-surface-variant">Shipped to: <strong>${esc(ord.customerName || 'Verified Buyer')}</strong> — ${esc(ord.address || 'Bengaluru, KA 560001')} (${esc(ord.courier || 'DTDC Express')})</p>
       </div>
     `;
     modal.classList.remove('hidden');
@@ -12597,17 +12623,9 @@ function renderWishlistItemCard(p) {
     // Top Announcement Bar: Check if custom announcementBarText is published/configured
     const rawAnnouncement = settings.announcementBarText || (typeof Store !== 'undefined' && typeof Store.getSettings === 'function' ? Store.getSettings()?.announcementBarText : null);
     const threshold = settings.freeShippingThreshold != null ? Number(settings.freeShippingThreshold) : (typeof Store !== 'undefined' && typeof Store.getSettings === 'function' ? Number(Store.getSettings()?.freeShippingThreshold || 999) : 999);
-    if (rawAnnouncement && typeof Store !== 'undefined' && typeof Store.applyAnnouncementBar === 'function') {
-      Store.applyAnnouncementBar(rawAnnouncement, settings.announcementBarActive, threshold);
-    } else {
-      const storeName = settings.storeName || 'Vistāra Krafts';
-      const cleanStoreName = storeName.replace(/\s+Studio$/i, '');
-      const thresholdStr = Number(threshold).toLocaleString('en-IN');
-      const headlineMarkup = `<strong>${esc(cleanStoreName)}</strong> • 24h Wedding Varmala Pickup • Free Delivery Over ₹${thresholdStr}<span class="hidden sm:inline"> • Handmade in our Guwahati studio • Safe Express Delivery</span>`;
-      const announcementHeadlineEls = document.querySelectorAll('.js-announcement-headline, #announcement-text, #announcement-text-dup');
-      announcementHeadlineEls.forEach(el => {
-        el.innerHTML = headlineMarkup;
-      });
+    const annState = (typeof Store !== 'undefined' && typeof Store.getAnnouncementState === 'function') ? Store.getAnnouncementState() : 'unknown';
+    if (typeof Store !== 'undefined' && typeof Store.applyAnnouncementBar === 'function') {
+      Store.applyAnnouncementBar(rawAnnouncement, annState, threshold);
     }
 
     const defaultCourier = settings.defaultCourier || (typeof Store !== 'undefined' && typeof Store.getSettings === 'function' ? Store.getSettings()?.defaultCourier : null) || 'DTDC Express';
