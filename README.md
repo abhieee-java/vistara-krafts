@@ -49,7 +49,7 @@ Vistāra Krafts is engineered to an **"Apple, Elevated"** aesthetic standard:
 
 ### 6. Full SEO, GEO & AEO Discovery Engine
 - Rich Schema.org JSON-LD `@graph` (`OnlineStore`, `LocalBusiness`, `Product`, `BreadcrumbList`).
-- Verified geo-targeting for Bengaluru studio and Pan-India delivery.
+- Verified geo-targeting for Guwahati, Assam studio and Pan-India delivery.
 - AI discovery files [`llms.txt`](file:///C:/Users/Dell/.gemini/antigravity/scratch/stitch_potry_e_commerce_storefront/llms.txt) and [`llms-full.txt`](file:///C:/Users/Dell/.gemini/antigravity/scratch/stitch_potry_e_commerce_storefront/llms-full.txt) for LLM search indexing.
 
 ---

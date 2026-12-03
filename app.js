@@ -4565,6 +4565,8 @@ function renderWishlistItemCard(p) {
                         type="text" 
                         value="${esc(summary.couponCode || summary.savedCouponCode || '')}" 
                         placeholder="PROMO CODE" 
+                        oninput="window.clearCouponInlineError()"
+                        aria-describedby="cart-coupon-feedback-container"
                         style="height: 40px; min-height: 40px;"
                         class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 font-spec-numeral text-[13px] font-semibold tracking-wider uppercase text-primary placeholder:text-gray-400 placeholder:font-normal placeholder:tracking-normal focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all box-border leading-normal"
                       >
@@ -4579,7 +4581,7 @@ function renderWishlistItemCard(p) {
                   </form>
 
                   <!-- Feedback Banner: Active Applied State -->
-                  <div id="cart-coupon-feedback-container">
+                  <div id="cart-coupon-feedback-container" aria-live="polite">
                     ${summary.couponDiscount > 0 ? `
                       <div class="flex items-center justify-between p-2 rounded-lg bg-emerald-50/80 border border-emerald-200 text-xs">
                         <div class="flex items-center gap-1.5 text-[#266b4e] font-semibold">
@@ -5295,22 +5297,22 @@ function renderWishlistItemCard(p) {
       image: `${siteUrl}/vistara-krafts-logo.jpg`,
       description: seoCfg.defaultDescription,
       email: 'concierge@vistarakrafts.com',
-      telephone: '+91-80-4890-7210',
+      telephone: '+91-70022-70886',
       priceRange: '₹299 - ₹12,999',
       currenciesAccepted: 'INR',
       paymentAccepted: 'UPI, Google Pay, PhonePe, Paytm, Credit Card, Debit Card, NetBanking',
       address: {
         '@type': 'PostalAddress',
-        streetAddress: '42 Craft Enclave, Indiranagar 100 Feet Road',
-        addressLocality: 'Bengaluru',
-        addressRegion: 'Karnataka',
-        postalCode: seoCfg.geo.postalCode || '560001',
+        streetAddress: 'Guwahati Studio & Keepsake Atelier',
+        addressLocality: 'Guwahati',
+        addressRegion: 'Assam',
+        postalCode: seoCfg.geo.postalCode || '781001',
         addressCountry: seoCfg.geo.country || 'IN'
       },
       geo: {
         '@type': 'GeoCoordinates',
-        latitude: seoCfg.geo.latitude || 12.9716,
-        longitude: seoCfg.geo.longitude || 77.5946
+        latitude: seoCfg.geo.latitude || 26.1445,
+        longitude: seoCfg.geo.longitude || 91.7362
       },
       areaServed: [
         'IN',
@@ -5794,13 +5796,13 @@ function renderWishlistItemCard(p) {
           currency: 'INR',
           geo: {
             country: 'IN',
-            region: 'IN-KA',
-            placename: 'Bengaluru, Karnataka, India',
-            postalCode: '560001',
-            latitude: 12.9716,
-            longitude: 77.5946,
-            position: '12.9716;77.5946',
-            icbm: '12.9716, 77.5946'
+            region: 'IN-AS',
+            placename: 'Guwahati, Assam, India',
+            postalCode: '781001',
+            latitude: 26.1445,
+            longitude: 91.7362,
+            position: '26.1445;91.7362',
+            icbm: '26.1445, 91.7362'
           }
         };
 
@@ -9315,12 +9317,38 @@ function renderWishlistItemCard(p) {
     });
   };
 
-  function reconcileVoucherSectionDom(summary) {
+  window.clearCouponInlineError = function () {
+    const input = document.getElementById('cart-coupon-input');
+    if (input) {
+      input.removeAttribute('aria-invalid');
+      input.classList.remove('border-[#9e3322]', 'focus:border-[#9e3322]');
+      input.classList.add('border-[#d1d1d6]');
+    }
+    const errEl = document.getElementById('cart-coupon-inline-error');
+    if (errEl) errEl.remove();
+  };
+
+  function reconcileVoucherSectionDom(summary, applyResult = null) {
     if (!summary) summary = Store.getCartSummary();
 
     const input = document.getElementById('cart-coupon-input');
     if (input) {
-      input.value = summary.couponCode || '';
+      if (summary.couponCode) {
+        input.value = summary.couponCode;
+        input.removeAttribute('aria-invalid');
+        input.classList.remove('border-[#9e3322]', 'focus:border-[#9e3322]');
+        input.classList.add('border-[#d1d1d6]');
+      } else if (applyResult && applyResult.valid === false && !applyResult.removed) {
+        // Keep the user's entered code visible on failed apply and mark invalid
+        input.setAttribute('aria-invalid', 'true');
+        input.classList.remove('border-[#d1d1d6]');
+        input.classList.add('border-[#9e3322]', 'focus:border-[#9e3322]');
+      } else {
+        input.value = '';
+        input.removeAttribute('aria-invalid');
+        input.classList.remove('border-[#9e3322]', 'focus:border-[#9e3322]');
+        input.classList.add('border-[#d1d1d6]');
+      }
     }
 
     const headerRemoveWrap = document.getElementById('cart-coupon-header-remove-btn-wrap');
@@ -9346,9 +9374,22 @@ function renderWishlistItemCard(p) {
             </button>
           </div>
         `;
+      } else if (applyResult && applyResult.valid === false && !applyResult.removed) {
+        const isMinOrder = applyResult.reason === 'min_order';
+        feedbackContainer.innerHTML = isMinOrder ? `
+          <div id="cart-coupon-inline-error" role="status" class="flex items-start gap-1.5 text-[#704600] bg-[#fff5e0] p-2 rounded-lg border border-[#fae2b4] text-xs font-medium">
+            <span class="material-symbols-outlined text-sm shrink-0 mt-0.5 text-[#b57c1e]" aria-hidden="true">info</span>
+            <span class="leading-snug">${esc(applyResult.message)}</span>
+          </div>
+        ` : `
+          <div id="cart-coupon-inline-error" role="alert" class="flex items-start gap-1.5 text-[#9e3322] bg-red-50 p-2 rounded-lg border border-red-200 text-xs font-medium">
+            <span class="material-symbols-outlined text-sm shrink-0 mt-0.5 text-[#9e3322]" aria-hidden="true">error</span>
+            <span class="leading-snug">${esc(applyResult.message || 'Invalid coupon code.')}</span>
+          </div>
+        `;
       } else if (summary.couponInvalidReason) {
         feedbackContainer.innerHTML = `
-          <div id="cart-coupon-warning" class="flex items-start gap-1.5 text-[#704600] bg-[#fff5e0] p-2 rounded-lg border border-[#fae2b4] text-xs font-medium">
+          <div id="cart-coupon-warning" role="status" class="flex items-start gap-1.5 text-[#704600] bg-[#fff5e0] p-2 rounded-lg border border-[#fae2b4] text-xs font-medium">
             <span class="material-symbols-outlined text-sm shrink-0 mt-0.5 text-[#b57c1e]" aria-hidden="true">info</span>
             <span class="leading-snug">${esc(summary.couponInvalidReason)}</span>
           </div>
@@ -9374,10 +9415,11 @@ function renderWishlistItemCard(p) {
   }
 
   window.handleApplyCoupon = function () {
-    const code = document.getElementById('cart-coupon-input')?.value || '';
+    const rawCode = document.getElementById('cart-coupon-input')?.value || '';
+    const code = rawCode.trim();
     const res = Store.applyCoupon(code);
     const summary = Store.getCartSummary();
-    reconcileVoucherSectionDom(summary);
+    reconcileVoucherSectionDom(summary, res);
 
     if (res.valid) {
       const savedStr = summary.couponDiscount > 0 ? ` — ${formatINR(summary.couponDiscount)} saved!` : '';
@@ -9385,18 +9427,13 @@ function renderWishlistItemCard(p) {
         type: 'success',
         icon: 'local_offer'
       });
-    } else {
-      window.showToast(res.message ? res.message : 'Coupon Notice', 'Add more items to reach eligibility threshold.', {
-        type: 'warning',
-        icon: 'info'
-      });
     }
   };
 
   window.handleRemoveCoupon = function () {
     Store.applyCoupon('');
     const summary = Store.getCartSummary();
-    reconcileVoucherSectionDom(summary);
+    reconcileVoucherSectionDom(summary, { removed: true });
     window.showToast('Coupon Removed', 'Voucher removed from your bag.', {
       type: 'info',
       icon: 'check'
@@ -9406,18 +9443,13 @@ function renderWishlistItemCard(p) {
   window.quickSelectCoupon = function (code) {
     const res = Store.applyCoupon(code);
     const summary = Store.getCartSummary();
-    reconcileVoucherSectionDom(summary);
+    reconcileVoucherSectionDom(summary, res);
 
     if (res.valid) {
       const savedStr = summary.couponDiscount > 0 ? ` — ${formatINR(summary.couponDiscount)} saved!` : '';
       window.showToast(`Applied ${code}!`, `Special offer active${savedStr}`, {
         type: 'success',
         icon: 'local_offer'
-      });
-    } else {
-      window.showToast(res.message ? res.message : 'Coupon Notice', 'Add more items to reach eligibility threshold.', {
-        type: 'warning',
-        icon: 'info'
       });
     }
   };
@@ -11241,7 +11273,7 @@ function renderWishlistItemCard(p) {
             <span class="font-spec-numeral text-secondary">${formatINR(totalNum)}</span>
           </div>
         </div>
-        <p class="text-[11px] text-on-surface-variant">Shipped to: <strong>${esc(ord.customerName || 'Verified Buyer')}</strong> — ${esc(ord.address || 'Bengaluru, KA 560001')} (${esc(ord.courier || 'DTDC Express')})</p>
+        <p class="text-[11px] text-on-surface-variant">Shipped to: <strong>${esc(ord.customerName || 'Verified Buyer')}</strong> — ${esc(ord.address || 'Guwahati, Assam 781001')} (${esc(ord.courier || 'DTDC Express')})</p>
       </div>
     `;
     modal.classList.remove('hidden');
@@ -11901,7 +11933,7 @@ function renderWishlistItemCard(p) {
         handle: '@resin.art.memories',
         authorName: 'Resin Art Memories Atelier',
         avatar: Store.IMAGES.avatarPatron,
-        location: 'Bengaluru Preservation Lab',
+        location: 'Guwahati Preservation Lab',
         timeAgo: 'Just now',
         tag: 'BridalVarmala',
         badge: 'New Reel',

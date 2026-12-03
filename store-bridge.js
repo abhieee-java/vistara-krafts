@@ -885,38 +885,43 @@
     applyCoupon(code) {
       const normalized = String(code || '').trim().toUpperCase();
       if (!normalized) {
+        const hadCoupon = Boolean(this.getCouponCode());
         safeWrite(STORAGE_KEYS.COUPON, '');
-        this.notify('cart_updated', this.getCartSummary());
-        return { valid: false, ok: false, message: 'Coupon removed.' };
+        if (hadCoupon) {
+          this.notify('cart_updated', this.getCartSummary());
+          return { valid: false, ok: false, removed: true, message: 'Coupon removed.' };
+        }
+        return { valid: false, ok: false, reason: 'empty', message: 'Enter a coupon code.' };
       }
       const deletedList = safeRead(STORAGE_KEYS.DELETED_COUPONS, []);
       const deletedSet = new Set(Array.isArray(deletedList) ? deletedList.map(c => String(c).trim().toUpperCase()) : []);
       if (deletedSet.has(normalized)) {
         safeWrite(STORAGE_KEYS.COUPON, '');
         this.notify('cart_updated', this.getCartSummary());
-        return { valid: false, ok: false, message: `Voucher code "${normalized}" is no longer available or has been deleted.` };
+        return { valid: false, ok: false, reason: 'invalid', message: 'Invalid coupon code.' };
       }
       const allCoupons = getAllCoupons();
       const coupon = allCoupons[normalized];
-      if (!coupon || coupon.isDeleted) {
-        return { valid: false, ok: false, message: `Invalid voucher code "${normalized}". Please check your code and try again.` };
-      }
-      if (coupon.isActive === false) {
-        return { valid: false, ok: false, message: `Voucher code "${normalized}" is currently disabled.` };
-      }
-      const isExpired = coupon.isExpired ||
+      const isExpired = coupon && (
+        coupon.isExpired ||
         (coupon.expiryDate && new Date(coupon.expiryDate).getTime() < Date.now()) ||
-        (coupon.expires_at && new Date(coupon.expires_at).getTime() < Date.now());
-      if (isExpired) {
-        return { valid: false, ok: false, message: `Voucher code "${normalized}" has expired.` };
+        (coupon.expires_at && new Date(coupon.expires_at).getTime() < Date.now())
+      );
+      if (!coupon || coupon.isDeleted || coupon.isActive === false || isExpired) {
+        return { valid: false, ok: false, reason: 'invalid', message: 'Invalid coupon code.' };
       }
       const subtotal = this.getCart().reduce((sum, i) => sum + (this.getEffectiveUnitPrice(i) * i.qty), 0);
       if (subtotal < coupon.minOrder) {
-        return { valid: false, ok: false, message: `Code ${normalized} requires a minimum bag of ₹${coupon.minOrder.toLocaleString('en-IN')}.` };
+        return {
+          valid: false,
+          ok: false,
+          reason: 'min_order',
+          message: `Code ${normalized} requires a minimum bag of ₹${coupon.minOrder.toLocaleString('en-IN')}.`
+        };
       }
       safeWrite(STORAGE_KEYS.COUPON, normalized);
       this.notify('cart_updated', this.getCartSummary());
-      return { valid: true, ok: true, coupon, message: coupon.desc };
+      return { valid: true, ok: true, coupon, message: coupon.desc || `Coupon ${normalized} applied.` };
     },
 
     deleteCoupon(code) {
@@ -975,7 +980,8 @@
             couponInvalidReason = `Coupon ${activeCode} requires a ₹${couponObj.minOrder.toLocaleString('en-IN')} minimum bag (add ₹${couponMinOrderShortfall.toLocaleString('en-IN')} more to activate).`;
           }
         } else {
-          couponInvalidReason = isExpired ? `Coupon ${activeCode} has expired.` : `Coupon ${activeCode} is inactive.`;
+          safeWrite(STORAGE_KEYS.COUPON, '');
+          couponInvalidReason = 'Invalid coupon code.';
         }
       }
 
