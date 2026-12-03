@@ -3,34 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>404 • Page Not Found | Vistāra Krafts (@resin.art.memories)</title>
-  <meta name="description" content="The artisan keepsake or craft material page you are looking for was not found. Browse our catalogue or return to home.">
+  <title>Error 404 · Page not found | Vistara Krafts</title>
+  <meta name="description" content="Looks like the page you're looking for has wandered off. But there's still plenty to discover at Vistara Krafts.">
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" type="image/jpeg" href="/vistara-krafts-logo.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
   <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/tailwind.min.css">
-  <style>
-    @keyframes crystalLevitate {
-      0%, 100% { transform: translateY(0px) rotate(0deg); }
-      50% { transform: translateY(-10px) rotate(3deg); }
-    }
-    @keyframes orbitSpin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-    @keyframes auraPulse {
-      0%, 100% { opacity: 0.3; transform: scale(0.95); }
-      50% { opacity: 0.75; transform: scale(1.06); }
-    }
-    .anim-levitate, .lottie-anim-float { animation: crystalLevitate 5s ease-in-out infinite; }
-    .anim-orbit { transform-origin: center; animation: orbitSpin 20s linear infinite; }
-    .anim-aura { transform-origin: center; animation: auraPulse 4s ease-in-out infinite; }
-  </style>
 </head>
 <body class="bg-surface text-on-surface flex flex-col min-h-screen">
   <header class="sticky top-0 w-full z-40 bg-surface/95 backdrop-blur-xl border-b border-[#e4e0d8] shadow-2xs">
@@ -45,134 +27,37 @@
         </div>
       </a>
       <a href="/#/home" class="min-h-[44px] px-4 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container text-primary text-xs font-bold inline-flex items-center gap-1.5 border border-[#e4e0d8]">
-        <span class="material-symbols-outlined text-base">home</span>
-        <span>Return Home</span>
+        <span>Back to Home</span>
       </a>
     </div>
   </header>
 
   <main class="flex-1 flex items-center justify-center p-4 sm:p-8">
-    <div class="flex flex-col items-center justify-center max-w-xl mx-auto text-center gap-6 py-8">
-      
-      <!-- Lottie-Style Animated Kinetic SVG: Ultra-Premium Handcrafted 404 Artisan Keepsake -->
-      <div class="relative w-56 h-36 sm:w-72 sm:h-44 flex items-center justify-center">
-        <div class="absolute inset-0 rounded-full bg-[#d4af37]/15 anim-aura blur-xl pointer-events-none"></div>
-        <svg class="w-full h-full drop-shadow-lg anim-levitate" viewBox="0 0 260 130" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Artisan 404 number illustration">
-          <defs>
-            <linearGradient id="goldGrad404" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#fcedb3"/>
-              <stop offset="35%" stop-color="#d4af37"/>
-              <stop offset="70%" stop-color="#aa771c"/>
-              <stop offset="100%" stop-color="#805300"/>
-            </linearGradient>
-            <linearGradient id="obsidianGrad404" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#1e293b"/>
-              <stop offset="100%" stop-color="#090d16"/>
-            </linearGradient>
-            <linearGradient id="crystalShine404" x1="20%" y1="0%" x2="80%" y2="100%">
-              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
-              <stop offset="40%" stop-color="#fdfbf7" stop-opacity="0.4"/>
-              <stop offset="100%" stop-color="#d4af37" stop-opacity="0.15"/>
-            </linearGradient>
-            <radialGradient id="auraGlow404" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#d4af37" stop-opacity="0.25"/>
-              <stop offset="100%" stop-color="#d4af37" stop-opacity="0"/>
-            </radialGradient>
-          </defs>
-
-          <!-- Ambient Glow -->
-          <ellipse cx="130" cy="65" rx="110" ry="50" fill="url(#auraGlow404)" />
-
-          <!-- Orbital Stardust Ellipse -->
-          <ellipse cx="130" cy="65" rx="115" ry="38" stroke="url(#goldGrad404)" stroke-width="1.2" stroke-dasharray="4 6" opacity="0.6" class="anim-orbit" />
-
-          <!-- NUMERAL: Left '4' -->
-          <g id="numeral-4-left">
-            <path d="M54 28 L24 74 L62 74 M48 24 L48 98" stroke="url(#obsidianGrad404)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.12" transform="translate(2, 3)" />
-            <path d="M54 28 L24 74 L62 74 M48 24 L48 98" stroke="url(#obsidianGrad404)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M54 28 L24 74 L62 74 M48 24 L48 98" stroke="url(#goldGrad404)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M54 30 L26 73 L60 73 M48 26 L48 96" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />
-            <circle cx="48" cy="24" r="4.5" fill="url(#goldGrad404)" stroke="#ffffff" stroke-width="1" />
-            <circle cx="48" cy="98" r="4.5" fill="url(#goldGrad404)" stroke="#ffffff" stroke-width="1" />
-            <circle cx="24" cy="74" r="3.5" fill="url(#goldGrad404)" />
-            <circle cx="62" cy="74" r="3.5" fill="url(#goldGrad404)" />
-          </g>
-
-          <!-- NUMERAL: Center '0' (Artisan Botanical Crystal Cabochon) -->
-          <g id="numeral-0-center">
-            <ellipse cx="130" cy="62" rx="34" ry="46" fill="#fcfaf6" stroke="url(#obsidianGrad404)" stroke-width="4" />
-            <ellipse cx="130" cy="62" rx="26" ry="38" fill="url(#crystalShine404)" stroke="url(#goldGrad404)" stroke-width="2.5" />
-            <path d="M130 16 L148 40 L148 84 L130 108 L112 84 L112 40 Z" fill="none" stroke="url(#goldGrad404)" stroke-width="1" opacity="0.75" />
-            <path d="M112 40 L148 40 M112 84 L148 84 M130 16 L130 108" stroke="url(#goldGrad404)" stroke-width="0.75" opacity="0.6" />
-            
-            <!-- Preserved Botanical Gold Blossom Core -->
-            <circle cx="130" cy="62" r="7.5" fill="#9e3322" opacity="0.95" />
-            <circle cx="124" cy="58" r="4" fill="url(#goldGrad404)" />
-            <circle cx="136" cy="58" r="4" fill="url(#goldGrad404)" />
-            <circle cx="130" cy="52" r="4" fill="url(#goldGrad404)" />
-            <circle cx="124" cy="66" r="4" fill="url(#goldGrad404)" />
-            <circle cx="136" cy="66" r="4" fill="url(#goldGrad404)" />
-            <circle cx="130" cy="62" r="2.5" fill="#ffffff" />
-            <path d="M130 70 Q128 82 130 92" stroke="#266b4e" stroke-width="1.6" stroke-linecap="round" />
-            <path d="M130 80 Q135 77 138 82" stroke="#266b4e" stroke-width="1.2" stroke-linecap="round" />
-
-            <!-- Specular Glint -->
-            <ellipse cx="122" cy="42" rx="7" ry="14" fill="#ffffff" opacity="0.45" transform="rotate(-25 122 42)" />
-          </g>
-
-          <!-- NUMERAL: Right '4' -->
-          <g id="numeral-4-right">
-            <path d="M212 28 L182 74 L220 74 M206 24 L206 98" stroke="url(#obsidianGrad404)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.12" transform="translate(2, 3)" />
-            <path d="M212 28 L182 74 L220 74 M206 24 L206 98" stroke="url(#obsidianGrad404)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M212 28 L182 74 L220 74 M206 24 L206 98" stroke="url(#goldGrad404)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M212 30 L184 73 L218 73 M206 26 L206 96" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />
-            <circle cx="206" cy="24" r="4.5" fill="url(#goldGrad404)" stroke="#ffffff" stroke-width="1" />
-            <circle cx="206" cy="98" r="4.5" fill="url(#goldGrad404)" stroke="#ffffff" stroke-width="1" />
-            <circle cx="182" cy="74" r="3.5" fill="url(#goldGrad404)" />
-            <circle cx="220" cy="74" r="3.5" fill="url(#goldGrad404)" />
-          </g>
-
-          <!-- Prismatic Sparkles -->
-          <polygon points="76,20 79,27 86,30 79,33 76,40 73,33 66,30 73,27" fill="url(#goldGrad404)" />
-          <polygon points="184,18 186,23 191,25 186,27 184,32 182,27 177,25 182,23" fill="#d4af37" opacity="0.85" />
-          <polygon points="74,106 76,110 80,112 76,114 74,118 72,114 68,112 72,110" fill="#9e3322" opacity="0.75" />
-          <polygon points="188,102 191,107 196,109 191,111 188,116 185,111 180,109 185,107" fill="url(#goldGrad404)" />
-          <circle cx="12" cy="65" r="2.5" fill="url(#goldGrad404)" opacity="0.7" />
-          <circle cx="248" cy="65" r="2.5" fill="url(#goldGrad404)" opacity="0.7" />
-        </svg>
-      </div>
-
-      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-secondary-container text-on-secondary-container text-xs font-bold uppercase tracking-wider">
-        <span class="material-symbols-outlined text-sm">error_outline</span>
-        <span>HTTP 404 • Page Not Found</span>
+    <div class="flex flex-col items-center justify-center max-w-xl mx-auto text-center gap-5 py-8">
+      <div class="relative w-64 sm:w-80 flex items-center justify-center">
+        <img src="/404-lego-vk.png" alt="Confused LEGO character in a Vistara Krafts hoodie looking at a 404 signpost" class="w-full h-auto object-contain mix-blend-multiply select-none" width="320" height="213" loading="eager">
       </div>
 
       <div class="space-y-3">
         <h1 class="font-headline-lg font-serif text-3xl sm:text-5xl text-primary font-bold tracking-tight">
-          Artisan Piece or Craft Material Not Found
+          Oops! Took a Wrong Turn?
         </h1>
-        <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-          The keepsake, resin formulation, or atelier page you are looking for does not exist, has been archived, or the URL may be incorrect.
+        <p class="text-sm sm:text-base text-on-surface-variant leading-relaxed max-w-md mx-auto">
+          Looks like the page you're looking for has wandered off. But there's still plenty to discover at Vistara Krafts.
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-        <a href="/#/home" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold inline-flex items-center gap-2 shadow-xs">
-          <span class="material-symbols-outlined text-base">home</span>
-          <span>Discover Home</span>
+      <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+        <a href="/#/home" class="min-h-[46px] px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-xs transition-all active:scale-95">
+          <span>Back to Home</span>
         </a>
-        <a href="/#/catalog" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-secondary hover:bg-secondary/90 text-on-secondary text-xs font-bold inline-flex items-center gap-2 shadow-xs">
-          <span class="material-symbols-outlined text-base">inventory_2</span>
-          <span>Browse Catalogue</span>
-        </a>
-        <a href="/#/custom-studio" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-white border border-[#e4e0d8] hover:bg-surface-container-low text-primary text-xs font-bold inline-flex items-center gap-2 shadow-2xs">
-          <span class="material-symbols-outlined text-base text-[#9e3322]">auto_awesome</span>
-          <span>Custom Keepsakes</span>
+        <a href="/#/catalog" class="min-h-[46px] px-6 py-2.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-secondary hover:bg-surface-container-low text-primary text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-2xs transition-all active:scale-95">
+          <span>Explore Catalogue</span>
         </a>
       </div>
 
-      <p class="text-xs text-on-surface-variant/80 mt-4">
-        Need custom floral preservation assistance? Visit <a href="https://www.instagram.com/resin.art.memories?utm_source=qr" target="_blank" rel="noopener noreferrer" class="text-[#9e3322] font-semibold underline">@resin.art.memories</a>.
+      <p class="text-xs font-medium text-on-surface-variant/80 tracking-wide pt-1">
+        Error 404 · Page not found
       </p>
     </div>
   </main>

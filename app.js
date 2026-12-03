@@ -2284,22 +2284,6 @@ ${avgRating ? `
     return prodCat === activeCat || prodSub === activeCat || related.includes(activeCat);
   }
 
-  function renderCatalogQuickCategoryPills() {
-    const activeCat = normalizeCatalogCategory(AppState.catalogCategory);
-    return `
-      <div id="catalog-quick-categories" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 w-full" role="tablist" aria-label="Product categories">
-        ${CATALOG_CATEGORY_META.map(c => {
-          const isActive = activeCat === c.id;
-          return `
-            <button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" data-catalog-cat="${c.id}" onclick="window.setCatalogCategory('${c.id}')" class="catalog-cat-pill px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${isActive ? 'bg-primary text-white border border-primary shadow-2xs' : 'bg-white text-primary border border-[#e4e0d8] hover:border-secondary'}">
-              ${c.label}
-            </button>
-          `;
-        }).join('')}
-      </div>
-    `;
-  }
-
   function getFilteredCatalogProducts() {
     let list = [...Store.getProducts()];
 
@@ -2397,85 +2381,43 @@ ${avgRating ? `
 
   function renderCatalogProductsContent(filtered) {
     const visible = filtered;
+    const allProducts = Store.getProducts();
+    if (allProducts.length === 0) {
+      return `
+        <div class="ram-card p-10 text-center flex flex-col items-center gap-3.5 my-4 bg-white">
+          <h2 class="font-headline-sm text-xl text-primary font-bold">Live Database Catalog Ready</h2>
+          <p class="text-xs text-on-surface-variant max-w-sm">
+            Products are loading or temporarily unavailable. Sync to refresh your catalogue.
+          </p>
+          <button type="button" onclick="if(window.Store && window.Store.syncFromSupabase){ window.Store.syncFromSupabase(); } window.renderApp();" class="min-h-[48px] px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">sync</span>
+            <span>Sync Live Database</span>
+          </button>
+        </div>
+      `;
+    }
     if (filtered.length === 0) {
       return `
-        <div class="ram-card p-10 text-center flex flex-col items-center gap-3.5 my-4 bg-white animate-fadeInOnly">
-          <div class="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center lottie-anim-float">
-            <svg class="w-full h-full drop-shadow-sm" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Elegant magnifying prism with soft light refraction">
-              <defs>
-                <filter id="search-prism-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.12" />
-                </filter>
-                <linearGradient id="search-gold-metal" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#fff1c7" />
-                  <stop offset="35%" stop-color="#c59b27" />
-                  <stop offset="70%" stop-color="#fdf2cb" />
-                  <stop offset="100%" stop-color="#734e0f" />
-                </linearGradient>
-                <linearGradient id="search-gold-stem" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stop-color="#8a611c" />
-                  <stop offset="45%" stop-color="#fff1c7" />
-                  <stop offset="70%" stop-color="#c59b27" />
-                  <stop offset="100%" stop-color="#69480e" />
-                </linearGradient>
-                <linearGradient id="search-glass-front" x1="28" y1="20" x2="88" y2="76" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85" />
-                  <stop offset="30%" stop-color="#f8fafc" stop-opacity="0.40" />
-                  <stop offset="70%" stop-color="#e2e8f0" stop-opacity="0.55" />
-                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.80" />
-                </linearGradient>
-                <linearGradient id="search-glass-top" x1="32" y1="18" x2="94" y2="30" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9" />
-                  <stop offset="100%" stop-color="#e2e8f0" stop-opacity="0.35" />
-                </linearGradient>
-                <linearGradient id="search-glass-right" x1="60" y1="30" x2="96" y2="76" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.5" />
-                  <stop offset="50%" stop-color="#cbd5e1" stop-opacity="0.25" />
-                  <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.45" />
-                </linearGradient>
-                <linearGradient id="search-refract-beam" x1="68" y1="48" x2="118" y2="76" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.7" />
-                  <stop offset="25%" stop-color="#fef08a" stop-opacity="0.28" />
-                  <stop offset="55%" stop-color="#7dd3fc" stop-opacity="0.25" />
-                  <stop offset="85%" stop-color="#f472b6" stop-opacity="0.18" />
-                  <stop offset="100%" stop-color="#faf8f5" stop-opacity="0" />
-                </linearGradient>
-              </defs>
-              <ellipse cx="58" cy="103" rx="42" ry="9" fill="#0f172a" fill-opacity="0.08" filter="blur(5px)" />
-              <ellipse cx="56" cy="101" rx="32" ry="6" fill="#0f172a" fill-opacity="0.10" filter="blur(2px)" />
-              <polygon points="68,48 116,68 110,84 62,60" fill="url(#search-refract-beam)" />
-              <g filter="url(#search-prism-shadow)">
-                <path d="M36 97 L44 94 L72 94 L80 97 L78 101 L38 101 Z" fill="url(#search-gold-metal)" stroke="#734e0f" stroke-width="0.5" />
-                <line x1="42" y1="94.5" x2="74" y2="94.5" stroke="#ffffff" stroke-width="0.9" stroke-opacity="0.85" />
-                <rect x="55" y="74" width="6" height="20" rx="1.5" fill="url(#search-gold-stem)" />
-                <path d="M51 74 L65 74 L63 77 L53 77 Z" fill="url(#search-gold-metal)" stroke="#734e0f" stroke-width="0.4" />
-                <path d="M44 68 L58 74 L72 68 L70 66 L58 71 L46 66 Z" fill="url(#search-gold-metal)" stroke="#734e0f" stroke-width="0.4" />
-                <polygon points="36,25 80,25 58,66" fill="#dbeafe" fill-opacity="0.3" />
-                <polygon points="32,20 84,20 80,25 36,25" fill="url(#search-glass-top)" />
-                <polygon points="32,20 36,25 58,68 54,63" fill="url(#search-glass-front)" stroke="#ffffff" stroke-width="0.7" stroke-opacity="0.65" />
-                <polygon points="84,20 80,25 58,68 62,63" fill="url(#search-glass-right)" />
-                <line x1="48" y1="28" x2="60" y2="58" stroke="#93c5fd" stroke-width="1.4" stroke-opacity="0.55" stroke-linecap="round" />
-                <line x1="53" y1="30" x2="65" y2="56" stroke="#fef08a" stroke-width="1.2" stroke-opacity="0.45" stroke-linecap="round" />
-                <line x1="32" y1="20" x2="54" y2="63" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.95" />
-                <line x1="32" y1="20" x2="84" y2="20" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.9" />
-                <line x1="84" y1="20" x2="62" y2="63" stroke="#ffffff" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.55" />
-                <circle cx="58" cy="67" r="1.8" fill="#ffffff" />
-                <polygon points="32,18 33,20 35,20 33,21 32,23 31,21 29,20 31,20" fill="#ffffff" />
-              </g>
-            </svg>
+        <div id="catalog-filter-empty-state" class="ram-card px-6 py-10 sm:py-12 text-center flex flex-col items-center gap-4 my-4 bg-white border border-[#e4e0d8]">
+          <div class="w-40 sm:w-48 flex items-center justify-center">
+            <img src="/catalog-empty-vk.png" alt="Vistara Krafts explorer looking for matching products" class="w-full h-auto object-contain select-none" style="mix-blend-mode: multiply;" width="192" height="192" loading="eager">
           </div>
-          <h2 class="font-headline-sm text-xl text-primary font-bold">
-            ${Store.getProducts().length === 0 ? 'Live Database Catalog Ready' : 'No Matching Formulations Found'}
-          </h2>
-          <p class="text-xs text-on-surface-variant max-w-sm">
-            ${Store.getProducts().length === 0
-              ? 'Your Supabase database is connected with zero mock data. Products added in the Admin Portal or Supabase will appear here automatically.'
-              : 'Try clearing your search keyword, adjusting the viscosity filter, or resetting technical ratio parameters.'}
-          </p>
-          <button type="button" onclick="if(window.Store && window.Store.syncFromSupabase){ window.Store.syncFromSupabase(); } else { window.resetCatalogFilters(); } window.renderApp();" class="min-h-[48px] px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-2">
-            <span class="material-symbols-outlined text-sm" aria-hidden="true">sync</span>
-            <span>${Store.getProducts().length === 0 ? 'Sync Live Database' : 'Reset All Filters'}</span>
-          </button>
+          <div class="space-y-2 max-w-md">
+            <h2 class="font-headline-sm font-serif text-xl sm:text-2xl text-primary font-bold tracking-tight">
+              Hmm… Nothing Matches!
+            </h2>
+            <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+              We couldn't find any products matching your current filters. Try adjusting your selections to discover more.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button id="empty-clear-filters-btn" type="button" onclick="window.resetCatalogFilters()" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95">
+              Clear All Filters
+            </button>
+            <button id="empty-adjust-filters-btn" type="button" onclick="window.toggleCatalogFilterDrawer(true)" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-secondary hover:bg-surface-container-low text-primary text-xs sm:text-sm font-bold shadow-2xs cursor-pointer transition-all active:scale-95">
+              Adjust Filters
+            </button>
+          </div>
         </div>
       `;
     }
@@ -2621,95 +2563,9 @@ ${avgRating ? `
           </div>
         </div>
 
-        <!-- 4. Synchronized Quick Category Pills -->
-        ${renderCatalogQuickCategoryPills()}
-
         <!-- 5. Product Grid or Empty State Container (Zero-Refresh Fine-Grained DOM Mount) -->
         <div id="catalog-products-container" class="w-full min-h-[300px] transition-opacity duration-150">
-        ${filtered.length === 0 ? `
-          <div class="ram-card p-10 text-center flex flex-col items-center gap-3.5 my-4 bg-white">
-            <div class="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center lottie-anim-float">
-              <svg class="w-full h-full drop-shadow-sm" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Elegant magnifying prism with soft light refraction">
-                <defs>
-                  <filter id="search-prism-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.12" />
-                  </filter>
-                  <linearGradient id="search-gold-metal" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#fff1c7" />
-                    <stop offset="35%" stop-color="#c59b27" />
-                    <stop offset="70%" stop-color="#fdf2cb" />
-                    <stop offset="100%" stop-color="#734e0f" />
-                  </linearGradient>
-                  <linearGradient id="search-gold-stem" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stop-color="#8a611c" />
-                    <stop offset="45%" stop-color="#fff1c7" />
-                    <stop offset="70%" stop-color="#c59b27" />
-                    <stop offset="100%" stop-color="#69480e" />
-                  </linearGradient>
-                  <linearGradient id="search-glass-front" x1="28" y1="20" x2="88" y2="76" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85" />
-                    <stop offset="30%" stop-color="#f8fafc" stop-opacity="0.40" />
-                    <stop offset="70%" stop-color="#e2e8f0" stop-opacity="0.55" />
-                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0.80" />
-                  </linearGradient>
-                  <linearGradient id="search-glass-top" x1="32" y1="18" x2="94" y2="30" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9" />
-                    <stop offset="100%" stop-color="#e2e8f0" stop-opacity="0.35" />
-                  </linearGradient>
-                  <linearGradient id="search-glass-right" x1="60" y1="30" x2="96" y2="76" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.5" />
-                    <stop offset="50%" stop-color="#cbd5e1" stop-opacity="0.25" />
-                    <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.45" />
-                  </linearGradient>
-                  <linearGradient id="search-refract-beam" x1="68" y1="48" x2="118" y2="76" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.7" />
-                    <stop offset="25%" stop-color="#fef08a" stop-opacity="0.28" />
-                    <stop offset="55%" stop-color="#7dd3fc" stop-opacity="0.25" />
-                    <stop offset="85%" stop-color="#f472b6" stop-opacity="0.18" />
-                    <stop offset="100%" stop-color="#faf8f5" stop-opacity="0" />
-                  </linearGradient>
-                </defs>
-                <ellipse cx="58" cy="103" rx="42" ry="9" fill="#0f172a" fill-opacity="0.08" filter="blur(5px)" />
-                <ellipse cx="56" cy="101" rx="32" ry="6" fill="#0f172a" fill-opacity="0.10" filter="blur(2px)" />
-                <polygon points="68,48 116,68 110,84 62,60" fill="url(#search-refract-beam)" />
-                <g filter="url(#search-prism-shadow)">
-                  <path d="M36 97 L44 94 L72 94 L80 97 L78 101 L38 101 Z" fill="url(#search-gold-metal)" stroke="#734e0f" stroke-width="0.5" />
-                  <line x1="42" y1="94.5" x2="74" y2="94.5" stroke="#ffffff" stroke-width="0.9" stroke-opacity="0.85" />
-                  <rect x="55" y="74" width="6" height="20" rx="1.5" fill="url(#search-gold-stem)" />
-                  <path d="M51 74 L65 74 L63 77 L53 77 Z" fill="url(#search-gold-metal)" stroke="#734e0f" stroke-width="0.4" />
-                  <path d="M44 68 L58 74 L72 68 L70 66 L58 71 L46 66 Z" fill="url(#search-gold-metal)" stroke="#734e0f" stroke-width="0.4" />
-                  <polygon points="36,25 80,25 58,66" fill="#dbeafe" fill-opacity="0.3" />
-                  <polygon points="32,20 84,20 80,25 36,25" fill="url(#search-glass-top)" />
-                  <polygon points="32,20 36,25 58,68 54,63" fill="url(#search-glass-front)" stroke="#ffffff" stroke-width="0.7" stroke-opacity="0.65" />
-                  <polygon points="84,20 80,25 58,68 62,63" fill="url(#search-glass-right)" />
-                  <line x1="48" y1="28" x2="60" y2="58" stroke="#93c5fd" stroke-width="1.4" stroke-opacity="0.55" stroke-linecap="round" />
-                  <line x1="53" y1="30" x2="65" y2="56" stroke="#fef08a" stroke-width="1.2" stroke-opacity="0.45" stroke-linecap="round" />
-                  <line x1="32" y1="20" x2="54" y2="63" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.95" />
-                  <line x1="32" y1="20" x2="84" y2="20" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.9" />
-                  <line x1="84" y1="20" x2="62" y2="63" stroke="#ffffff" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.55" />
-                  <circle cx="58" cy="67" r="1.8" fill="#ffffff" />
-                  <polygon points="32,18 33,20 35,20 33,21 32,23 31,21 29,20 31,20" fill="#ffffff" />
-                </g>
-              </svg>
-            </div>
-            <h2 class="font-headline-sm text-xl text-primary font-bold">
-              ${Store.getProducts().length === 0 ? 'Live Database Catalog Ready' : 'No Matching Formulations Found'}
-            </h2>
-            <p class="text-xs text-on-surface-variant max-w-sm">
-              ${Store.getProducts().length === 0
-                ? 'Your Supabase database is connected with zero mock data. Products added in the Admin Portal or Supabase will appear here automatically.'
-                : 'Try clearing your search keyword, adjusting the viscosity filter, or resetting technical ratio parameters.'}
-            </p>
-            <button type="button" onclick="if(window.Store && window.Store.syncFromSupabase){ window.Store.syncFromSupabase(); } else { window.resetCatalogFilters(); } window.renderApp();" class="min-h-[48px] px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-2">
-              <span class="material-symbols-outlined text-sm" aria-hidden="true">sync</span>
-              <span>${Store.getProducts().length === 0 ? 'Sync Live Database' : 'Reset All Filters'}</span>
-            </button>
-          </div>
-        ` : `
-          <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4" id="catalog-product-grid">
-            ${visible.map((p, idx) => renderProductCard(p, false, idx)).join('')}
-          </div>
-        `}
+        ${renderCatalogProductsContent(filtered)}
 
         <!-- Progressive Infinite Scroll & Apple-Grade Shimmer Skeleton Sentinel -->
         ${filtered.length > visible.length ? `
@@ -5750,144 +5606,31 @@ function renderWishlistItemCard(p) {
   // =========================================================================
   function render404View() {
     return `
-      <div class="route-view-enter flex flex-col items-center justify-center w-full max-w-4xl mx-auto px-4 sm:px-8 py-10 sm:py-16 text-center gap-6">
-        <!-- Back Navigation Button -->
-        <div class="self-start">
-          <button type="button" onclick="window.handleBackButton('home')" aria-label="Go back to previous page" class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary/80 hover:text-primary min-h-[44px] py-1 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors cursor-pointer w-fit">
-            <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_back</span>
-            <span>Back to Previous Page</span>
-          </button>
+      <div class="route-view-enter flex flex-col items-center justify-center w-full max-w-2xl mx-auto px-4 sm:px-8 py-10 sm:py-16 text-center gap-5">
+        <div class="relative w-64 sm:w-80 flex items-center justify-center">
+          <img src="/404-lego-vk.png" alt="Confused LEGO character in a Vistara Krafts hoodie looking at a 404 signpost" class="w-full h-auto object-contain mix-blend-multiply select-none" width="320" height="213" loading="eager">
         </div>
 
-        <!-- Lottie-Style Animated Kinetic SVG: Ultra-Premium Handcrafted 404 Artisan Keepsake -->
-        <div class="relative w-56 h-36 sm:w-72 sm:h-44 flex items-center justify-center">
-          <div class="absolute inset-0 rounded-full bg-[#d4af37]/15 lottie-anim-pulse blur-xl pointer-events-none"></div>
-          <svg class="w-full h-full drop-shadow-lg lottie-anim-float" viewBox="0 0 260 130" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Artisan 404 number illustration">
-            <defs>
-              <linearGradient id="goldGradApp404" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#fcedb3"/>
-                <stop offset="35%" stop-color="#d4af37"/>
-                <stop offset="70%" stop-color="#aa771c"/>
-                <stop offset="100%" stop-color="#805300"/>
-              </linearGradient>
-              <linearGradient id="obsidianGradApp404" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#1e293b"/>
-                <stop offset="100%" stop-color="#090d16"/>
-              </linearGradient>
-              <linearGradient id="crystalShineApp404" x1="20%" y1="0%" x2="80%" y2="100%">
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
-                <stop offset="40%" stop-color="#fdfbf7" stop-opacity="0.4"/>
-                <stop offset="100%" stop-color="#d4af37" stop-opacity="0.15"/>
-              </linearGradient>
-              <radialGradient id="auraGlowApp404" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#d4af37" stop-opacity="0.25"/>
-                <stop offset="100%" stop-color="#d4af37" stop-opacity="0"/>
-              </radialGradient>
-            </defs>
-
-            <!-- Ambient Glow -->
-            <ellipse cx="130" cy="65" rx="110" ry="50" fill="url(#auraGlowApp404)" />
-
-            <!-- Orbital Stardust Ellipse -->
-            <ellipse cx="130" cy="65" rx="115" ry="38" stroke="url(#goldGradApp404)" stroke-width="1.2" stroke-dasharray="4 6" opacity="0.6" class="lottie-anim-spin" />
-
-            <!-- NUMERAL: Left '4' -->
-            <g id="numeral-4-left-app">
-              <path d="M54 28 L24 74 L62 74 M48 24 L48 98" stroke="url(#obsidianGradApp404)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.12" transform="translate(2, 3)" />
-              <path d="M54 28 L24 74 L62 74 M48 24 L48 98" stroke="url(#obsidianGradApp404)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M54 28 L24 74 L62 74 M48 24 L48 98" stroke="url(#goldGradApp404)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M54 30 L26 73 L60 73 M48 26 L48 96" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />
-              <circle cx="48" cy="24" r="4.5" fill="url(#goldGradApp404)" stroke="#ffffff" stroke-width="1" />
-              <circle cx="48" cy="98" r="4.5" fill="url(#goldGradApp404)" stroke="#ffffff" stroke-width="1" />
-              <circle cx="24" cy="74" r="3.5" fill="url(#goldGradApp404)" />
-              <circle cx="62" cy="74" r="3.5" fill="url(#goldGradApp404)" />
-            </g>
-
-            <!-- NUMERAL: Center '0' (Artisan Botanical Crystal Cabochon) -->
-            <g id="numeral-0-center-app">
-              <ellipse cx="130" cy="62" rx="34" ry="46" fill="#fcfaf6" stroke="url(#obsidianGradApp404)" stroke-width="4" />
-              <ellipse cx="130" cy="62" rx="26" ry="38" fill="url(#crystalShineApp404)" stroke="url(#goldGradApp404)" stroke-width="2.5" />
-              <path d="M130 16 L148 40 L148 84 L130 108 L112 84 L112 40 Z" fill="none" stroke="url(#goldGradApp404)" stroke-width="1" opacity="0.75" />
-              <path d="M112 40 L148 40 M112 84 L148 84 M130 16 L130 108" stroke="url(#goldGradApp404)" stroke-width="0.75" opacity="0.6" />
-              
-              <!-- Preserved Botanical Gold Blossom Core -->
-              <circle cx="130" cy="62" r="7.5" fill="#9e3322" opacity="0.95" />
-              <circle cx="124" cy="58" r="4" fill="url(#goldGradApp404)" />
-              <circle cx="136" cy="58" r="4" fill="url(#goldGradApp404)" />
-              <circle cx="130" cy="52" r="4" fill="url(#goldGradApp404)" />
-              <circle cx="124" cy="66" r="4" fill="url(#goldGradApp404)" />
-              <circle cx="136" cy="66" r="4" fill="url(#goldGradApp404)" />
-              <circle cx="130" cy="62" r="2.5" fill="#ffffff" />
-              <path d="M130 70 Q128 82 130 92" stroke="#266b4e" stroke-width="1.6" stroke-linecap="round" />
-              <path d="M130 80 Q135 77 138 82" stroke="#266b4e" stroke-width="1.2" stroke-linecap="round" />
-
-              <!-- Specular Glint -->
-              <ellipse cx="122" cy="42" rx="7" ry="14" fill="#ffffff" opacity="0.45" transform="rotate(-25 122 42)" />
-            </g>
-
-            <!-- NUMERAL: Right '4' -->
-            <g id="numeral-4-right-app">
-              <path d="M212 28 L182 74 L220 74 M206 24 L206 98" stroke="url(#obsidianGradApp404)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.12" transform="translate(2, 3)" />
-              <path d="M212 28 L182 74 L220 74 M206 24 L206 98" stroke="url(#obsidianGradApp404)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M212 28 L182 74 L220 74 M206 24 L206 98" stroke="url(#goldGradApp404)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M212 30 L184 73 L218 73 M206 26 L206 96" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />
-              <circle cx="206" cy="24" r="4.5" fill="url(#goldGradApp404)" stroke="#ffffff" stroke-width="1" />
-              <circle cx="206" cy="98" r="4.5" fill="url(#goldGradApp404)" stroke="#ffffff" stroke-width="1" />
-              <circle cx="182" cy="74" r="3.5" fill="url(#goldGradApp404)" />
-              <circle cx="220" cy="74" r="3.5" fill="url(#goldGradApp404)" />
-            </g>
-
-            <!-- Prismatic Diamond Sparkles -->
-            <polygon points="76,20 79,27 86,30 79,33 76,40 73,33 66,30 73,27" fill="url(#goldGradApp404)" />
-            <polygon points="184,18 186,23 191,25 186,27 184,32 182,27 177,25 182,23" fill="#d4af37" opacity="0.85" />
-            <polygon points="74,106 76,110 80,112 76,114 74,118 72,114 68,112 72,110" fill="#9e3322" opacity="0.75" />
-            <polygon points="188,102 191,107 196,109 191,111 188,116 185,111 180,109 185,107" fill="url(#goldGradApp404)" />
-            <circle cx="12" cy="65" r="2.5" fill="url(#goldGradApp404)" opacity="0.7" />
-            <circle cx="248" cy="65" r="2.5" fill="url(#goldGradApp404)" opacity="0.7" />
-          </svg>
-        </div>
-
-        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-secondary-container text-on-secondary-container text-xs font-bold uppercase tracking-wider">
-          <span class="material-symbols-outlined text-sm" aria-hidden="true">error_outline</span>
-          <span>HTTP 404 • Page Not Found</span>
-        </div>
-
-        <div class="space-y-3 max-w-xl">
-          <h1 class="font-headline-lg font-serif text-3xl sm:text-5xl text-primary font-bold tracking-tight">
-            Artisan Piece or Craft Material Not Found
+        <div class="space-y-3 max-w-lg">
+          <h1 class="font-headline-lg font-serif text-3xl sm:text-4xl text-primary font-bold tracking-tight">
+            Oops! Took a Wrong Turn?
           </h1>
-          <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-            The keepsake, resin formulation, or atelier page you are looking for does not exist, has been moved, or the link may have a typo.
+          <p class="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+            Looks like the page you're looking for has wandered off. But there's still plenty to discover at Vistara Krafts.
           </p>
         </div>
 
-        <!-- Direct Search Bar -->
-        <div class="w-full max-w-md my-1">
-          <form novalidate onsubmit="event.preventDefault(); const q = this.querySelector('input').value; window.navigateTo('catalog', 'all'); window.setCatalogSearch(q);" class="relative flex items-center">
-            <span class="material-symbols-outlined text-lg text-outline absolute left-3.5 pointer-events-none" aria-hidden="true">search</span>
-            <input type="search" placeholder="Search resin formulations, varmala blocks, molds..." aria-label="Search catalogue products" class="w-full h-12 pl-10 pr-24 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary shadow-2xs focus:ring-2 focus:ring-secondary focus:border-secondary outline-none">
-            <button type="submit" class="absolute right-1.5 px-3.5 h-9 rounded-lg bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer">Find</button>
-          </form>
-        </div>
-
-        <!-- Quick Recovery Action Buttons -->
-        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <button type="button" onclick="window.navigateTo('home')" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition shadow-xs">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">home</span>
-            <span>Discover Home</span>
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <button type="button" onclick="window.navigateTo('home')" class="min-h-[46px] px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-all active:scale-95 shadow-xs">
+            <span>Back to Home</span>
           </button>
-          <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-secondary hover:bg-secondary/90 text-on-secondary text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition shadow-xs">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">inventory_2</span>
-            <span>Browse Full Catalogue</span>
-          </button>
-          <button type="button" onclick="window.navigateTo('custom-studio')" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-white border border-[#e4e0d8] hover:bg-surface-container-low text-primary text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition shadow-2xs">
-            <span class="material-symbols-outlined text-base text-[#9e3322]" aria-hidden="true">auto_awesome</span>
-            <span>Custom Keepsakes</span>
+          <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[46px] px-6 py-2.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-secondary hover:bg-surface-container-low text-primary text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-all active:scale-95 shadow-2xs">
+            <span>Explore Catalogue</span>
           </button>
         </div>
 
-        <p class="text-xs text-on-surface-variant/80 mt-2">
-          Need custom floral preservation assistance? WhatsApp our artisan desk or visit <a href="https://www.instagram.com/resin.art.memories?utm_source=qr" target="_blank" rel="noopener noreferrer" class="text-[#9e3322] font-semibold underline">@resin.art.memories</a>.
+        <p class="text-xs font-medium text-on-surface-variant/80 tracking-wide pt-1">
+          Error 404 · Page not found
         </p>
       </div>
     `;
@@ -7443,16 +7186,7 @@ function renderWishlistItemCard(p) {
       searchInput.value = AppState.catalogSearch;
     }
 
-    // 3. Synchronize Quick Category Pills
-    const activeCat = normalizeCatalogCategory(AppState.catalogCategory);
-    document.querySelectorAll('#catalog-quick-categories .catalog-cat-pill').forEach(pill => {
-      const pillCat = pill.getAttribute('data-catalog-cat');
-      const isActive = pillCat === activeCat;
-      pill.setAttribute('aria-selected', isActive ? 'true' : 'false');
-      pill.className = `catalog-cat-pill px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${isActive ? 'bg-primary text-white border border-primary shadow-2xs' : 'bg-white text-primary border border-[#e4e0d8] hover:border-secondary'}`;
-    });
-
-    // 4. Update Active Filter Tags Container in-place
+    // 3. Update Active Filter Tags Container in-place
     const tagsContainer = document.getElementById('catalog-active-filter-tags-container');
     if (tagsContainer) {
       const tagsHtml = renderCatalogActiveFilterTags();

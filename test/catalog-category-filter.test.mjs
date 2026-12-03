@@ -26,6 +26,16 @@ test('P1 Catalog Category Filtering & Smooth Rendering Suite', async (t) => {
     assert.ok(appJs.includes('catalogFilterSeq'), 'Must guard rapid filter updates with monotonic sequence');
     assert.ok(appJs.includes('prefers-reduced-motion: reduce'), 'Must respect prefers-reduced-motion during grid updates');
     assert.ok(!appJs.includes('animate-fadeInOnly" id="catalog-product-grid"'), 'Must not use animate-fadeInOnly on full grid swap');
-    assert.ok(appJs.includes('id="catalog-quick-categories"'), 'Must render synchronized quick category pill bar');
+    assert.ok(!appJs.includes('id="catalog-quick-categories"'), 'Must not render quick category pill tabs on catalog page');
+  });
+
+  await t.test('4. Catalogue filter empty state: illustration, copy & working CTAs only when products > 0', () => {
+    assert.ok(appJs.includes('id="catalog-filter-empty-state"'));
+    assert.ok(appJs.includes('/catalog-empty-vk.png'));
+    assert.ok(appJs.includes('Hmm… Nothing Matches!'));
+    assert.ok(appJs.includes("We couldn't find any products matching your current filters. Try adjusting your selections to discover more."));
+    assert.ok(appJs.includes('Clear All Filters') && appJs.includes('window.resetCatalogFilters()'));
+    assert.ok(appJs.includes('Adjust Filters') && appJs.includes('window.toggleCatalogFilterDrawer(true)'));
+    assert.ok(appJs.includes('if (allProducts.length === 0)'), 'Must not show filter empty state during loading/network failure');
   });
 });
