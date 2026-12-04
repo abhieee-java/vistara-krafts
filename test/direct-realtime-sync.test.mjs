@@ -121,12 +121,12 @@ function createHarness() {
 test('Direct Realtime subscriptions handle settings, coupons, and orders without publish reload', () => {
   const { sandbox, Store, barEl, events, appliedSettingsCalls, listeners, emitDbChange } = createHarness();
 
-  // Verify single channel subscribes directly to settings, coupons, categories, orders
+  // Verify single channel subscribes directly to settings, coupons, and orders (no disabled tables like categories)
   const tables = listeners.map(l => l.table);
   assert.ok(tables.includes('settings'));
   assert.ok(tables.includes('coupons'));
   assert.ok(tables.includes('orders'));
-  assert.ok(tables.includes('categories'));
+  assert.equal(tables.includes('categories'), false);
 
   // 1. Settings -> announcement_bar toggle on/off
   emitDbChange('settings', {

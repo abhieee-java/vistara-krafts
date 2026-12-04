@@ -4039,12 +4039,6 @@
               applyRealtimeSetting(payload?.new || {});
             })
             .on('postgres_changes', { event: '*', schema: 'public', table: 'coupons' }, handleRealtimeCoupon)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, (payload) => {
-              const record = payload.new || {};
-              if (record.id === 'store_published_version' && record.description) {
-                handleIncomingVersion(record.description);
-              }
-            })
             .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, handleRealtimeOrder)
             .subscribe();
         }
