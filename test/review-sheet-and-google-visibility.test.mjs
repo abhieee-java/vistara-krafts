@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import productPageHandler from '../api/product-page.js';
 import sitemapHandler from '../api/sitemap.xml.js';
+import submitReviewHandler from '../api/submit-review.js';
 import { OrderService } from '../server/order-service.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -105,6 +106,133 @@ test('Component 2 Review Bottom Sheet & Google Product Visibility Suite', async 
       assert.ok(!xmlBody.includes('/#/product/'), 'Sitemap must not use hash product URLs');
     } finally {
       OrderService.supabaseRequest = origSupaReq;
+    }
+  });
+
+  await t.test('5. api/submit-review.js uses SECURITY DEFINER RPC with user JWT (avoids 42501 / PGRST205)', async () => {
+    const origFetch = global.fetch;
+    const mockResFactory = () => {
+      const out = { statusCode: 0, body: null };
+      const res = {
+        setHeader() {},
+        status(code) { out.statusCode = code; return res; },
+        json(obj) { out.body = obj; return res; },
+        end() { return res; }
+      };
+      return { res, out };
+    };
+
+    // A. Unauthenticated request rejected with 401
+    {
+      const { res, out } = mockResFactory();
+      await submitReviewHandler({ method: 'POST', headers: {}, body: {} }, res);
+      assert.strictEqual(out.statusCode, 401);
+      assert.strictEqual(out.body.code, 'AUTH_REQUIRED');
+    }
+
+    // B. Authenticated submit calls /rest/v1/rpc/submit_product_review (never direct anon table POST)
+    try {
+      let calledRpc = false;
+      let rpcAuthHeader = '';
+      global.fetch = async (url, init = {}) => {
+        const sUrl = String(url);
+        if (sUrl.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: 'user-uuid-123', email: 'buyer@example.com' })
+          };
+        }
+        if (sUrl.includes('/rest/v1/rpc/submit_product_review')) {
+          calledRpc = true;
+          rpcAuthHeader = init.headers?.Authorization || '';
+          return {
+            ok: true,
+            status: 200,
+            text: async () => JSON.stringify({
+              success: true,
+              review: {
+                id: 'rev-uuid-1',
+                productId: 'vk-cat-res-201',
+                author: 'buyer',
+                rating: 5,
+                tags: ['Product quality'],
+                text: 'Crystal clear finish!',
+                photos: [],
+                verified: true,
+                createdAt: '2026-12-04T00:00:00Z'
+              }
+            })
+          };
+        }
+        throw new Error(`Unexpected fetch URL: ${sUrl}`);
+      };
+
+      const { res, out } = mockResFactory();
+      await submitReviewHandler({
+        method: 'POST',
+        headers: { authorization: 'Bearer test-user-jwt' },
+        body: {
+          productId: 'vk-cat-res-201',
+          rating: 5,
+          tags: ['Product quality'],
+          text: 'Crystal clear finish!',
+          photos: []
+        }
+      }, res);
+      assert.strictEqual(calledRpc, true);
+      assert.strictEqual(rpcAuthHeader, 'Bearer test-user-jwt');
+      assert.strictEqual(out.statusCode, 200);
+      assert.strictEqual(out.body.success, true);
+      assert.strictEqual(out.body.review.verified, true);
+
+      // C. Duplicate review returns 409
+      global.fetch = async (url) => {
+        const sUrl = String(url);
+        if (sUrl.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'user-uuid-123', email: 'buyer@example.com' }) };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            success: false,
+            code: 'DUPLICATE_REVIEW',
+            error: 'You have already submitted a review for this product.'
+          })
+        };
+      };
+      const dup = mockResFactory();
+      await submitReviewHandler({
+        method: 'POST',
+        headers: { authorization: 'Bearer test-user-jwt' },
+        body: { productId: 'vk-cat-res-201', rating: 5, text: 'Crystal clear finish!' }
+      }, dup.res);
+      assert.strictEqual(dup.out.statusCode, 409);
+      assert.strictEqual(dup.out.body.code, 'DUPLICATE_REVIEW');
+
+      // D. Raw PostgREST error is sanitized on 500
+      global.fetch = async (url) => {
+        const sUrl = String(url);
+        if (sUrl.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'user-uuid-123', email: 'buyer@example.com' }) };
+        }
+        return {
+          ok: false,
+          status: 404,
+          text: async () => JSON.stringify({ code: 'PGRST205', message: 'Could not find table' })
+        };
+      };
+      const fail = mockResFactory();
+      await submitReviewHandler({
+        method: 'POST',
+        headers: { authorization: 'Bearer test-user-jwt' },
+        body: { productId: 'vk-cat-res-201', rating: 5, text: 'Crystal clear finish!' }
+      }, fail.res);
+      assert.strictEqual(fail.out.statusCode, 500);
+      assert.ok(!String(fail.out.body.error).includes('PGRST205'));
+      assert.ok(!String(fail.out.body.error).includes('42501'));
+    } finally {
+      global.fetch = origFetch;
     }
   });
 });

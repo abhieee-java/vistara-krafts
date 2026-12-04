@@ -59,11 +59,69 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, error: 'Please share your experience before submitting.' });
     }
 
-    // Derive non-private display name from authenticated identity
+    // 2. Call SECURITY DEFINER RPC with customer's verified JWT so RLS + verified-purchase check execute authoritatively
+    const rpcRes = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/submit_product_review`, {
+      method: 'POST',
+      headers: {
+        'apikey': CONFIG.SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        p_product_id: productId,
+        p_rating: rating,
+        p_tags: tags,
+        p_review_text: reviewText.slice(0, 2000),
+        p_photos: photos
+      })
+    });
+
+    const rpcText = await rpcRes.text();
+    let rpcData = null;
+    try { rpcData = rpcText ? JSON.parse(rpcText) : null; } catch (_e) {}
+
+    if (rpcRes.ok && rpcData && typeof rpcData === 'object') {
+      if (rpcData.success && rpcData.review) {
+        return res.status(200).json({
+          success: true,
+          review: {
+            ...rpcData.review,
+            date: 'Just now'
+          }
+        });
+      }
+      if (rpcData.code === 'DUPLICATE_REVIEW') {
+        return res.status(409).json({
+          success: false,
+          code: 'DUPLICATE_REVIEW',
+          error: rpcData.error || 'You have already submitted a review for this product.'
+        });
+      }
+      if (rpcData.code === 'AUTH_REQUIRED') {
+        return res.status(401).json({
+          success: false,
+          code: 'AUTH_REQUIRED',
+          error: rpcData.error || 'Please sign in to submit a review.'
+        });
+      }
+      if (rpcData.error) {
+        return res.status(400).json({
+          success: false,
+          code: rpcData.code || 'REVIEW_ERROR',
+          error: rpcData.error
+        });
+      }
+    }
+
+    // Fallback: service-role direct REST insert (if RPC missing / PGRST202 and service role key is present)
+    if (!CONFIG.SUPABASE_SERVICE_ROLE_KEY) {
+      console.error('[API submit-review RPC Error]:', rpcRes.status, rpcText);
+      throw new Error('Unable to submit your review right now. Please try again shortly.');
+    }
+
     const rawName = authUser.user_metadata?.full_name || authUser.user_metadata?.name || (authUser.email ? authUser.email.split('@')[0] : 'Customer');
     const authorName = String(rawName).replace(/<[^>]*>?/gm, '').trim().slice(0, 60) || 'Customer';
 
-    // 2. Server-authoritative verified purchase check against paid orders
     let verifiedPurchase = false;
     try {
       const emailFilter = authUser.email ? `,customer_email.ilike.${encodeURIComponent(authUser.email)}` : '';
@@ -79,7 +137,6 @@ export default async function handler(req, res) {
       verifiedPurchase = false;
     }
 
-    // 3. Persist to product_reviews (with duplicate check)
     const dupCheck = await OrderService.supabaseRequest(
       `product_reviews?product_id=eq.${encodeURIComponent(productId)}&user_id=eq.${encodeURIComponent(authUser.id)}&select=id`
     );
@@ -110,7 +167,8 @@ export default async function handler(req, res) {
           error: 'You have already submitted a review for this product.'
         });
       }
-      throw new Error(insertRes.error);
+      console.error('[API submit-review DB Error]:', insertRes.error);
+      throw new Error('Unable to save your review right now. Please try again shortly.');
     }
 
     const savedRow = Array.isArray(insertRes?.data) ? insertRes.data[0] : null;

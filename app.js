@@ -6093,6 +6093,27 @@ function renderWishlistItemCard(p) {
       });
     }
 
+    if (AppState.currentRoute === 'product' && AppState.currentProductId && Store && typeof Store.fetchProductReviews === 'function') {
+      const pid = AppState.currentProductId;
+      if (!window.__VK_REVIEWS_FETCHED) window.__VK_REVIEWS_FETCHED = new Set();
+      if (!window.__VK_REVIEWS_FETCHED.has(pid)) {
+        window.__VK_REVIEWS_FETCHED.add(pid);
+        Store.fetchProductReviews(pid).then((remoteReviews) => {
+          if (!Array.isArray(remoteReviews) || AppState.currentRoute !== 'product' || AppState.currentProductId !== pid) return;
+          const existing = Array.isArray(AppState.reviews[pid]) ? AppState.reviews[pid] : [];
+          const byId = new Map();
+          remoteReviews.forEach(r => { if (r && r.id) byId.set(String(r.id), r); });
+          existing.forEach(r => { if (r && r.id && !byId.has(String(r.id))) byId.set(String(r.id), r); });
+          const merged = Array.from(byId.values());
+          if (JSON.stringify(merged) !== JSON.stringify(existing)) {
+            AppState.reviews[pid] = merged;
+            saveStoredReviews(AppState.reviews);
+            renderActiveView({ preserveScroll: true, resetScroll: false });
+          }
+        }).catch(() => {});
+      }
+    }
+
     if (AppState.currentRoute === 'home') {
       try {
         if (typeof window.initHomeCarousel === 'function') {
