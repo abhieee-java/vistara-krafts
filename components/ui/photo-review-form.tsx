@@ -220,7 +220,7 @@ interface Photo {
 
 export function PhotoReviewForm({
   title = "Write a review",
-  subtitle = "Verified customer feedback helps fellow artisans choose confidently.",
+  subtitle = "",
   highlights = ["Product quality", "Packaging", "Design", "Value for money"],
   maxPhotos = 4,
   maxPhotoMb = 5,
@@ -387,7 +387,7 @@ export function PhotoReviewForm({
             <h2 id="vk-review-sheet-title" className="font-serif text-lg font-bold leading-tight text-[#081D32]">
               {title}
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-[#484f5c]">{subtitle}</p>
+            {subtitle && <p className="mt-1 text-xs sm:text-sm text-[#484f5c]">{subtitle}</p>}
           </div>
           {onClose && (
             <button
@@ -466,118 +466,132 @@ export function PhotoReviewForm({
           </label>
           <textarea
             id={`${uid}-t`}
-            rows={3}
+            rows={2}
             value={text}
             onChange={(e) => {
-              setText(e.target.value.slice(0, maxLength));
+              const nextVal = e.target.value.slice(0, maxLength);
+              setText(nextVal);
+              const el = e.currentTarget;
+              el.style.height = "auto";
+              el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
               if (submitErr) setSubmitErr("");
             }}
-            placeholder="How did the formulation cure, finish, or arrive?"
-            aria-describedby={`${uid}-c`}
-            className="block w-full resize-none rounded-xl border border-[#DDDDDD] bg-[#faf8f5] px-3 py-2.5 text-sm text-[#081D32] outline-none transition-shadow placeholder:text-[#59606d] focus:bg-white focus:border-[#081D32] focus:shadow-[0_0_0_3px_rgba(177,139,69,0.2)]"
+            placeholder="What did you like?"
+            aria-describedby={left <= 80 ? `${uid}-c` : undefined}
+            className="block w-full min-h-[60px] max-h-[180px] resize-none overflow-y-auto rounded-xl border border-[#DDDDDD] bg-[#faf8f5] px-3 py-2.5 text-sm text-[#081D32] outline-none transition-shadow placeholder:text-[#59606d] focus:bg-white focus:border-[#081D32] focus:shadow-[0_0_0_3px_rgba(177,139,69,0.2)]"
           />
-          <div id={`${uid}-c`} className="mt-2 flex items-center gap-3">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#efece6]">
-              <motion.div
-                className="h-full rounded-full"
-                style={{ background: left < 60 ? "#ba1a1a" : BRAND_GRADIENT }}
-                animate={{ width: `${(text.length / maxLength) * 100}%` }}
-                transition={{ type: "spring", stiffness: 160, damping: 16 }}
-              />
+          {left <= 80 && (
+            <div id={`${uid}-c`} className="mt-1.5 flex justify-end">
+              <span className={cn("text-xs tabular-nums", left <= 20 ? "text-[#ba1a1a] font-medium" : "text-[#59606d]")}>
+                {text.length} / {maxLength}
+              </span>
             </div>
-            <span className={cn("text-xs tabular-nums", left < 60 ? "text-[#ba1a1a] font-medium" : "text-[#59606d]")}>
-              {text.length} / {maxLength}
-            </span>
-          </div>
+          )}
         </div>
 
         <div className="relative mt-5">
-          <p className="mb-2 text-xs sm:text-sm font-semibold text-[#081D32]">
-            Photos <span className="font-normal text-[#59606d]">({photos.length} of {maxPhotos})</span>
-          </p>
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setOver(true);
-            }}
-            onDragLeave={() => setOver(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setOver(false);
-              addFiles(e.dataTransfer.files);
-            }}
-            className="rounded-2xl border border-[#e4e0d8] bg-gradient-to-b from-[#f4f2ed] to-[#faf8f5] p-3 shadow-[inset_0_2px_8px_rgba(3,26,56,0.06)]"
-          >
-            <Reorder.Group axis="x" values={photos} onReorder={setPhotos} className="flex min-h-24 flex-wrap items-center gap-3">
-              <AnimatePresence initial={false}>
-                {photos.map((p, i) => (
-                  <Reorder.Item
-                    key={p.id}
-                    value={p}
-                    layout="position"
-                    initial={{ opacity: 0, y: reduce ? 0 : -40, rotate: reduce ? 0 : p.tilt * -2, scale: reduce ? 1 : 1.15 }}
-                    animate={{ opacity: 1, y: 0, rotate: p.tilt, scale: 1, boxShadow: "0 6px 14px rgba(3,26,56,0.16)" }}
-                    exit={{ opacity: 0, y: reduce ? 0 : 20, scale: 0.7, transition: { duration: 0.2 } }}
-                    transition={reduce ? { duration: 0.01 } : { type: "spring", stiffness: 220, damping: 16, delay: i * 0.04 }}
-                    whileDrag={reduce ? undefined : { scale: 1.08, rotate: 0, zIndex: 30, boxShadow: "0 18px 30px rgba(3,26,56,0.25)" }}
-                    className="relative h-[6rem] w-[5rem] cursor-grab list-none rounded-md bg-white p-1.5 pb-4 border border-[#e4e0d8] active:cursor-grabbing"
-                  >
-                    <img src={p.url} alt={`Your photo ${i + 1}`} draggable={false} className="size-full select-none rounded-sm object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => remove(p.id)}
-                      aria-label={`Remove photo ${i + 1}`}
-                      className="absolute -right-3 -top-3 grid size-11 place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-[#B18B45]"
-                    >
-                      <span className="grid size-6 place-items-center rounded-full bg-[#081D32] text-white shadow">
-                        <X className="size-3.5" aria-hidden="true" />
-                      </span>
-                    </button>
-                  </Reorder.Item>
-                ))}
-              </AnimatePresence>
-              {photos.length < maxPhotos && (
-                <motion.li layout="position" className="list-none">
-                  <motion.button
-                    type="button"
-                    onClick={() => input.current?.click()}
-                    animate={{ scale: over && !reduce ? 1.06 : 1 }}
-                    whileHover={reduce || !finePointer ? undefined : { scale: 1.03 }}
-                    whileTap={reduce ? undefined : { scale: 0.94 }}
-                    aria-label={`Add photos, ${maxPhotos - photos.length} left`}
-                    className={cn(
-                      "grid h-[6rem] w-[5rem] place-items-center rounded-md border-2 border-dashed outline-none transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B18B45]",
-                      over
-                        ? "border-[#B18B45] bg-[#F5EFE2] text-[#081D32]"
-                        : "border-[#c4c6ce] bg-white/70 text-[#484f5c] hover:border-[#AB8B4F] hover:text-[#081D32]"
-                    )}
-                  >
-                    <span className="flex flex-col items-center gap-1 text-[11px] font-medium">
-                      <ImagePlus className="size-5 text-[#775928]" aria-hidden="true" />
-                      Add photo
-                    </span>
-                  </motion.button>
-                </motion.li>
-              )}
-            </Reorder.Group>
-            <input
-              ref={input}
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              onChange={(e) => {
-                addFiles(e.target.files);
-                e.target.value = "";
-              }}
-            />
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <p className="text-xs sm:text-sm font-semibold text-[#081D32]">
+              Photos {photos.length > 0 && <span className="font-normal text-[#59606d]">({photos.length} of {maxPhotos})</span>}
+            </p>
+            {photos.length === 0 && (
+              <motion.button
+                type="button"
+                onClick={() => input.current?.click()}
+                whileTap={reduce ? undefined : { scale: 0.96 }}
+                aria-label={`Add photos, up to ${maxPhotos}`}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#DDDDDD] bg-[#faf8f5] px-3.5 text-xs sm:text-sm font-semibold text-[#081D32] hover:border-[#AB8B4F] hover:bg-[#F5EFE2] transition-colors cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B18B45]"
+              >
+                <ImagePlus className="size-4 text-[#775928]" aria-hidden="true" />
+                <span>＋ Add photos</span>
+              </motion.button>
+            )}
           </div>
-          <p aria-live="polite" className="mt-2 min-h-4 text-xs text-[#59606d]">
-            {note ||
-              (photos.length > 1
-                ? "Drag to reorder photos. Photos stay on your device until you submit."
-                : "Drop photos here or tap to add keepsake & resin finish shots.")}
-          </p>
+
+          {photos.length > 0 && (
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setOver(true);
+              }}
+              onDragLeave={() => setOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setOver(false);
+                addFiles(e.dataTransfer.files);
+              }}
+              className="rounded-2xl border border-[#e4e0d8] bg-gradient-to-b from-[#f4f2ed] to-[#faf8f5] p-2.5"
+            >
+              <Reorder.Group axis="x" values={photos} onReorder={setPhotos} className="flex items-center gap-3 overflow-x-auto py-1">
+                <AnimatePresence initial={false}>
+                  {photos.map((p, i) => (
+                    <Reorder.Item
+                      key={p.id}
+                      value={p}
+                      layout="position"
+                      initial={{ opacity: 0, scale: reduce ? 1 : 0.9 }}
+                      animate={{ opacity: 1, scale: 1, boxShadow: "0 4px 10px rgba(3,26,56,0.12)" }}
+                      exit={{ opacity: 0, scale: 0.7, transition: { duration: 0.18 } }}
+                      transition={reduce ? { duration: 0.01 } : { type: "spring", stiffness: 260, damping: 20 }}
+                      whileDrag={reduce ? undefined : { scale: 1.06, zIndex: 30, boxShadow: "0 14px 26px rgba(3,26,56,0.22)" }}
+                      className="relative h-20 w-20 shrink-0 cursor-grab list-none rounded-lg bg-white p-1 border border-[#e4e0d8] active:cursor-grabbing"
+                    >
+                      <img src={p.url} alt={`Your photo ${i + 1}`} draggable={false} className="size-full select-none rounded-md object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => remove(p.id)}
+                        aria-label={`Remove photo ${i + 1}`}
+                        className="absolute -right-2.5 -top-2.5 grid size-9 place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-[#B18B45]"
+                      >
+                        <span className="grid size-5 place-items-center rounded-full bg-[#081D32] text-white shadow">
+                          <X className="size-3" aria-hidden="true" />
+                        </span>
+                      </button>
+                    </Reorder.Item>
+                  ))}
+                </AnimatePresence>
+                {photos.length < maxPhotos && (
+                  <motion.li layout="position" className="list-none shrink-0">
+                    <motion.button
+                      type="button"
+                      onClick={() => input.current?.click()}
+                      animate={{ scale: over && !reduce ? 1.04 : 1 }}
+                      whileTap={reduce ? undefined : { scale: 0.94 }}
+                      aria-label={`Add more photos, ${maxPhotos - photos.length} left`}
+                      className={cn(
+                        "grid h-20 w-20 place-items-center rounded-lg border-2 border-dashed outline-none transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B18B45]",
+                        over
+                          ? "border-[#B18B45] bg-[#F5EFE2] text-[#081D32]"
+                          : "border-[#c4c6ce] bg-white/80 text-[#484f5c] hover:border-[#AB8B4F] hover:text-[#081D32]"
+                      )}
+                    >
+                      <span className="flex flex-col items-center gap-1 text-[11px] font-medium">
+                        <ImagePlus className="size-4 text-[#775928]" aria-hidden="true" />
+                        Add
+                      </span>
+                    </motion.button>
+                  </motion.li>
+                )}
+              </Reorder.Group>
+            </div>
+          )}
+
+          <input
+            ref={input}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          {note && (
+            <p aria-live="polite" className="mt-1.5 text-xs text-[#59606d]">
+              {note}
+            </p>
+          )}
         </div>
 
         {submitErr && (

@@ -193,7 +193,7 @@ function ReviewSheetHost() {
           <PhotoReviewForm
             key={`${openState.productId}-${formKey}`}
             title={openState.productName ? `Review ${openState.productName}` : "Write a review"}
-            subtitle="Only verified buyers can share feedback & studio finish photos."
+            subtitle=""
             highlights={["Product quality", "Packaging", "Design", "Value for money"]}
             maxPhotos={4}
             maxPhotoMb={5}

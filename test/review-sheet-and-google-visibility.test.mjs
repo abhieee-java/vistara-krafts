@@ -273,6 +273,9 @@ test('Component 2 Review Bottom Sheet & Google Product Visibility Suite', async 
     assert.ok(!formTsx.includes('#5a49f0') && !formTsx.includes('#ff6b6b'), 'Must NOT contain foreign neon purple/coral colors');
     assert.ok(formTsx.includes('export function PhotoReviewForm'), 'Must export PhotoReviewForm component');
     assert.ok(formTsx.includes('min-h-11') && formTsx.includes('min-h-12') && formTsx.includes('safe-area-inset-bottom'), 'Must enforce mobile-first touch targets & safe area padding');
+    assert.ok(formTsx.includes('rows={2}') && formTsx.includes('placeholder="What did you like?"'), 'Must use 2-line auto-growing textarea with "What did you like?" placeholder');
+    assert.ok(formTsx.includes('＋ Add photos') && !formTsx.includes('h-1.5 flex-1 overflow-hidden rounded-full'), 'Must use compact Add photos button and remove character progress bar');
+    assert.ok(!mountTsx.includes('Only verified buyers can share feedback & studio finish photos.'), 'Must remove subtitle paragraph from review sheet');
     assert.ok(mountTsx.includes('@/components/ui/photo-review-form'), 'Mount script must import @/components/ui/photo-review-form');
     assert.ok(indexHtml.includes('./src/review-sheet-mount.tsx'), 'index.html must load React review sheet mount');
     assert.ok(appJs.includes('checkVerifiedPurchase') && appJs.includes('pdp-verified-buyer-notice'), 'PDP must enforce verified customer review check');
