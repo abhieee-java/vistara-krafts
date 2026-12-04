@@ -535,7 +535,25 @@ export class OrderService {
           }
 
           const reconData = recon.data || {};
-          if (reconData.success === false && reconData.code !== 'OUT_OF_STOCK') {
+          if (reconData.success === false) {
+            if (reconData.code === 'OUT_OF_STOCK') {
+              processedWebhookEvents.add(eventId);
+              await this.supabaseRequest('processed_webhook_events', 'POST', {
+                event_id: eventId,
+                event_type: eventType,
+                razorpay_order_id: rzpOrderId,
+                razorpay_payment_id: paymentId
+              }, { 'Prefer': 'resolution=ignore-duplicates,return=minimal' }).catch(() => {});
+
+              return {
+                success: false,
+                verified: true,
+                status: 'out_of_stock',
+                error: 'Product went out of stock during payment completion. Automatic refund scheduled.',
+                orderId: order.order_number,
+                paymentId
+              };
+            }
             throw new Error(`Webhook reconciliation failure: ${reconData.error || reconData.code}`);
           }
 

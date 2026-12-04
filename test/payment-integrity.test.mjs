@@ -230,5 +230,80 @@ test('P0 Payment Integrity Verification Suite', async (t) => {
     assert.ok(appJs.includes('checkout-payment-error-banner'), 'Checkout modal must display inline failure banner on paymentFailed');
     assert.ok(ordersTsx.includes("value: 'unpaid_payments'"), 'Admin Orders page must isolate unpaid payments into reconciliation tab');
     assert.ok(drawerTsx.includes("order.paymentStatus !== 'paid'"), 'Admin OrderDetailDrawer must lock fulfillment when paymentStatus !== paid');
+
+    const storeContextTsx = fs.readFileSync(path.join(ADMIN_ROOT, 'src', 'context', 'StoreContext.tsx'), 'utf8');
+    assert.ok(storeContextTsx.includes('setCoupons(previousCoupons)'), 'toggleCoupon & deleteCoupon must rollback local state on Supabase error');
+    assert.ok(storeContextTsx.includes('setSettings(previousSettings)'), 'updateSettings must rollback local state on Supabase error');
+    assert.ok(storeContextTsx.includes('Failed to sync settings to database'), 'updateSettings must surface error toast on DB failure');
+  });
+
+  await t.test('6. handleWebhook returns early on OUT_OF_STOCK without marking processing or sending emails', async () => {
+    const origFetch = global.fetch;
+    const origRpc = OrderService.supabaseRpc;
+    const origReq = OrderService.supabaseRequest;
+    const origRzp = OrderService.razorpayService;
+
+    let emailDispatches = 0;
+    global.fetch = async (url) => {
+      if (String(url) === 'https://api.resend.com/emails') {
+        emailDispatches++;
+      }
+      return { ok: true, json: async () => ({ id: 'mock' }) };
+    };
+
+    OrderService.razorpayService = {
+      verifyWebhookSignature: () => true
+    };
+    OrderService.supabaseRequest = async () => ({ data: [] });
+    OrderService.supabaseRpc = async (fnName) => {
+      if (fnName === 'get_order_by_identifier') {
+        return {
+          data: {
+            id: 'ord_oos_1',
+            order_number: 'VK-2026-OOS1',
+            customer_name: 'OOS Buyer',
+            customer_email: 'oos@example.com',
+            total: 999,
+            payment_status: 'pending',
+            order_status: 'pending_payment',
+            items: [{ productName: 'Test Item', quantity: 1, totalPrice: 999 }]
+          }
+        };
+      }
+      if (fnName === 'reconcile_order_payment') {
+        return { data: { success: false, code: 'OUT_OF_STOCK', already_paid: false } };
+      }
+      return { data: null };
+    };
+
+    try {
+      const res = await OrderService.handleWebhook(JSON.stringify({
+        id: `evt_oos_${Date.now()}`,
+        event: 'payment.captured',
+        created_at: 1796360000,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_oos_1',
+              order_id: 'order_rzp_oos_1',
+              status: 'captured',
+              amount: 99900,
+              currency: 'INR',
+              method: 'upi'
+            }
+          }
+        }
+      }), 'valid_sig');
+
+      assert.strictEqual(res.success, false);
+      assert.strictEqual(res.verified, true);
+      assert.strictEqual(res.status, 'out_of_stock');
+      assert.strictEqual(emailDispatches, 0, 'OUT_OF_STOCK webhook must never send order/payment confirmation emails');
+    } finally {
+      global.fetch = origFetch;
+      OrderService.supabaseRpc = origRpc;
+      OrderService.supabaseRequest = origReq;
+      OrderService.razorpayService = origRzp;
+    }
   });
 });
