@@ -1,8 +1,20 @@
 import { CONFIG } from './config.js';
 
+export const EMAIL_DIRECTORY = Object.freeze({
+  welcome: 'Vistāra Krafts <welcome@vistarakrafts.com>',
+  noreply: 'Vistāra Krafts <noreply@vistarakrafts.com>',
+  security: 'Vistāra Krafts Security <security@vistarakrafts.com>',
+  orders: 'Vistāra Krafts Orders <orders@vistarakrafts.com>',
+  payments: 'Vistāra Krafts Payments <payments@vistarakrafts.com>',
+  support: 'Vistāra Krafts Support <support@vistarakrafts.com>'
+});
+
+const dispatchedOrderConfirmations = new Set();
+const dispatchedPaymentConfirmations = new Set();
+
 /**
  * Enterprise Email Service for Vistāra Krafts using Resend
- * Strictly server-side: handles welcome emails, templates, and idempotency.
+ * Strictly server-side: handles routed transactional emails, templates, and idempotency.
  */
 export class EmailService {
   /**
@@ -10,7 +22,7 @@ export class EmailService {
    * Strips any leading/trailing quotes and normalizes format to Name <email@domain>.
    */
   static getSenderAddress(override) {
-    let raw = (override || CONFIG.RESEND_FROM_EMAIL || 'Vistāra Krafts <welcome@vistarakrafts.com>').trim();
+    let raw = (override || CONFIG.RESEND_FROM_EMAIL || EMAIL_DIRECTORY.welcome).trim();
     raw = raw.replace(/^['"]+|['"]+$/g, '').trim();
 
     const angleMatch = raw.match(/<([^>]+)>/);
@@ -24,7 +36,74 @@ export class EmailService {
       return `Vistāra Krafts <${raw}>`;
     }
 
-    return override || 'Vistāra Krafts <welcome@vistarakrafts.com>';
+    return override || EMAIL_DIRECTORY.welcome;
+  }
+
+  /**
+   * Resolves the canonical sender address for a given email purpose.
+   */
+  static getSenderForPurpose(purpose = 'noreply', override = '') {
+    if (override) return this.getSenderAddress(override);
+    const key = String(purpose || 'noreply').trim().toLowerCase();
+    const envMap = {
+      welcome: CONFIG.RESEND_WELCOME_FROM_EMAIL || CONFIG.RESEND_FROM_EMAIL,
+      noreply: CONFIG.RESEND_NOREPLY_FROM_EMAIL,
+      security: CONFIG.RESEND_SECURITY_FROM_EMAIL || CONFIG.RESEND_OTP_FROM_EMAIL,
+      otp: CONFIG.RESEND_SECURITY_FROM_EMAIL || CONFIG.RESEND_OTP_FROM_EMAIL,
+      orders: CONFIG.RESEND_ORDERS_FROM_EMAIL,
+      payments: CONFIG.RESEND_PAYMENTS_FROM_EMAIL,
+      support: CONFIG.RESEND_SUPPORT_FROM_EMAIL
+    };
+    const fallback = EMAIL_DIRECTORY[key === 'otp' ? 'security' : key] || EMAIL_DIRECTORY.noreply;
+    return this.getSenderAddress(envMap[key] || fallback);
+  }
+
+  /**
+   * Shared Resend HTTP dispatcher used by all transactional emails.
+   */
+  static async dispatchResend({ purpose, to, subject, html, text, replyTo = '', fromOverride = '' }) {
+    const recipients = (Array.isArray(to) ? to : [to])
+      .map(e => String(e || '').trim().toLowerCase())
+      .filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+
+    if (recipients.length === 0) {
+      throw new Error('A valid recipient email address is required.');
+    }
+    if (!CONFIG.RESEND_API_KEY) {
+      throw new Error('Resend API key is not configured on the server.');
+    }
+
+    const from = this.getSenderForPurpose(purpose, fromOverride);
+    const payload = {
+      from,
+      to: recipients,
+      subject,
+      html,
+      ...(text ? { text } : {}),
+      ...(replyTo ? { reply_to: replyTo } : {})
+    };
+
+    const resendRes = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${CONFIG.RESEND_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const resendData = await resendRes.json();
+    if (!resendRes.ok || resendData.error) {
+      const errorMsg = resendData.error?.message || resendData.message || 'Resend API dispatch failed';
+      throw new Error(errorMsg);
+    }
+
+    return {
+      success: true,
+      id: resendData.id,
+      from,
+      to: recipients[0]
+    };
   }
 
   /**
@@ -495,31 +574,23 @@ You received this email because you created an account on vistarakrafts.com.
 
     const subject = 'Welcome to Vistāra Krafts • Epoxy & Keepsake Atelier';
 
-    // 3. Dispatch via Resend REST API
-    const resendRes = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${CONFIG.RESEND_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: this.getSenderAddress(CONFIG.RESEND_FROM_EMAIL || 'Vistāra Krafts <welcome@vistarakrafts.com>'),
-        to: [email],
+    // 3. Dispatch via Resend REST API (routed through welcome@vistarakrafts.com)
+    let dispatched;
+    try {
+      dispatched = await this.dispatchResend({
+        purpose: 'welcome',
+        to: email,
         subject,
         html: htmlContent,
-        text: textContent
-      })
-    });
-
-    const resendData = await resendRes.json();
-
-    if (!resendRes.ok || resendData.error) {
-      const errorMsg = resendData.error?.message || resendData.message || 'Resend API dispatch failed';
-      console.error('[EmailService] Resend API Error:', errorMsg);
-      throw new Error(`Failed to deliver welcome email via Resend: ${errorMsg}`);
+        text: textContent,
+        replyTo: 'support@vistarakrafts.com'
+      });
+    } catch (err) {
+      console.error('[EmailService] Resend API Error:', err.message);
+      throw new Error(`Failed to deliver welcome email via Resend: ${err.message}`);
     }
 
-    const resendId = resendData.id;
+    const resendId = dispatched.id;
     console.log(`[EmailService] Welcome email successfully dispatched via Resend to ${email} (ID: ${resendId})`);
 
     // 4. Record sent status in database for future idempotency
@@ -529,6 +600,7 @@ You received this email because you created an account on vistarakrafts.com.
       success: true,
       already_sent: false,
       id: resendId,
+      from: dispatched.from,
       to: email
     };
   }
@@ -734,33 +806,181 @@ Guwahati, Assam, India
     const textContent = this.buildOtpEmailText({ name, code });
     const subject = `Your Vistāra Krafts Verification Code: ${code}`;
 
-    const resendRes = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${CONFIG.RESEND_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: this.getSenderAddress(CONFIG.RESEND_OTP_FROM_EMAIL || 'Vistāra Krafts <team@vistarakrafts.com>'),
-        to: [email],
+    let dispatched;
+    try {
+      dispatched = await this.dispatchResend({
+        purpose: 'security',
+        to: email,
         subject,
         html: htmlContent,
         text: textContent
-      })
-    });
-
-    const resendData = await resendRes.json();
-    if (!resendRes.ok || resendData.error) {
-      const errorMsg = resendData.error?.message || resendData.message || 'Resend API dispatch failed';
-      console.error('[EmailService] Resend OTP Error:', errorMsg);
-      throw new Error(`Failed to deliver OTP email via Resend: ${errorMsg}`);
+      });
+    } catch (err) {
+      console.error('[EmailService] Resend OTP Error:', err.message);
+      throw new Error(`Failed to deliver OTP email via Resend: ${err.message}`);
     }
 
-    console.log(`[EmailService] OTP email successfully dispatched via Resend to ${email} (ID: ${resendData.id})`);
+    console.log(`[EmailService] OTP email successfully dispatched via Resend to ${email} (ID: ${dispatched.id})`);
     return {
       success: true,
-      id: resendData.id,
+      id: dispatched.id,
+      from: dispatched.from,
       to: email
     };
+  }
+
+  /**
+   * Sends confirmed order summary from orders@vistarakrafts.com (idempotent per order).
+   */
+  static async sendOrderConfirmationEmail({ order, siteUrl = CONFIG.SITE_URL || 'https://vistarakrafts.com' }) {
+    const recipient = String(order?.customer_email || order?.email || '').trim().toLowerCase();
+    if (!recipient || recipient === 'patron@vistarakrafts.com' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      return { success: false, skipped: true, reason: 'No valid customer email' };
+    }
+    const orderNumber = String(order?.order_number || order?.orderId || '').trim();
+    if (!orderNumber) return { success: false, skipped: true, reason: 'Missing order number' };
+    if (dispatchedOrderConfirmations.has(orderNumber)) {
+      return { success: true, already_sent: true, orderNumber };
+    }
+    if (!CONFIG.RESEND_API_KEY) {
+      return { success: false, skipped: true, reason: 'Resend API key not configured' };
+    }
+
+    const items = Array.isArray(order?.items) ? order.items : [];
+    const itemsHtml = items.map((it) => {
+      const name = String(it.productName || it.name || 'Studio Item').replace(/</g, '&lt;');
+      const qty = Number(it.quantity || it.qty || 1);
+      const price = Number(it.totalPrice || (Number(it.unitPrice || it.price || 0) * qty));
+      return `<tr>
+        <td style="padding:10px 0;border-bottom:1px solid #ebe8e1;font-size:13px;color:#1a1a1e;">${name} &times; ${qty}</td>
+        <td style="padding:10px 0;border-bottom:1px solid #ebe8e1;font-size:13px;color:#1a1a1e;text-align:right;font-weight:600;">&#8377;${price.toLocaleString('en-IN')}</td>
+      </tr>`;
+    }).join('');
+
+    const subtotal = Number(order?.subtotal || 0);
+    const discount = Number(order?.discount || 0);
+    const shippingFee = Number(order?.shipping_fee ?? order?.shippingFee ?? 0);
+    const gstAmount = Number(order?.gst_amount ?? order?.gstAmount ?? 0);
+    const total = Number(order?.total || 0);
+    const shippingLabel = shippingFee === 0 ? 'FREE' : `&#8377;${shippingFee.toLocaleString('en-IN')}`;
+    const ordersUrl = `${String(siteUrl).replace(/\/$/, '')}/#/orders`;
+
+    const html = `<!DOCTYPE html>
+<html lang="en"><body style="margin:0;padding:0;background:#f7f6f2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1e;">
+  <div style="max-width:600px;margin:32px auto;background:#ffffff;border-radius:16px;border:1px solid #e7e5df;overflow:hidden;">
+    <div style="background:#121217;padding:28px 32px;text-align:center;">
+      <div style="color:#ffffff;font-size:20px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;">Vist&#257;ra Krafts</div>
+      <div style="color:#c4a482;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;margin-top:6px;">Order Confirmation</div>
+    </div>
+    <div style="padding:32px;">
+      <p style="font-size:16px;font-weight:600;margin:0 0 12px;">Thank you, ${String(order?.customer_name || 'Patron').replace(/</g, '&lt;')}!</p>
+      <p style="font-size:14px;line-height:1.6;color:#4a4a52;margin:0 0 20px;">Your order <strong>${orderNumber}</strong> is confirmed and allocated to our Guwahati atelier studio.</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:18px;">${itemsHtml}</table>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;color:#4a4a52;">
+        <tr><td style="padding:4px 0;">Subtotal</td><td style="text-align:right;">&#8377;${subtotal.toLocaleString('en-IN')}</td></tr>
+        ${discount > 0 ? `<tr><td style="padding:4px 0;color:#266b4e;">Discount</td><td style="text-align:right;color:#266b4e;">-&#8377;${discount.toLocaleString('en-IN')}</td></tr>` : ''}
+        <tr><td style="padding:4px 0;">Delivery Charges</td><td style="text-align:right;">${shippingLabel}</td></tr>
+        ${gstAmount > 0 ? `<tr><td style="padding:4px 0;">Includes GST (18%)</td><td style="text-align:right;">&#8377;${gstAmount.toFixed(2)}</td></tr>` : ''}
+        <tr><td style="padding:10px 0 0;font-size:15px;font-weight:700;color:#121217;border-top:1px solid #ebe8e1;">Total</td><td style="padding:10px 0 0;font-size:15px;font-weight:700;color:#121217;text-align:right;border-top:1px solid #ebe8e1;">&#8377;${total.toLocaleString('en-IN')}</td></tr>
+      </table>
+      <div style="text-align:center;margin-top:26px;">
+        <a href="${ordersUrl}" style="display:inline-block;background:#121217;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:12px 28px;border-radius:9999px;">Track Your Order</a>
+      </div>
+    </div>
+    <div style="background:#faf9f6;border-top:1px solid #ebe8e1;padding:20px 32px;text-align:center;font-size:12px;color:#6e6a61;">
+      Need help? Reply to this email or write to <a href="mailto:support@vistarakrafts.com" style="color:#121217;">support@vistarakrafts.com</a>
+    </div>
+  </div>
+</body></html>`;
+
+    const text = `Thank you, ${order?.customer_name || 'Patron'}!\n\nYour Vistāra Krafts order ${orderNumber} is confirmed.\nSubtotal: INR ${subtotal}\nDelivery Charges: ${shippingFee === 0 ? 'FREE' : `INR ${shippingFee}`}\nTotal: INR ${total}\n\nTrack your order: ${ordersUrl}\nSupport: support@vistarakrafts.com`;
+
+    const res = await this.dispatchResend({
+      purpose: 'orders',
+      to: recipient,
+      subject: `Order Confirmed: ${orderNumber} • Vistāra Krafts`,
+      html,
+      text,
+      replyTo: 'support@vistarakrafts.com'
+    });
+    dispatchedOrderConfirmations.add(orderNumber);
+    return res;
+  }
+
+  /**
+   * Sends verified payment receipt from payments@vistarakrafts.com (idempotent per payment).
+   */
+  static async sendPaymentConfirmationEmail({ order, paymentId, razorpayOrderId, amount, method = 'Online', siteUrl = CONFIG.SITE_URL || 'https://vistarakrafts.com' }) {
+    const recipient = String(order?.customer_email || order?.email || '').trim().toLowerCase();
+    if (!recipient || recipient === 'patron@vistarakrafts.com' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      return { success: false, skipped: true, reason: 'No valid customer email' };
+    }
+    const orderNumber = String(order?.order_number || order?.orderId || '').trim();
+    const dedupeKey = String(paymentId || orderNumber || '').trim();
+    if (!dedupeKey) return { success: false, skipped: true, reason: 'Missing payment identifier' };
+    if (dispatchedPaymentConfirmations.has(dedupeKey)) {
+      return { success: true, already_sent: true, paymentId };
+    }
+    if (!CONFIG.RESEND_API_KEY) {
+      return { success: false, skipped: true, reason: 'Resend API key not configured' };
+    }
+
+    const paidAmount = Number(amount ?? order?.total ?? 0);
+    const deliveryFee = Number(order?.shipping_fee ?? order?.shippingFee ?? 0);
+    const ordersUrl = `${String(siteUrl).replace(/\/$/, '')}/#/orders`;
+
+    const html = `<!DOCTYPE html>
+<html lang="en"><body style="margin:0;padding:0;background:#f7f6f2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1e;">
+  <div style="max-width:600px;margin:32px auto;background:#ffffff;border-radius:16px;border:1px solid #e7e5df;overflow:hidden;">
+    <div style="background:#121217;padding:28px 32px;text-align:center;">
+      <div style="color:#ffffff;font-size:20px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;">Vist&#257;ra Krafts</div>
+      <div style="color:#c4a482;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;margin-top:6px;">Verified Payment Receipt</div>
+    </div>
+    <div style="padding:32px;">
+      <p style="font-size:16px;font-weight:600;margin:0 0 12px;">Payment Verified Successfully</p>
+      <p style="font-size:14px;line-height:1.6;color:#4a4a52;margin:0 0 20px;">We have verified your payment of <strong>&#8377;${paidAmount.toLocaleString('en-IN')}</strong> for order <strong>${orderNumber}</strong>.</p>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;background:#faf9f6;border:1px solid #ebe8e1;border-radius:10px;">
+        <tr><td style="padding:10px 14px;color:#6e6a61;">Order Reference</td><td style="padding:10px 14px;text-align:right;font-weight:600;">${orderNumber}</td></tr>
+        <tr><td style="padding:10px 14px;color:#6e6a61;">Payment ID</td><td style="padding:10px 14px;text-align:right;font-family:monospace;">${String(paymentId || '')}</td></tr>
+        ${razorpayOrderId ? `<tr><td style="padding:10px 14px;color:#6e6a61;">Gateway Order ID</td><td style="padding:10px 14px;text-align:right;font-family:monospace;">${String(razorpayOrderId)}</td></tr>` : ''}
+        <tr><td style="padding:10px 14px;color:#6e6a61;">Method</td><td style="padding:10px 14px;text-align:right;text-transform:uppercase;">${String(method || 'Online')}</td></tr>
+        <tr><td style="padding:10px 14px;color:#6e6a61;">Delivery Charges</td><td style="padding:10px 14px;text-align:right;">${deliveryFee === 0 ? 'FREE' : `&#8377;${deliveryFee.toLocaleString('en-IN')}`}</td></tr>
+        <tr><td style="padding:10px 14px;color:#121217;font-weight:700;">Amount Paid</td><td style="padding:10px 14px;text-align:right;font-weight:700;color:#266b4e;">&#8377;${paidAmount.toLocaleString('en-IN')}</td></tr>
+      </table>
+      <div style="text-align:center;margin-top:24px;">
+        <a href="${ordersUrl}" style="display:inline-block;background:#121217;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:12px 28px;border-radius:9999px;">View Invoice &amp; Order Status</a>
+      </div>
+    </div>
+    <div style="background:#faf9f6;border-top:1px solid #ebe8e1;padding:20px 32px;text-align:center;font-size:12px;color:#6e6a61;">
+      Billing questions? Contact <a href="mailto:support@vistarakrafts.com" style="color:#121217;">support@vistarakrafts.com</a>
+    </div>
+  </div>
+</body></html>`;
+
+    const text = `Payment Verified Successfully\n\nOrder Reference: ${orderNumber}\nPayment ID: ${paymentId}\nMethod: ${method}\nDelivery Charges: ${deliveryFee === 0 ? 'FREE' : `INR ${deliveryFee}`}\nAmount Paid: INR ${paidAmount}\n\nView order & invoice: ${ordersUrl}`;
+
+    const res = await this.dispatchResend({
+      purpose: 'payments',
+      to: recipient,
+      subject: `Payment Verified: ₹${paidAmount.toLocaleString('en-IN')} (${orderNumber}) • Vistāra Krafts`,
+      html,
+      text,
+      replyTo: 'support@vistarakrafts.com'
+    });
+    dispatchedPaymentConfirmations.add(dedupeKey);
+    return res;
+  }
+
+  /**
+   * Sends general automated notifications from noreply@vistarakrafts.com.
+   */
+  static async sendAutomatedNotificationEmail({ to, subject, html, text }) {
+    return this.dispatchResend({
+      purpose: 'noreply',
+      to,
+      subject,
+      html,
+      text
+    });
   }
 }

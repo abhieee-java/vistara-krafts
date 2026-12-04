@@ -75,7 +75,7 @@ BEGIN
     RETURN;
   END IF;
 
-  SELECT resend_api_key, from_email INTO v_cfg
+  SELECT resend_api_key INTO v_cfg
   FROM public.admin_security_config
   WHERE id = 1;
 
@@ -90,7 +90,8 @@ BEGIN
       'Content-Type', 'application/json'
     ),
     body := jsonb_build_object(
-      'from', COALESCE(NULLIF(btrim(v_cfg.from_email), ''), 'Vistāra Krafts <support@vistarakrafts.com>'),
+      'from', 'Vistāra Krafts <noreply@vistarakrafts.com>',
+      'reply_to', 'support@vistarakrafts.com',
       'to', jsonb_build_array(p_to),
       'subject', p_subject,
       'html', p_html

@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { EmailService } from './email-service.js';
 import { PriceCalculator } from './price-calculator.js';
 import { razorpayService } from './razorpay-service.js';
 
@@ -374,6 +375,21 @@ export class OrderService {
     inMemoryOrders.set(updatedOrder.id, updatedOrder);
     inMemoryOrders.set(razorpay_order_id, updatedOrder);
 
+    if (!reconData.already_paid) {
+      try {
+        await Promise.allSettled([
+          EmailService.sendOrderConfirmationEmail({ order: updatedOrder }),
+          EmailService.sendPaymentConfirmationEmail({
+            order: updatedOrder,
+            paymentId: razorpay_payment_id,
+            razorpayOrderId: razorpay_order_id,
+            amount: Number(updatedOrder.total),
+            method: gatewayPayment.method || 'upi'
+          })
+        ]);
+      } catch (_emailErr) {}
+    }
+
     return {
       success: true,
       verified: true,
@@ -529,6 +545,21 @@ export class OrderService {
           order.updated_at = new Date().toISOString();
           inMemoryOrders.set(order.order_number, order);
           inMemoryOrders.set(order.id, order);
+
+          if (!reconData.already_paid) {
+            try {
+              await Promise.allSettled([
+                EmailService.sendOrderConfirmationEmail({ order }),
+                EmailService.sendPaymentConfirmationEmail({
+                  order,
+                  paymentId,
+                  razorpayOrderId: rzpOrderId,
+                  amount: Number(order.total),
+                  method: (paymentEntity && paymentEntity.method) || 'webhook'
+                })
+              ]);
+            } catch (_emailErr) {}
+          }
 
           // Mark event as processed only upon confirmed database success
           processedWebhookEvents.add(eventId);

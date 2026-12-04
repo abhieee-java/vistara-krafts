@@ -58,8 +58,14 @@ export const CONFIG = {
   // Canonical Site URL
   SITE_URL: process.env.SITE_URL || 'https://vistarakrafts.com',
 
-  // Resend Transactional Email
+  // Resend Transactional Email & Canonical Sender Routing Directory
   RESEND_API_KEY: process.env.RESEND_API_KEY || '',
   RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL || 'Vistāra Krafts <welcome@vistarakrafts.com>',
-  RESEND_OTP_FROM_EMAIL: process.env.RESEND_OTP_FROM_EMAIL || 'Vistāra Krafts <team@vistarakrafts.com>'
+  RESEND_WELCOME_FROM_EMAIL: process.env.RESEND_WELCOME_FROM_EMAIL || process.env.RESEND_FROM_EMAIL || 'Vistāra Krafts <welcome@vistarakrafts.com>',
+  RESEND_NOREPLY_FROM_EMAIL: process.env.RESEND_NOREPLY_FROM_EMAIL || 'Vistāra Krafts <noreply@vistarakrafts.com>',
+  RESEND_SECURITY_FROM_EMAIL: process.env.RESEND_SECURITY_FROM_EMAIL || process.env.RESEND_OTP_FROM_EMAIL || 'Vistāra Krafts Security <security@vistarakrafts.com>',
+  RESEND_OTP_FROM_EMAIL: process.env.RESEND_SECURITY_FROM_EMAIL || process.env.RESEND_OTP_FROM_EMAIL || 'Vistāra Krafts Security <security@vistarakrafts.com>',
+  RESEND_ORDERS_FROM_EMAIL: process.env.RESEND_ORDERS_FROM_EMAIL || 'Vistāra Krafts Orders <orders@vistarakrafts.com>',
+  RESEND_PAYMENTS_FROM_EMAIL: process.env.RESEND_PAYMENTS_FROM_EMAIL || 'Vistāra Krafts Payments <payments@vistarakrafts.com>',
+  RESEND_SUPPORT_FROM_EMAIL: process.env.RESEND_SUPPORT_FROM_EMAIL || 'Vistāra Krafts Support <support@vistarakrafts.com>'
 };

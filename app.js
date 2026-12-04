@@ -5296,7 +5296,7 @@ function renderWishlistItemCard(p) {
       },
       image: `${siteUrl}/vistara-krafts-logo.jpg`,
       description: seoCfg.defaultDescription,
-      email: 'concierge@vistarakrafts.com',
+      email: 'support@vistarakrafts.com',
       telephone: '+91-70022-70886',
       priceRange: '₹299 - ₹12,999',
       currenciesAccepted: 'INR',
