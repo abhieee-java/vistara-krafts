@@ -2371,7 +2371,6 @@
         shipping_fee: resolvedShip,
         couponCode: row.coupon_code || row.couponCode || '',
         gstAmount: Number(row.gst_amount ?? row.gstAmount ?? 0),
-        shippingFee: Number(row.shipping_fee ?? row.shippingFee ?? 0),
         paymentMethod: row.payment_method || row.paymentMethod || 'UPI / Razorpay',
         paymentStatus: payStatus,
         payment_status: payStatus,
@@ -3821,56 +3820,232 @@
             }
           };
 
+          const parseJsonValue = (raw) => {
+            if (typeof raw !== 'string') return raw;
+            try { return JSON.parse(raw); } catch (_) { return raw; }
+          };
+
+          const persistAndApplySettings = (curr, options = {}) => {
+            safeWrite(STORAGE_KEYS.SETTINGS, curr);
+            safeWrite('vk_settings_v1', curr);
+            safeWrite('ram_vk_settings_v2', curr);
+            if (options.applyBar) {
+              Store.applyAnnouncementBar(
+                curr.announcementBarText,
+                options.barState !== undefined ? options.barState : Store.getAnnouncementState(),
+                curr.freeShippingThreshold
+              );
+            }
+            if (typeof global.applyStorefrontSettings === 'function') {
+              global.applyStorefrontSettings(curr);
+            }
+            Store.notify('settings_updated', curr);
+            if (options.updateCart) {
+              Store.notify('cart_updated', Store.getCartSummary());
+            }
+          };
+
+          const applyRealtimeSetting = (record) => {
+            if (!record || !record.key) return;
+            if (record.key === 'store_published_version') {
+              handleIncomingVersion(record.value);
+              return;
+            }
+            const val = parseJsonValue(record.value);
+            if (!val || typeof val !== 'object') return;
+
+            const curr = Store.getSettings();
+            curr.updated_at = record.updated_at || new Date().toISOString();
+
+            if (record.key === 'announcement_bar') {
+              if (val.text !== undefined) curr.announcementBarText = val.text;
+              const nextActive = val.enabled === true;
+              curr.announcementBarActive = nextActive;
+              persistAndApplySettings(curr, {
+                applyBar: true,
+                barState: nextActive ? 'enabled' : 'disabled'
+              });
+              return;
+            }
+
+            if (record.key === 'shipping') {
+              const nextThresh = val.free_shipping_threshold ?? val.freeShippingThreshold;
+              if (nextThresh !== undefined && !isNaN(Number(nextThresh))) {
+                curr.freeShippingThreshold = Number(nextThresh);
+              }
+              const nextCourier = val.default_courier ?? val.defaultCourier;
+              if (nextCourier) curr.defaultCourier = String(nextCourier);
+              const nextStdFee = val.standard_shipping_fee ?? val.standardShippingFee;
+              if (nextStdFee !== undefined && !isNaN(Number(nextStdFee))) {
+                curr.standardShippingFee = Number(nextStdFee);
+              }
+              const nextExpFee = val.express_shipping_fee ?? val.expressShippingFee;
+              if (nextExpFee !== undefined && !isNaN(Number(nextExpFee))) {
+                curr.expressShippingFee = Number(nextExpFee);
+              }
+              if (curr.announcementBarText) {
+                curr.announcementBarText = syncDeliveryPriceInAnnouncement(curr.announcementBarText, curr.freeShippingThreshold);
+              }
+              persistAndApplySettings(curr, {
+                applyBar: true,
+                barState: Store.getAnnouncementState(),
+                updateCart: true
+              });
+              return;
+            }
+
+            if (record.key === 'store_info') {
+              if (val.name || val.storeName) curr.storeName = val.name || val.storeName;
+              if (val.tagline !== undefined || val.brandTagline !== undefined) {
+                curr.brandTagline = val.tagline !== undefined ? val.tagline : val.brandTagline;
+              }
+              const nextEmail = val.contactEmail || val.supportEmail || val.email;
+              if (nextEmail) {
+                curr.contactEmail = nextEmail;
+                curr.supportEmail = nextEmail;
+              }
+              const nextPhone = val.contactPhone || val.supportPhone || val.phone;
+              if (nextPhone) {
+                curr.contactPhone = nextPhone;
+                curr.supportPhone = nextPhone;
+              }
+              const nextInsta = val.instagramHandle || val.instagram;
+              if (nextInsta) curr.instagramHandle = nextInsta;
+              persistAndApplySettings(curr);
+              return;
+            }
+
+            if (record.key === 'storefront_sections') {
+              const nextFloral = val.enable_floral_transformation ?? val.enableFloralTransformationSection;
+              if (nextFloral !== undefined) {
+                curr.enableFloralTransformationSection = Boolean(nextFloral);
+              }
+              persistAndApplySettings(curr);
+            }
+          };
+
+          const handleRealtimeCoupon = (payload) => {
+            const eventType = String(payload?.eventType || '').toUpperCase();
+            hasSyncedCouponsFromBackend = true;
+            safeWrite('vk_coupons_synced_from_db', true);
+
+            const deletedList = safeRead(STORAGE_KEYS.DELETED_COUPONS, []);
+            const deletedSet = new Set(Array.isArray(deletedList) ? deletedList.map(c => String(c).trim().toUpperCase()) : []);
+
+            if (eventType === 'DELETE') {
+              const oldCode = payload?.old?.code ? String(payload.old.code).trim().toUpperCase() : '';
+              if (!oldCode) {
+                if (typeof Store.syncCouponsFromSupabase === 'function') Store.syncCouponsFromSupabase();
+                return;
+              }
+              deletedSet.add(oldCode);
+              delete DYNAMIC_COUPONS[oldCode];
+              safeWrite(STORAGE_KEYS.DELETED_COUPONS, Array.from(deletedSet));
+              safeWrite(STORAGE_KEYS.DYNAMIC_COUPONS, DYNAMIC_COUPONS);
+              if (Store.getCouponCode() === oldCode) {
+                safeWrite(STORAGE_KEYS.COUPON, '');
+                Store.notify('cart_updated', Store.getCartSummary());
+              }
+              Store.notify('coupons_updated', DYNAMIC_COUPONS);
+              return;
+            }
+
+            const c = payload?.new;
+            if (!c || !c.code) {
+              if (typeof Store.syncCouponsFromSupabase === 'function') Store.syncCouponsFromSupabase();
+              return;
+            }
+
+            const code = String(c.code).trim().toUpperCase();
+            if (deletedSet.has(code)) {
+              deletedSet.delete(code);
+              safeWrite(STORAGE_KEYS.DELETED_COUPONS, Array.from(deletedSet));
+            }
+            const isExpired = c.expires_at ? new Date(c.expires_at).getTime() < Date.now() : false;
+            DYNAMIC_COUPONS[code] = {
+              code,
+              type: c.discount_type === 'percentage' ? 'percent' : 'flat',
+              value: Number(c.discount_value || 0),
+              minOrder: Number(c.min_order_value || 0),
+              isActive: c.is_active !== false,
+              showInStorefront: c.show_in_storefront !== false,
+              isExpired,
+              expiryDate: c.expires_at || null,
+              desc: c.discount_type === 'percentage'
+                ? `${c.discount_value}% Studio Promo discount applied!`
+                : `₹${c.discount_value} flat off on your studio bag!`
+            };
+            safeWrite(STORAGE_KEYS.DYNAMIC_COUPONS, DYNAMIC_COUPONS);
+
+            const activeCoupon = Store.getCouponCode();
+            if (activeCoupon === code) {
+              const target = DYNAMIC_COUPONS[code];
+              if (!target || target.isActive === false || target.isExpired) {
+                safeWrite(STORAGE_KEYS.COUPON, '');
+              }
+              Store.notify('cart_updated', Store.getCartSummary());
+            }
+            Store.notify('coupons_updated', DYNAMIC_COUPONS);
+          };
+
+          const handleRealtimeOrder = (payload) => {
+            const record = payload?.new || {};
+            if (!record || (!record.order_number && !record.id)) return;
+
+            const currentOrders = Store.getOrders();
+            const targetNum = record.order_number || record.id;
+            const matchesExisting = currentOrders.some(
+              o => o.orderId === targetNum || o.orderNumber === targetNum || o.id === targetNum || o.id === record.id
+            );
+
+            const auth = typeof Store.getAuthSession === 'function' ? Store.getAuthSession() : null;
+            const authUserId = auth && (auth.userId || auth.id) ? String(auth.userId || auth.id).trim() : '';
+            const authEmail = auth && auth.email ? String(auth.email).trim().toLowerCase() : '';
+            const matchesAuthUser = Boolean(
+              (authUserId && record.user_id && String(record.user_id).trim() === authUserId) ||
+              (authEmail && record.customer_email && String(record.customer_email).trim().toLowerCase() === authEmail)
+            );
+
+            if (!matchesExisting && !matchesAuthUser) return;
+
+            const norm = Store.normalizeStorefrontOrder(record);
+            if (!norm) return;
+
+            let updated;
+            if (matchesExisting) {
+              updated = currentOrders.map(co => {
+                if (co.orderId === targetNum || co.orderNumber === targetNum || co.id === targetNum || co.id === record.id) {
+                  const merged = { ...co, ...norm };
+                  if ((!Array.isArray(record.items) || record.items.length === 0) && Array.isArray(co.items) && co.items.length > 0) {
+                    merged.items = co.items;
+                  }
+                  if (!record.custom_details && co.customDetails) {
+                    merged.customDetails = co.customDetails;
+                  }
+                  return merged;
+                }
+                return co;
+              });
+            } else {
+              updated = [norm, ...currentOrders];
+            }
+            safeWrite(STORAGE_KEYS.ORDERS, updated);
+            Store.notify('orders_updated', updated);
+          };
+
           sbClient
             .channel('public:store_published_version:realtime')
             .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, (payload) => {
-              const record = payload.new || {};
-              if (record.key === 'store_published_version') {
-                handleIncomingVersion(record.value);
-              } else if (record.key === 'announcement_bar') {
-                let barVal = record.value;
-                if (typeof barVal === 'string') {
-                  try { barVal = JSON.parse(barVal); } catch (_) {}
-                }
-                if (barVal && typeof barVal === 'object') {
-                  const curr = Store.getSettings();
-                  if (barVal.text !== undefined) curr.announcementBarText = barVal.text;
-                  const nextActive = barVal.enabled === true;
-                  curr.announcementBarActive = nextActive;
-                  safeWrite(STORAGE_KEYS.SETTINGS, curr);
-                  safeWrite('vk_settings_v1', curr);
-                  safeWrite('ram_vk_settings_v2', curr);
-                  Store.applyAnnouncementBar(curr.announcementBarText, nextActive ? 'enabled' : 'disabled', curr.freeShippingThreshold);
-                }
-              }
+              applyRealtimeSetting(payload?.new || {});
             })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'coupons' }, handleRealtimeCoupon)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, (payload) => {
               const record = payload.new || {};
               if (record.id === 'store_published_version' && record.description) {
                 handleIncomingVersion(record.description);
               }
             })
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (payload) => {
-              const record = payload.new || {};
-              if (record && (record.order_number || record.id)) {
-                const currentOrders = Store.getOrders();
-                const targetNum = record.order_number || record.id;
-                const matches = currentOrders.some(o => o.orderId === targetNum || o.orderNumber === targetNum || o.id === targetNum || o.id === record.id);
-                if (matches) {
-                  const norm = Store.normalizeStorefrontOrder(record);
-                  if (norm) {
-                    const updated = currentOrders.map(co => {
-                      if (co.orderId === targetNum || co.orderNumber === targetNum || co.id === targetNum || co.id === record.id) {
-                        return { ...co, ...norm };
-                      }
-                      return co;
-                    });
-                    safeWrite(STORAGE_KEYS.ORDERS, updated);
-                    Store.notify('orders_updated', updated);
-                  }
-                }
-              }
-            })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, handleRealtimeOrder)
             .subscribe();
         }
       }
