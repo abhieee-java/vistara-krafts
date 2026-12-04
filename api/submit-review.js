@@ -39,11 +39,12 @@ export default async function handler(req, res) {
     }
 
     const productId = String(body?.productId || '').trim();
-    const rating = parseInt(body?.rating, 10);
+    const rawRating = Number(body?.rating);
+    const rating = Number.isFinite(rawRating) ? Math.round(rawRating * 2) / 2 : 0;
     const reviewText = String(body?.text || '').trim();
-    const allowedTags = new Set(['Product quality', 'Packaging', 'Design', 'Value for money']);
+    const allowedTags = new Set(['Product quality', 'Packaging', 'Design', 'Value for money', 'Zero bubbles', 'Easy 2:1 mix']);
     const tags = Array.isArray(body?.tags)
-      ? body.tags.map(t => String(t).trim()).filter(t => allowedTags.has(t)).slice(0, 4)
+      ? body.tags.map(t => String(t).trim()).filter(t => allowedTags.has(t)).slice(0, 6)
       : [];
     const photos = Array.isArray(body?.photos)
       ? body.photos.filter(p => typeof p === 'string' && (p.startsWith('data:image/') || p.startsWith('https://'))).slice(0, 4)
@@ -52,15 +53,15 @@ export default async function handler(req, res) {
     if (!productId) {
       return res.status(400).json({ success: false, error: 'Invalid product.' });
     }
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-      return res.status(400).json({ success: false, error: 'Select your rating from 1 to 5 stars.' });
+    if (!Number.isFinite(rating) || rating < 0.5 || rating > 5.0 || Math.round(rating * 2) !== rating * 2) {
+      return res.status(400).json({ success: false, error: 'Select your rating from 0.5 to 5 stars.' });
     }
-    if (reviewText.length < 3) {
-      return res.status(400).json({ success: false, error: 'Please share your experience before submitting.' });
+    if (reviewText.length < 3 && tags.length === 0 && photos.length === 0) {
+      return res.status(400).json({ success: false, error: 'Please share your experience, pick a highlight, or attach a photo.' });
     }
 
-    // 2. Call SECURITY DEFINER RPC with customer's verified JWT so RLS + verified-purchase check execute authoritatively
-    const rpcRes = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/submit_product_review`, {
+    // 2. Call SECURITY DEFINER RPC with customer's verified JWT so verified-buyer check & RLS execute authoritatively
+    const rpcRes = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/submit_verified_product_review`, {
       method: 'POST',
       headers: {
         'apikey': CONFIG.SUPABASE_ANON_KEY,
@@ -88,6 +89,13 @@ export default async function handler(req, res) {
             ...rpcData.review,
             date: 'Just now'
           }
+        });
+      }
+      if (rpcData.code === 'VERIFIED_PURCHASE_REQUIRED') {
+        return res.status(403).json({
+          success: false,
+          code: 'VERIFIED_PURCHASE_REQUIRED',
+          error: rpcData.error || 'Only verified customers who purchased this product can leave a review.'
         });
       }
       if (rpcData.code === 'DUPLICATE_REVIEW') {
@@ -135,6 +143,14 @@ export default async function handler(req, res) {
       }
     } catch (_e) {
       verifiedPurchase = false;
+    }
+
+    if (!verifiedPurchase) {
+      return res.status(403).json({
+        success: false,
+        code: 'VERIFIED_PURCHASE_REQUIRED',
+        error: 'Only verified customers who purchased this product can leave a review.'
+      });
     }
 
     const dupCheck = await OrderService.supabaseRequest(

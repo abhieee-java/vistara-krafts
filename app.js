@@ -3100,15 +3100,22 @@ ${avgRating ? `
             <div>
               <span class="font-label-sm text-xs uppercase tracking-wider text-secondary font-bold">Customer Feedback</span>
               <h2 class="font-headline-sm text-xl text-primary font-bold">Customer Reviews${prodReviews.length > 0 ? ` (${prodReviews.length})` : ''}</h2>
+              <p class="text-[11px] text-on-surface-variant mt-0.5">Reviews &amp; feedback are limited to verified customers.</p>
             </div>
             <button id="pdp-write-review-btn" type="button" onclick="window.openReviewSheet('${esc(product.id)}')" class="self-start min-h-[44px] px-4 py-2 rounded-lg border border-primary text-primary text-xs font-bold hover:bg-surface-container-high cursor-pointer transition-colors">
               + Write a Review
             </button>
           </div>
+          <div id="pdp-verified-buyer-notice" role="status" class="hidden p-3 rounded-xl bg-[#F5EFE2] border border-[#AB8B4F]/50 text-xs font-medium text-[#081D32]"></div>
 
           ${prodReviews.length > 0 ? `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              ${prodReviews.map(r => `
+              ${prodReviews.map(r => {
+                const numericRating = Math.max(0.5, Math.min(5, Number(r.rating) || 5));
+                const fullStars = Math.floor(numericRating);
+                const hasHalf = (numericRating - fullStars) >= 0.5;
+                const emptyStars = Math.max(0, 5 - fullStars - (hasHalf ? 1 : 0));
+                return `
                 <div class="ram-card p-4 flex flex-col gap-2 bg-white min-w-0">
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-primary truncate">${esc(r.author)}</span>
@@ -3117,7 +3124,10 @@ ${avgRating ? `
                       : `<span class="text-[11px] text-on-surface-variant font-medium shrink-0">Customer Review • ${esc(r.date)}</span>`
                     }
                   </div>
-                  <div class="flex items-center text-[#B18B45] text-xs" aria-label="${r.rating || 5} out of 5 stars">${'★'.repeat(r.rating || 5)}${'☆'.repeat(Math.max(0, 5 - (r.rating || 5)))}</div>
+                  <div class="flex items-center gap-1.5 text-[#B18B45] text-xs" aria-label="${numericRating} out of 5 stars">
+                    <span>${'★'.repeat(fullStars)}${hasHalf ? '⯨' : ''}${'☆'.repeat(emptyStars)}</span>
+                    <span class="text-[11px] font-semibold text-primary font-spec-numeral">${numericRating.toFixed(1)}</span>
+                  </div>
                   ${Array.isArray(r.tags) && r.tags.length > 0 ? `
                     <div class="flex flex-wrap gap-1.5">
                       ${r.tags.map(tag => `<span class="px-2 py-0.5 rounded-full bg-[#F5EFE2] border border-[#AB8B4F]/60 text-[10.5px] font-medium text-[#081D32]">${esc(tag)}</span>`).join('')}
@@ -3130,7 +3140,7 @@ ${avgRating ? `
                     </div>
                   ` : ''}
                 </div>
-              `).join('')}
+              `;}).join('')}
             </div>
           ` : `
             <div class="p-6 rounded-2xl bg-surface-container-low border border-[#e4e0d8] text-center flex flex-col items-center gap-2">
@@ -8202,15 +8212,37 @@ function renderWishlistItemCard(p) {
     }
   }
 
-  window.openReviewSheet = function (productId) {
+  window.openReviewSheet = async function (productId) {
     const isAuth = Store && (Store.getAuthSession() || (Store.getPatronProfile() && Store.getPatronProfile().email));
     if (!isAuth) {
       if (typeof window.openCloudflareAuthModal === 'function') {
         window.openCloudflareAuthModal(false);
       }
       if (typeof window.showToast === 'function') {
-        window.showToast('Authentication Required', 'Please sign in to write a customer review.');
+        window.showToast('Verified Customers Only', 'Please sign in with your purchase account to leave a review.');
       }
+      return;
+    }
+
+    const isVerifiedBuyer = (Store && typeof Store.checkVerifiedPurchase === 'function')
+      ? await Store.checkVerifiedPurchase(productId)
+      : (Store && typeof Store.hasUserPurchasedProduct === 'function' ? Store.hasUserPurchasedProduct(productId) : false);
+
+    if (!isVerifiedBuyer) {
+      const noticeEl = document.getElementById('pdp-verified-buyer-notice');
+      if (noticeEl) {
+        noticeEl.textContent = 'Only verified customers who purchased this product can post feedback or leave a review.';
+        noticeEl.classList.remove('hidden');
+      }
+      if (typeof window.showToast === 'function') {
+        window.showToast('Verified Buyers Only', 'Only customers who purchased this item can leave a review.');
+      }
+      return;
+    }
+
+    if (typeof window.__vkOpenReactReviewSheet === 'function') {
+      const prod = Store && typeof Store.getProductById === 'function' ? Store.getProductById(productId) : null;
+      window.__vkOpenReactReviewSheet(productId, prod?.name || '');
       return;
     }
 
@@ -8427,6 +8459,21 @@ function renderWishlistItemCard(p) {
       }
     }
   };
+
+  window.addEventListener('vk-review-submitted', (ev) => {
+    const detail = ev && ev.detail ? ev.detail : null;
+    if (!detail || !detail.productId || !detail.review) return;
+    const pid = detail.productId;
+    if (!AppState.reviews[pid]) AppState.reviews[pid] = [];
+    const existingIds = new Set(AppState.reviews[pid].map((r) => String(r?.id || '')));
+    if (!existingIds.has(String(detail.review.id || ''))) {
+      AppState.reviews[pid].unshift(detail.review);
+      saveStoredReviews(AppState.reviews);
+    }
+    if (AppState.currentRoute === 'product' && AppState.currentProductId === pid) {
+      renderActiveView({ preserveScroll: true, resetScroll: false });
+    }
+  });
 
   window.shareCurrentProduct = function (productId) {
     const prod = Store.getProductById(productId);

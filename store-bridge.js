@@ -1179,15 +1179,54 @@
       });
     },
 
+    async checkVerifiedPurchase(productId) {
+      if (!productId) return false;
+      if (this.hasUserPurchasedProduct(productId)) return true;
+      try {
+        if (global.VistaraSupabase && typeof global.VistaraSupabase.getClient === 'function') {
+          const client = global.VistaraSupabase.getClient();
+          if (client && client.auth && typeof client.auth.getSession === 'function') {
+            const { data } = await client.auth.getSession();
+            const accessToken = data?.session?.access_token || '';
+            if (accessToken && typeof fetch === 'function') {
+              const url = (backendConfig && backendConfig.supabase && backendConfig.supabase.url) || global.SUPABASE_URL || 'https://niamxrskqhjvzwxomxrx.supabase.co';
+              const key = (backendConfig && backendConfig.supabase && backendConfig.supabase.anonKey) || global.SUPABASE_ANON_KEY || 'sb_publishable_gK22Lr7xNqKI7VFAfnsQTA_7UD0S2iu';
+              const res = await fetch(`${url}/rest/v1/rpc/check_verified_purchase`, {
+                method: 'POST',
+                headers: {
+                  'apikey': key,
+                  'Authorization': `Bearer ${accessToken}`,
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ p_product_id: String(productId).trim() })
+              });
+              if (res.ok) {
+                const payload = await res.json().catch(() => null);
+                if (payload && payload.verified === true) return true;
+              }
+            }
+          }
+        }
+      } catch (_e) {}
+      return false;
+    },
+
     async submitProductReview(productId, reviewData) {
-      const session = this.getAuthSession ? this.getAuthSession() : null;
-      const profile = this.getPatronProfile ? this.getPatronProfile() : null;
-      const rating = Math.max(1, Math.min(5, parseInt(reviewData?.rating || '0', 10) || 0));
-      const tags = Array.isArray(reviewData?.tags) ? reviewData.tags.slice(0, 4) : [];
+      const rawRating = Number(reviewData?.rating || 0);
+      const rating = Number.isFinite(rawRating)
+        ? Math.max(0.5, Math.min(5, Math.round(rawRating * 2) / 2))
+        : 0;
+      const tags = Array.isArray(reviewData?.tags) ? reviewData.tags.slice(0, 6) : [];
       const text = String(reviewData?.text || '').trim();
       const photos = Array.isArray(reviewData?.photos) ? reviewData.photos.slice(0, 4) : [];
 
-      // Obtain active Supabase access token for server-authoritative verification
+      if (!rating) {
+        const err = new Error('Select a rating from 0.5 to 5 stars.');
+        err.code = 'INVALID_RATING';
+        throw err;
+      }
+
+      // Obtain active Supabase access token for server-authoritative verified-buyer verification
       let accessToken = '';
       try {
         if (global.VistaraSupabase && typeof global.VistaraSupabase.getClient === 'function') {
@@ -1199,66 +1238,54 @@
         }
       } catch (_e) {}
 
-      if (accessToken && typeof fetch === 'function') {
-        const res = await fetch('/api/submit-review', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${accessToken}`
-          },
-          body: JSON.stringify({ productId, rating, tags, text, photos })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.success) {
-          return data.review;
-        }
-        // Fallback directly to SECURITY DEFINER RPC only if /api/submit-review route is unavailable (404)
-        if (res.status === 404) {
-          const url = (backendConfig && backendConfig.supabase && backendConfig.supabase.url) || global.SUPABASE_URL || 'https://niamxrskqhjvzwxomxrx.supabase.co';
-          const key = (backendConfig && backendConfig.supabase && backendConfig.supabase.anonKey) || global.SUPABASE_ANON_KEY || 'sb_publishable_gK22Lr7xNqKI7VFAfnsQTA_7UD0S2iu';
-          const rpcRes = await fetch(`${url}/rest/v1/rpc/submit_product_review`, {
-            method: 'POST',
-            headers: {
-              'apikey': key,
-              'Authorization': `Bearer ${accessToken}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              p_product_id: String(productId || '').trim(),
-              p_rating: rating,
-              p_tags: tags,
-              p_review_text: text.slice(0, 2000),
-              p_photos: photos
-            })
-          });
-          const rpcData = await rpcRes.json().catch(() => ({}));
-          if (rpcRes.ok && rpcData && rpcData.success && rpcData.review) {
-            return { ...rpcData.review, date: 'Just now' };
-          }
-          const rpcErr = new Error((rpcData && rpcData.error) || 'Unable to submit review.');
-          rpcErr.code = (rpcData && rpcData.code) || 'REVIEW_ERROR';
-          throw rpcErr;
-        }
-        const err = new Error(data.error || 'Unable to submit review.');
-        err.code = data.code || 'REVIEW_ERROR';
+      if (!accessToken || typeof fetch !== 'function') {
+        const err = new Error('Only verified customers who purchased this product can leave a review. Please sign in first.');
+        err.code = 'AUTH_REQUIRED';
         throw err;
       }
 
-      // Offline / local test fallback when no live Supabase JWT is present
-      const verified = this.hasUserPurchasedProduct(productId);
-      const rawAuthor = session?.name || profile?.name || 'Customer';
-      return {
-        id: 'rev_' + Date.now(),
-        productId: String(productId),
-        author: String(rawAuthor).trim() || 'Customer',
-        rating: rating || 5,
-        tags,
-        text,
-        photos,
-        date: 'Just now',
-        createdAt: new Date().toISOString(),
-        verified
-      };
+      const res = await fetch('/api/submit-review', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`
+        },
+        body: JSON.stringify({ productId, rating, tags, text, photos })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        return data.review;
+      }
+      // Fallback directly to SECURITY DEFINER RPC only if /api/submit-review route is unavailable (404)
+      if (res.status === 404) {
+        const url = (backendConfig && backendConfig.supabase && backendConfig.supabase.url) || global.SUPABASE_URL || 'https://niamxrskqhjvzwxomxrx.supabase.co';
+        const key = (backendConfig && backendConfig.supabase && backendConfig.supabase.anonKey) || global.SUPABASE_ANON_KEY || 'sb_publishable_gK22Lr7xNqKI7VFAfnsQTA_7UD0S2iu';
+        const rpcRes = await fetch(`${url}/rest/v1/rpc/submit_verified_product_review`, {
+          method: 'POST',
+          headers: {
+            'apikey': key,
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            p_product_id: String(productId || '').trim(),
+            p_rating: rating,
+            p_tags: tags,
+            p_review_text: text.slice(0, 2000),
+            p_photos: photos
+          })
+        });
+        const rpcData = await rpcRes.json().catch(() => ({}));
+        if (rpcRes.ok && rpcData && rpcData.success && rpcData.review) {
+          return { ...rpcData.review, date: 'Just now' };
+        }
+        const rpcErr = new Error((rpcData && rpcData.error) || 'Unable to submit review.');
+        rpcErr.code = (rpcData && rpcData.code) || 'REVIEW_ERROR';
+        throw rpcErr;
+      }
+      const err = new Error(data.error || 'Unable to submit review.');
+      err.code = data.code || 'REVIEW_ERROR';
+      throw err;
     },
 
     async fetchProductReviews(productId) {
@@ -1268,7 +1295,7 @@
       if (!url || !key || url.includes('xyzcompany')) return null;
       try {
         const res = await fetch(
-          `${url}/rest/v1/product_reviews?product_id=eq.${encodeURIComponent(String(productId).trim())}&select=id,product_id,author_name,rating,tags,review_text,photos,verified_purchase,created_at&order=created_at.desc`,
+          `${url}/rest/v1/product_reviews?product_id=eq.${encodeURIComponent(String(productId).trim())}&select=id,product_id,author_name,rating,rating_exact,tags,review_text,photos,verified_purchase,created_at&order=created_at.desc`,
           {
             headers: {
               'apikey': key,
@@ -1282,8 +1309,8 @@
         return rows.map((r) => ({
           id: r.id,
           productId: r.product_id,
-          author: r.author_name || 'Customer',
-          rating: Number(r.rating) || 5,
+          author: r.author_name || 'Verified Customer',
+          rating: Number(r.rating_exact ?? r.rating) || 5,
           tags: Array.isArray(r.tags) ? r.tags : [],
           text: r.review_text || '',
           photos: Array.isArray(r.photos) ? r.photos : [],

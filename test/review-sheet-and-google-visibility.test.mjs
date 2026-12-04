@@ -142,9 +142,11 @@ test('Component 2 Review Bottom Sheet & Google Product Visibility Suite', async 
             json: async () => ({ id: 'user-uuid-123', email: 'buyer@example.com' })
           };
         }
-        if (sUrl.includes('/rest/v1/rpc/submit_product_review')) {
+        if (sUrl.includes('/rest/v1/rpc/submit_verified_product_review') || sUrl.includes('/rest/v1/rpc/submit_product_review')) {
           calledRpc = true;
           rpcAuthHeader = init.headers?.Authorization || '';
+          const parsedBody = JSON.parse(init.body || '{}');
+          assert.strictEqual(parsedBody.p_rating, 4.5);
           return {
             ok: true,
             status: 200,
@@ -154,7 +156,7 @@ test('Component 2 Review Bottom Sheet & Google Product Visibility Suite', async 
                 id: 'rev-uuid-1',
                 productId: 'vk-cat-res-201',
                 author: 'buyer',
-                rating: 5,
+                rating: 4.5,
                 tags: ['Product quality'],
                 text: 'Crystal clear finish!',
                 photos: [],
@@ -173,7 +175,7 @@ test('Component 2 Review Bottom Sheet & Google Product Visibility Suite', async 
         headers: { authorization: 'Bearer test-user-jwt' },
         body: {
           productId: 'vk-cat-res-201',
-          rating: 5,
+          rating: 4.5,
           tags: ['Product quality'],
           text: 'Crystal clear finish!',
           photos: []
@@ -184,6 +186,32 @@ test('Component 2 Review Bottom Sheet & Google Product Visibility Suite', async 
       assert.strictEqual(out.statusCode, 200);
       assert.strictEqual(out.body.success, true);
       assert.strictEqual(out.body.review.verified, true);
+      assert.strictEqual(out.body.review.rating, 4.5);
+
+      // B2. Unverified buyer rejected with 403 VERIFIED_PURCHASE_REQUIRED
+      global.fetch = async (url) => {
+        const sUrl = String(url);
+        if (sUrl.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'user-uuid-999', email: 'nonbuyer@example.com' }) };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            success: false,
+            code: 'VERIFIED_PURCHASE_REQUIRED',
+            error: 'Only verified customers who purchased this product can leave a review.'
+          })
+        };
+      };
+      const nonBuyer = mockResFactory();
+      await submitReviewHandler({
+        method: 'POST',
+        headers: { authorization: 'Bearer test-user-jwt' },
+        body: { productId: 'vk-cat-res-201', rating: 5, text: 'Never bought this!' }
+      }, nonBuyer.res);
+      assert.strictEqual(nonBuyer.out.statusCode, 403);
+      assert.strictEqual(nonBuyer.out.body.code, 'VERIFIED_PURCHASE_REQUIRED');
 
       // C. Duplicate review returns 409
       global.fetch = async (url) => {
@@ -234,5 +262,19 @@ test('Component 2 Review Bottom Sheet & Google Product Visibility Suite', async 
     } finally {
       global.fetch = origFetch;
     }
+  });
+
+  await t.test('6. PhotoReviewForm uses Vistara Krafts palette, TypeScript components/ui structure & verified-buyer UI gate', () => {
+    const formTsx = fs.readFileSync(path.join(STOREFRONT_ROOT, 'components', 'ui', 'photo-review-form.tsx'), 'utf8');
+    const mountTsx = fs.readFileSync(path.join(STOREFRONT_ROOT, 'src', 'review-sheet-mount.tsx'), 'utf8');
+    const indexHtml = fs.readFileSync(path.join(STOREFRONT_ROOT, 'index.html'), 'utf8');
+
+    assert.ok(formTsx.includes('#031a38') && formTsx.includes('#B18B45'), 'Must use Vistara navy & brass gold palette');
+    assert.ok(!formTsx.includes('#5a49f0') && !formTsx.includes('#ff6b6b'), 'Must NOT contain foreign neon purple/coral colors');
+    assert.ok(formTsx.includes('export function PhotoReviewForm'), 'Must export PhotoReviewForm component');
+    assert.ok(formTsx.includes('min-h-11') && formTsx.includes('min-h-12') && formTsx.includes('safe-area-inset-bottom'), 'Must enforce mobile-first touch targets & safe area padding');
+    assert.ok(mountTsx.includes('@/components/ui/photo-review-form'), 'Mount script must import @/components/ui/photo-review-form');
+    assert.ok(indexHtml.includes('./src/review-sheet-mount.tsx'), 'index.html must load React review sheet mount');
+    assert.ok(appJs.includes('checkVerifiedPurchase') && appJs.includes('pdp-verified-buyer-notice'), 'PDP must enforce verified customer review check');
   });
 });
