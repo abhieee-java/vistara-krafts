@@ -4673,6 +4673,38 @@ function renderWishlistItemCard(p) {
   function renderOrdersView() {
     const allOrders = Store.getOrders();
     const filteredOrders = Store.findOrder(AppState.orderSearchQuery);
+    const catalogProducts = (Store && typeof Store.getProducts === 'function' ? Store.getProducts() : []) || [];
+    const extractFirstImage = (src) => {
+      if (!src) return '';
+      if (Array.isArray(src)) return String(src[0] || '').trim();
+      if (typeof src === 'string') return src.trim();
+      return '';
+    };
+    const resolveOrderItemImage = (item) => {
+      const directImg =
+        extractFirstImage(item && item.image) ||
+        extractFirstImage(item && item.images) ||
+        extractFirstImage(item && item.gallery) ||
+        extractFirstImage(item && item.imageUrl) ||
+        extractFirstImage(item && item.thumbnail);
+      if (directImg) return directImg;
+      const itemPid = String((item && (item.productId || item.product_id || item.id)) || '').trim();
+      const itemSku = String((item && item.sku) || '').trim().toLowerCase();
+      const rawName = String((item && (item.productName || item.name)) || '').trim().toLowerCase();
+      const strippedName = rawName.replace(/\s*\([^)]*\)\s*$/, '').trim();
+      const matched = catalogProducts.find(p => {
+        if (!p) return false;
+        if (itemPid && String(p.id || '').trim() === itemPid) return true;
+        if (itemSku && (String(p.sku || '').trim().toLowerCase() === itemSku || (Array.isArray(p.variants) && p.variants.some(v => String(v?.sku || '').trim().toLowerCase() === itemSku)))) return true;
+        const pName = String(p.name || '').trim().toLowerCase();
+        const pShort = String(p.shortName || '').trim().toLowerCase();
+        if (rawName && (pName === rawName || pShort === rawName)) return true;
+        if (strippedName && (pName === strippedName || pShort === strippedName)) return true;
+        return false;
+      });
+      if (!matched) return '';
+      return extractFirstImage(matched.image) || extractFirstImage(matched.images) || extractFirstImage(matched.gallery);
+    };
 
     return `
       <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 sm:py-6 gap-5">
@@ -4946,13 +4978,14 @@ function renderWishlistItemCard(p) {
                         ? it.variantLabel
                         : '';
                       const hasVariety = Boolean(it.color || it.shape || it.size);
+                      const itemImg = resolveOrderItemImage(it);
 
                       return `
                         <div class="py-3 flex items-center justify-between gap-3">
                           <div class="flex items-center gap-3 min-w-0 flex-1">
                             <div class="w-14 h-14 min-w-[56px] min-h-[56px] max-w-[56px] max-h-[56px] rounded-xl bg-surface-container-low border border-[#eee8dd] overflow-hidden flex items-center justify-center shrink-0">
-                              ${it.image ? `
-                                <img src="${esc(it.image)}" alt="${esc(it.name)}" class="w-full h-full object-cover" loading="lazy" onerror="this.onerror=null; this.src='./vistara-krafts-logo.jpg';">
+                              ${itemImg ? `
+                                <img src="${esc(itemImg)}" alt="${esc(it.name || it.productName || 'Vistāra Keepsake')}" class="w-full h-full object-cover" loading="lazy" onerror="this.onerror=null; this.src='./vistara-krafts-logo.jpg';">
                               ` : `
                                 <span class="material-symbols-outlined text-xl text-secondary" aria-hidden="true">inventory_2</span>
                               `}
