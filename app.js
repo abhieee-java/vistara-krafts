@@ -4223,20 +4223,16 @@ function renderWishlistItemCard(p) {
     const savedPosts = Store.getSocialPosts().filter(p => p.saved);
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 py-3.5 sm:py-5 gap-4">
-        <!-- Atelier Wishlist Header -->
-        <div class="flex items-center justify-between gap-3 border-b border-[#e4e0d8] pb-3">
-          <div class="flex items-center gap-2.5 min-w-0">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 sm:py-6 gap-5">
+        <!-- Wishlist Header -->
+        <div class="flex items-center justify-between gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">
+          <div class="flex items-center gap-3 min-w-0">
             <button type="button" onclick="window.handleBackButton('home')" aria-label="Go back to shopping" title="Back to Shopping" class="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-primary flex items-center justify-center shrink-0 active:scale-[0.95] transition cursor-pointer">
               <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_back</span>
               <span class="sr-only">Back to Shopping</span>
             </button>
             <div class="min-w-0">
-              <h1 class="font-headline-lg text-xl sm:text-2xl text-primary font-bold tracking-tight truncate flex items-center gap-2">
-                <span>Saved Keepsakes</span>
-                <span id="wishlist-header-count" class="font-spec-numeral text-sm sm:text-base font-medium text-secondary">(${products.length})</span>
-                <span class="hidden sm:inline-block text-[11px] text-secondary font-medium px-2 py-0.5 rounded-full bg-secondary/10">Personal Atelier</span>
-              </h1>
+              <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight truncate">Wishlist</h1>
             </div>
           </div>
           ${products.length > 0 ? `
@@ -4244,16 +4240,12 @@ function renderWishlistItemCard(p) {
               <span class="material-symbols-outlined text-sm" aria-hidden="true">shopping_bag</span>
               <span class="hidden min-[360px]:inline">Add All to Bag</span>
             </button>
-          ` : `
-            <span class="font-label-sm text-[10.5px] uppercase tracking-wider text-[#9e3322] font-bold px-2.5 py-0.5 rounded-full bg-[#fdf5f3] border border-[#f5c2b7] shrink-0">
-              Atelier
-            </span>
-          `}
+          ` : ''}
         </div>
 
         ${products.length === 0 ? `
           <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
-            <div class="relative w-44 h-32 sm:w-48 sm:h-36 flex items-center justify-center shrink-0 overflow-hidden">
+            <div class="relative w-44 h-36 sm:w-48 sm:h-40 flex items-center justify-center shrink-0 overflow-hidden">
               <img src="./empty-wishlist-vk.png" alt="Vistāra Krafts character reading a keepsake journal" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
             <h2 class="font-headline-sm text-xl text-primary font-bold">Your Wishlist is Empty</h2>
@@ -4308,16 +4300,12 @@ function renderWishlistItemCard(p) {
               <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight truncate">Shopping Bag</h1>
             </div>
           </div>
-          <span class="text-[11px] sm:text-xs px-2.5 py-1 rounded-full bg-surface-container-high text-primary font-semibold whitespace-nowrap border border-[#e4e0d8] shrink-0 flex items-center gap-1">
-            <span class="material-symbols-outlined text-xs text-[#266b4e]" aria-hidden="true">verified_user</span>
-            <span class="hidden min-[380px]:inline">100% Secure</span>
-          </span>
         </div>
 
         ${summary.cart.length === 0 ? `
           <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
-            <div class="relative w-44 h-32 sm:w-48 sm:h-36 flex items-center justify-center shrink-0 overflow-hidden lottie-anim-float">
-              <img src="./empty-cart-vk.png" alt="Vistāra Krafts character sitting on an empty golden shopping cart with VK tag" class="w-full h-full object-contain mix-blend-multiply select-none" loading="eager" decoding="async" />
+            <div class="relative w-52 h-48 sm:w-60 sm:h-52 flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="./empty-cart-vk.png" alt="Vistāra Krafts character sitting on an empty golden shopping cart with VK tag" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
             <div class="space-y-1.5 max-w-sm mx-auto">
               <h2 class="font-serif text-xl sm:text-2xl text-primary font-bold tracking-tight">Your Bag is Empty</h2>
@@ -4712,7 +4700,7 @@ function renderWishlistItemCard(p) {
         <!-- Orders List or Empty State -->
         ${filteredOrders.length === 0 ? `
           <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
-            <div class="relative w-44 h-32 sm:w-48 sm:h-36 flex items-center justify-center shrink-0 overflow-hidden">
+            <div class="relative w-36 h-24 sm:w-40 sm:h-28 flex items-center justify-center shrink-0 overflow-hidden">
               <img src="./empty-orders-vk.webp" alt="Vistāra Krafts character in an open keepsake shipping box" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
             <div class="space-y-1.5 max-w-sm mx-auto">
