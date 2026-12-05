@@ -162,16 +162,16 @@ async function fetchAsset(env, request, targetPathname) {
   return await env.ASSETS.fetch(req);
 }
 
-async function serve404(env, request, url) {
+async function serve404(env, request, url, statusOverride = 404) {
   let notFoundRes = await fetchAsset(env, request, '/404.html');
   if (!notFoundRes.ok) {
     notFoundRes = new Response('<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 - Page Not Found</h1></body></html>', {
-      status: 404,
+      status: statusOverride,
       headers: { 'Content-Type': 'text/html; charset=utf-8' }
     });
   }
   return applySecurityAndCacheHeaders(notFoundRes, '/404.html', url, env, {
-    statusOverride: 404,
+    statusOverride,
     isHtml: true
   });
 }
@@ -262,9 +262,9 @@ export default {
       return applySecurityAndCacheHeaders(indexRes, '/', url, env, { isHtml: true });
     }
 
-    // 7. Explicit /404 route
+    // 7. Explicit /404 route (matches Vercel rewrite /404 -> /404.html with 200)
     if (pathname === '/404' || pathname === '/404.html') {
-      return await serve404(env, request, url);
+      return await serve404(env, request, url, 200);
     }
 
     // 8. Static assets & clean URLs (.html)

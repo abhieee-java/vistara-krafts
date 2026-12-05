@@ -119,7 +119,7 @@ test('Cloudflare Worker Adapter & vercel.json Parity Suite', async (t) => {
     assert.ok((await missingRes.text()).includes('Error 404'));
 
     const explicit404 = await worker.fetch(new Request('https://www.vistarakrafts.com/404'), env, {});
-    assert.strictEqual(explicit404.status, 404);
+    assert.strictEqual(explicit404.status, 200);
   });
 
   await t.test('4. Staging robots.txt blocks crawlers; production robots.txt allows crawlers', async () => {
