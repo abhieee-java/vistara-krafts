@@ -4252,76 +4252,9 @@ function renderWishlistItemCard(p) {
         </div>
 
         ${products.length === 0 ? `
-          <div class="ram-card p-10 text-center flex flex-col items-center gap-3.5 bg-white">
-            <div class="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center lottie-anim-heart">
-              <svg class="w-full h-full drop-shadow-sm" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Preserved botanical encapsulated in crystal optical resin">
-                <defs>
-                  <filter id="wish-botanical-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.12" />
-                  </filter>
-                  <linearGradient id="wish-resin-body" x1="26" y1="16" x2="94" y2="102" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.82" />
-                    <stop offset="35%" stop-color="#fdfbf8" stop-opacity="0.32" />
-                    <stop offset="70%" stop-color="#eee8dc" stop-opacity="0.52" />
-                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0.78" />
-                  </linearGradient>
-                  <linearGradient id="wish-resin-facet" x1="60" y1="16" x2="94" y2="95" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58" />
-                    <stop offset="50%" stop-color="#e0d8cc" stop-opacity="0.25" />
-                    <stop offset="100%" stop-color="#c2b49e" stop-opacity="0.40" />
-                  </linearGradient>
-                  <linearGradient id="wish-petal-rose" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#ea9d88" />
-                    <stop offset="45%" stop-color="#c96550" />
-                    <stop offset="100%" stop-color="#8a3020" />
-                  </linearGradient>
-                  <linearGradient id="wish-petal-deep" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#ab4d39" />
-                    <stop offset="100%" stop-color="#691f13" />
-                  </linearGradient>
-                  <linearGradient id="wish-foliage-stem" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#5a7d65" />
-                    <stop offset="60%" stop-color="#34543d" />
-                    <stop offset="100%" stop-color="#1b3022" />
-                  </linearGradient>
-                  <linearGradient id="wish-gold-collar" x1="30" y1="94" x2="90" y2="106" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#fff1c7" />
-                    <stop offset="40%" stop-color="#c59b27" />
-                    <stop offset="80%" stop-color="#f5e3ad" />
-                    <stop offset="100%" stop-color="#7a5514" />
-                  </linearGradient>
-                </defs>
-                <ellipse cx="60" cy="104" rx="40" ry="9" fill="#0f172a" fill-opacity="0.08" filter="blur(4.5px)" />
-                <ellipse cx="60" cy="101" rx="32" ry="6" fill="#0f172a" fill-opacity="0.10" filter="blur(2px)" />
-                <ellipse cx="64" cy="101" rx="20" ry="4" fill="#eed9a4" fill-opacity="0.30" filter="blur(3px)" />
-                <g filter="url(#wish-botanical-shadow)">
-                  <path d="M32 96 L38 94 L82 94 L88 96 L86 101 L34 101 Z" fill="url(#wish-gold-collar)" stroke="#7a5514" stroke-width="0.5" />
-                  <line x1="37" y1="94.5" x2="83" y2="94.5" stroke="#ffffff" stroke-width="0.9" stroke-opacity="0.85" />
-                  <path d="M34 96 L34 48 C34 27, 46 16, 60 16 C74 16, 86 27, 86 48 L86 96 Z" fill="url(#wish-resin-body)" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.75" />
-                  <path d="M60 16 C74 16, 86 27, 86 48 L86 96 L68 96 L68 48 C68 31, 63 21, 60 16 Z" fill="url(#wish-resin-facet)" />
-                  <path d="M60 92 C60 78, 58 66, 57 53" stroke="url(#wish-foliage-stem)" stroke-width="2" stroke-linecap="round" />
-                  <path d="M58 72 C54 67, 47 65, 43 66" stroke="url(#wish-foliage-stem)" stroke-width="1.3" stroke-linecap="round" />
-                  <path d="M58 63 C63 59, 70 58, 74 60" stroke="url(#wish-foliage-stem)" stroke-width="1.3" stroke-linecap="round" />
-                  <path d="M43 66 C40 61, 42 57, 49 59 C53 60, 54 65, 50 67 Z" fill="#3f6048" fill-opacity="0.9" />
-                  <path d="M74 60 C78 56, 75 51, 69 53 C66 55, 66 59, 70 62 Z" fill="#32503a" fill-opacity="0.9" />
-                  <ellipse cx="51" cy="44" rx="8" ry="6" transform="rotate(-25 51 44)" fill="url(#wish-petal-deep)" />
-                  <ellipse cx="65" cy="44" rx="8" ry="6" transform="rotate(25 65 44)" fill="url(#wish-petal-deep)" />
-                  <ellipse cx="58" cy="38" rx="8" ry="6" fill="url(#wish-petal-deep)" />
-                  <ellipse cx="53" cy="48" rx="7.5" ry="5.8" transform="rotate(-15 53 48)" fill="url(#wish-petal-rose)" />
-                  <ellipse cx="63" cy="48" rx="7.5" ry="5.8" transform="rotate(15 63 48)" fill="url(#wish-petal-rose)" />
-                  <ellipse cx="58" cy="45" rx="7" ry="5.8" fill="#de7762" />
-                  <path d="M54 46 C54 42, 62 42, 62 46 C62 50, 59 52, 58 52 C57 52, 54 50, 54 46 Z" fill="#691f13" />
-                  <path d="M55.5 45 C57 42, 59 42, 60.5 45" stroke="#f6c2b7" stroke-width="0.9" stroke-linecap="round" fill="none" />
-                  <circle cx="45" cy="39" r="1.3" fill="#fdf2cb" />
-                  <circle cx="70" cy="36" r="1" fill="#e5c158" />
-                  <polygon points="70,70 72,68 74,70 72,72" fill="#d4af37" fill-opacity="0.9" />
-                  <polygon points="48,77 50,75 51,77 50,78" fill="#fdf2cb" fill-opacity="0.95" />
-                  <circle cx="67" cy="80" r="1" fill="#c59b27" />
-                  <path d="M38 86 L38 48 C38 30, 48 20, 58 17" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.9" fill="none" />
-                  <circle cx="58" cy="17.5" r="1.5" fill="#ffffff" />
-                  <path d="M65 25 C74 32, 80 43, 80 58" stroke="#ffffff" stroke-width="0.8" stroke-linecap="round" stroke-opacity="0.45" fill="none" />
-                </g>
-              </svg>
+          <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
+            <div class="relative w-44 h-32 sm:w-48 sm:h-36 flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="./empty-wishlist-vk.png" alt="Vistāra Krafts character reading a keepsake journal" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
             <h2 class="font-headline-sm text-xl text-primary font-bold">Your Wishlist is Empty</h2>
             <p class="text-xs text-on-surface-variant max-w-sm">Tap the heart icon on any resin formulation or floral keepsake to bookmark it for your next pour.</p>
@@ -4384,7 +4317,7 @@ function renderWishlistItemCard(p) {
         ${summary.cart.length === 0 ? `
           <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
             <div class="relative w-44 h-32 sm:w-48 sm:h-36 flex items-center justify-center shrink-0 overflow-hidden lottie-anim-float">
-              <img src="./empty-cart-vk.jpg" alt="Empty golden shopping cart with Vistāra Krafts VK tag" class="w-full h-full object-contain mix-blend-multiply select-none" loading="eager" decoding="async" />
+              <img src="./empty-cart-vk.png" alt="Vistāra Krafts character sitting on an empty golden shopping cart with VK tag" class="w-full h-full object-contain mix-blend-multiply select-none" loading="eager" decoding="async" />
             </div>
             <div class="space-y-1.5 max-w-sm mx-auto">
               <h2 class="font-serif text-xl sm:text-2xl text-primary font-bold tracking-tight">Your Bag is Empty</h2>
@@ -4780,7 +4713,7 @@ function renderWishlistItemCard(p) {
         ${filteredOrders.length === 0 ? `
           <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
             <div class="relative w-44 h-32 sm:w-48 sm:h-36 flex items-center justify-center shrink-0 overflow-hidden">
-              <img src="./empty-orders-vk.jpg" alt="Empty open keepsake parcel box with Vistāra Krafts VK emblem" class="w-full h-full object-contain mix-blend-multiply select-none" loading="eager" decoding="async" />
+              <img src="./empty-orders-vk.webp" alt="Vistāra Krafts character in an open keepsake shipping box" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
             <div class="space-y-1.5 max-w-sm mx-auto">
               <h2 class="font-serif text-xl sm:text-2xl text-primary font-bold tracking-tight">${allOrders.length === 0 ? 'No Orders Yet' : 'No Matching Orders'}</h2>
