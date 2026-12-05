@@ -4700,7 +4700,7 @@ function renderWishlistItemCard(p) {
         <!-- Orders List or Empty State -->
         ${filteredOrders.length === 0 ? `
           <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
-            <div class="relative w-36 h-24 sm:w-40 sm:h-28 flex items-center justify-center shrink-0 overflow-hidden">
+            <div class="relative w-52 h-48 sm:w-60 sm:h-52 flex items-center justify-center shrink-0 overflow-hidden">
               <img src="./empty-orders-vk.webp" alt="Vistāra Krafts character in an open keepsake shipping box" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
             <div class="space-y-1.5 max-w-sm mx-auto">
@@ -4708,17 +4708,9 @@ function renderWishlistItemCard(p) {
               <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed">${allOrders.length === 0 ? 'Your handcrafted commissions, studio updates, and express tracking will appear here.' : 'Try a different order ID, product name, or clear your search.'}</p>
             </div>
             ${allOrders.length === 0 ? `
-              <div class="flex flex-col items-center gap-3 w-full max-w-sm">
-                <button type="button" onclick="window.navigateTo('catalog', 'all')" class="btn-shimmer inline-flex items-center justify-center min-h-[44px] h-11 w-full max-w-[260px] sm:w-auto sm:min-w-[220px] px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-[13px] font-bold tracking-wide shadow-sm active:scale-[0.97] transition-all cursor-pointer">
-                  Browse Catalogue
-                </button>
-                <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
-                  <button type="button" onclick="window.navigateTo('catalog', 'varmala')" class="px-3 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-primary text-[11px] font-semibold active:scale-95 transition-all cursor-pointer">Preserved Keepsakes</button>
-                  <button type="button" onclick="window.navigateTo('catalog', 'epoxy')" class="px-3 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-primary text-[11px] font-semibold active:scale-95 transition-all cursor-pointer">Optical Epoxy</button>
-                  <button type="button" onclick="window.navigateTo('catalog', 'molds')" class="px-3 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-primary text-[11px] font-semibold active:scale-95 transition-all cursor-pointer">Silicone Molds</button>
-                  <button type="button" onclick="window.navigateTo('catalog', 'pigments')" class="px-3 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-primary text-[11px] font-semibold active:scale-95 transition-all cursor-pointer">Mica Pigments</button>
-                </div>
-              </div>
+              <button type="button" onclick="window.navigateTo('catalog', 'all')" class="btn-shimmer inline-flex items-center justify-center min-h-[44px] h-11 w-full max-w-[260px] sm:w-auto sm:min-w-[220px] px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-[13px] font-bold tracking-wide shadow-sm active:scale-[0.97] transition-all cursor-pointer">
+                Browse Catalogue
+              </button>
             ` : `
               <button type="button" onclick="window.setAccountOrderSearch('')" class="btn-shimmer inline-flex items-center justify-center min-h-[44px] h-11 w-full max-w-[260px] sm:w-auto sm:min-w-[220px] px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-[13px] font-bold tracking-wide shadow-sm active:scale-[0.97] transition-all cursor-pointer">Show All Orders</button>
             `}
