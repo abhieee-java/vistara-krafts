@@ -2,11 +2,35 @@ import crypto from 'node:crypto';
 import { CONFIG } from './config.js';
 
 export class RazorpayService {
-  constructor(keyId = CONFIG.RAZORPAY_KEY_ID, keySecret = CONFIG.RAZORPAY_KEY_SECRET, webhookSecret = CONFIG.RAZORPAY_WEBHOOK_SECRET) {
-    this.keyId = keyId;
-    this.keySecret = keySecret;
-    this.webhookSecret = webhookSecret;
+  constructor(keyId, keySecret, webhookSecret) {
+    this._keyId = keyId;
+    this._keySecret = keySecret;
+    this._webhookSecret = webhookSecret;
     this.baseUrl = 'https://api.razorpay.com/v1';
+  }
+
+  get keyId() {
+    return this._keyId !== undefined ? this._keyId : CONFIG.RAZORPAY_KEY_ID;
+  }
+
+  set keyId(value) {
+    this._keyId = value;
+  }
+
+  get keySecret() {
+    return this._keySecret !== undefined ? this._keySecret : CONFIG.RAZORPAY_KEY_SECRET;
+  }
+
+  set keySecret(value) {
+    this._keySecret = value;
+  }
+
+  get webhookSecret() {
+    return this._webhookSecret !== undefined ? this._webhookSecret : CONFIG.RAZORPAY_WEBHOOK_SECRET;
+  }
+
+  set webhookSecret(value) {
+    this._webhookSecret = value;
   }
 
   getAuthHeader() {
