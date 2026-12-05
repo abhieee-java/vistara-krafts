@@ -4364,17 +4364,15 @@ function renderWishlistItemCard(p) {
     const isFreeUnlocked = summary.subtotal >= summary.freeShippingThreshold && summary.subtotal > 0;
 
     return `
-      <div class="route-view-enter cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 py-3.5 sm:py-5 gap-4">
+      <div class="route-view-enter cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 sm:py-6 gap-5">
         <!-- Shopping Bag Header Navigation & Title -->
-        <div class="flex items-center justify-between gap-3 w-full border-b border-[#e4e0d8] pb-3">
-          <div class="flex items-center gap-2.5 min-w-0">
+        <div class="flex items-center justify-between gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">
+          <div class="flex items-center gap-3 min-w-0">
             <button type="button" onclick="window.handleBackButton('catalog')" aria-label="Go back to catalogue" class="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-primary flex items-center justify-center shrink-0 active:scale-[0.95] transition cursor-pointer">
               <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_back</span>
             </button>
             <div class="min-w-0">
-              <h1 class="font-headline-md text-xl sm:text-2xl text-primary font-bold tracking-tight truncate">
-                Shopping Bag <span id="cart-header-count" class="text-secondary font-spec-numeral text-base sm:text-lg font-medium">(${summary.itemsCount})</span>
-              </h1>
+              <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight truncate">Shopping Bag</h1>
             </div>
           </div>
           <span class="text-[11px] sm:text-xs px-2.5 py-1 rounded-full bg-surface-container-high text-primary font-semibold whitespace-nowrap border border-[#e4e0d8] shrink-0 flex items-center gap-1">
@@ -4384,21 +4382,21 @@ function renderWishlistItemCard(p) {
         </div>
 
         ${summary.cart.length === 0 ? `
-          <div class="ram-card p-6 sm:p-10 text-center flex flex-col items-center gap-3.5 bg-white border border-[#e4e0d8] rounded-2xl shadow-xs">
-            <div class="relative w-40 h-28 sm:w-48 sm:h-32 flex items-center justify-center lottie-anim-float">
+          <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
+            <div class="relative w-44 h-32 sm:w-48 sm:h-36 flex items-center justify-center shrink-0 overflow-hidden lottie-anim-float">
               <img src="./empty-cart-vk.jpg" alt="Empty golden shopping cart with Vistāra Krafts VK tag" class="w-full h-full object-contain mix-blend-multiply select-none" loading="eager" decoding="async" />
             </div>
-            <div class="space-y-1 max-w-sm">
-              <h2 class="font-headline-sm text-lg sm:text-2xl text-primary font-bold tracking-tight">Your Bag is Empty</h2>
+            <div class="space-y-1.5 max-w-sm mx-auto">
+              <h2 class="font-serif text-xl sm:text-2xl text-primary font-bold tracking-tight">Your Bag is Empty</h2>
               <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-                Explore our preserved bridal keepsakes, ocean serving boards, or optical 3:1 &amp; 2:1 epoxy systems.
+                Discover handcrafted resin keepsakes, serving boards, and studio-grade epoxy.
               </p>
             </div>
             <div id="cart-empty-shipping-banner" class="flex items-center gap-1.5 text-[11px] text-[#266b4e] font-semibold bg-[#f0f7f3] border border-[#266b4e]/20 px-3 py-1.5 rounded-full">
               <span class="material-symbols-outlined text-sm" aria-hidden="true">local_shipping</span>
               <span>Free Pan-India <span id="cart-empty-courier-name">${esc(Store.getSettings()?.defaultCourier || 'DTDC Express')}</span> on orders over ₹<span id="cart-empty-threshold">${summary.freeShippingThreshold}</span></span>
             </div>
-            <button type="button" onclick="window.navigateTo('catalog', 'all')" class="btn-shimmer min-h-[44px] px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold shadow-sm active:scale-[0.97] transition-all cursor-pointer">
+            <button type="button" onclick="window.navigateTo('catalog', 'all')" class="btn-shimmer inline-flex items-center justify-center min-h-[44px] h-11 w-full max-w-[260px] sm:w-auto sm:min-w-[220px] px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-[13px] font-bold tracking-wide shadow-sm active:scale-[0.97] transition-all cursor-pointer">
               Browse Catalogue
             </button>
           </div>
@@ -4756,12 +4754,16 @@ function renderWishlistItemCard(p) {
     const filteredOrders = Store.findOrder(AppState.orderSearchQuery);
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 gap-6">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 sm:py-6 gap-5">
         <!-- Page Header -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#e4e0d8] pb-4">
-          <div>
-            <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight">My Orders</h1>
-            <p class="text-xs sm:text-sm text-on-surface-variant mt-1">Track your recent purchases and delivery status.</p>
+        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">
+          <div class="flex items-center gap-3 min-w-0">
+            <button type="button" onclick="window.handleBackButton('catalog')" aria-label="Go back to catalogue" class="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-primary flex items-center justify-center shrink-0 active:scale-[0.95] transition cursor-pointer">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_back</span>
+            </button>
+            <div class="min-w-0">
+              <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight truncate">My Orders</h1>
+            </div>
           </div>
           ${allOrders.length > 0 ? `
             <div class="w-full sm:w-72">
@@ -4776,18 +4778,20 @@ function renderWishlistItemCard(p) {
 
         <!-- Orders List or Empty State -->
         ${filteredOrders.length === 0 ? `
-          <div class="rounded-2xl border border-[#e4e0d8] bg-white p-8 sm:p-12 text-center flex flex-col items-center gap-3.5 shadow-xs">
-            <div class="w-36 h-32 sm:w-40 sm:h-36 flex items-center justify-center relative mb-1">
+          <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
+            <div class="relative w-44 h-32 sm:w-48 sm:h-36 flex items-center justify-center shrink-0 overflow-hidden">
               <img src="./empty-orders-vk.jpg" alt="Empty open keepsake parcel box with Vistāra Krafts VK emblem" class="w-full h-full object-contain mix-blend-multiply select-none" loading="eager" decoding="async" />
             </div>
-            <h2 class="text-lg sm:text-xl font-bold text-primary">${allOrders.length === 0 ? 'Your Orders &amp; Keepsakes' : 'No Matching Orders Found'}</h2>
-            <p class="text-xs sm:text-sm text-on-surface-variant max-w-md leading-relaxed">${allOrders.length === 0 ? 'When you place an order, live crafting stages, silica dehydration updates, and courier express tracking appear right here.' : 'No orders matched your search query. Try clearing your search.'}</p>
+            <div class="space-y-1.5 max-w-sm mx-auto">
+              <h2 class="font-serif text-xl sm:text-2xl text-primary font-bold tracking-tight">${allOrders.length === 0 ? 'No Orders Yet' : 'No Matching Orders'}</h2>
+              <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed">${allOrders.length === 0 ? 'Your handcrafted commissions, studio updates, and express tracking will appear here.' : 'Try a different order ID, product name, or clear your search.'}</p>
+            </div>
             ${allOrders.length === 0 ? `
-              <div class="flex flex-col items-center gap-3 w-full max-w-sm mt-1">
-                <button type="button" onclick="window.navigateTo('catalog', 'all')" class="btn-shimmer w-full sm:w-auto min-h-[44px] px-8 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-sm hover:bg-primary-container active:scale-[0.97] transition-all cursor-pointer">
-                  Browse Catalogue to Place Your First Order
+              <div class="flex flex-col items-center gap-3 w-full max-w-sm">
+                <button type="button" onclick="window.navigateTo('catalog', 'all')" class="btn-shimmer inline-flex items-center justify-center min-h-[44px] h-11 w-full max-w-[260px] sm:w-auto sm:min-w-[220px] px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-[13px] font-bold tracking-wide shadow-sm active:scale-[0.97] transition-all cursor-pointer">
+                  Browse Catalogue
                 </button>
-                <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
                   <button type="button" onclick="window.navigateTo('catalog', 'varmala')" class="px-3 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-primary text-[11px] font-semibold active:scale-95 transition-all cursor-pointer">Preserved Keepsakes</button>
                   <button type="button" onclick="window.navigateTo('catalog', 'epoxy')" class="px-3 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-primary text-[11px] font-semibold active:scale-95 transition-all cursor-pointer">Optical Epoxy</button>
                   <button type="button" onclick="window.navigateTo('catalog', 'molds')" class="px-3 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-primary text-[11px] font-semibold active:scale-95 transition-all cursor-pointer">Silicone Molds</button>
@@ -4795,7 +4799,7 @@ function renderWishlistItemCard(p) {
                 </div>
               </div>
             ` : `
-              <button type="button" onclick="window.setAccountOrderSearch('')" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-bold mt-2 shadow-xs hover:bg-primary-container active:scale-[0.97] transition-all cursor-pointer">Show All Orders</button>
+              <button type="button" onclick="window.setAccountOrderSearch('')" class="btn-shimmer inline-flex items-center justify-center min-h-[44px] h-11 w-full max-w-[260px] sm:w-auto sm:min-w-[220px] px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-[13px] font-bold tracking-wide shadow-sm active:scale-[0.97] transition-all cursor-pointer">Show All Orders</button>
             `}
           </div>
         ` : `

@@ -39,7 +39,7 @@ test('Zero-Refresh Optimistic UI & Micro-Reconciliation Suite', async (t) => {
   });
 
   await t.test('2. DOM Semantic IDs: Cart View markup contains exact micro-reconciliation anchors', () => {
-    assert.ok(appJs.includes('id="cart-header-count"'), 'app.js must render #cart-header-count for bag count');
+    assert.ok(!appJs.includes('id="cart-header-count"'), 'Shopping Bag heading must not render bracketed #cart-header-count');
     assert.ok(appJs.includes('id="cart-free-shipping-strip"'), 'app.js must render #cart-free-shipping-strip');
     assert.ok(appJs.includes('id="cart-free-shipping-bar"'), 'app.js must render #cart-free-shipping-bar');
     assert.ok(appJs.includes('id="cart-line-items-container"'), 'app.js must render #cart-line-items-container');
