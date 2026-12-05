@@ -139,12 +139,16 @@
       return await sb.auth.resend({ type, email });
     },
 
-    async signOut() {
+    async signOut(options) {
       const sb = this.getClient();
       if (!this.isConfigured() || !sb) {
         return { error: null };
       }
-      return await sb.auth.signOut();
+      try {
+        return await sb.auth.signOut(options || { scope: 'global' });
+      } catch (_err) {
+        return await sb.auth.signOut();
+      }
     },
 
     async getCurrentUser() {

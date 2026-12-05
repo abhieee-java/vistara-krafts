@@ -11201,12 +11201,8 @@ function renderWishlistItemCard(p) {
     }
   };
 
-  window.handlePatronLogout = function () {
-    Store.logoutPatron();
-    const sb = window.VistaraSupabase?.getClient?.();
-    if (sb && sb.auth && typeof sb.auth.signOut === 'function') {
-      try { sb.auth.signOut(); } catch (_e) {}
-    }
+  window.handlePatronLogout = async function () {
+    Store.logoutPatron({ keepSupabaseSession: true });
     AppState.pendingCheckoutAfterAuth = false;
     lastGisCredential = '';
     window.closeOAuthChooser();
@@ -11233,6 +11229,14 @@ function renderWishlistItemCard(p) {
     updateGlobalBadges();
     renderActiveView();
     window.showToast('Signed Out', 'You are now browsing in Guest Mode');
+    const sb = window.VistaraSupabase?.getClient?.();
+    if (sb && sb.auth && typeof sb.auth.signOut === 'function') {
+      try {
+        await sb.auth.signOut({ scope: 'global' });
+      } catch (_e) {
+        try { await sb.auth.signOut(); } catch (_err) {}
+      }
+    }
   };
 
   let orderSearchDebounceTimer = null;
@@ -12930,10 +12934,64 @@ function renderWishlistItemCard(p) {
         await completePatronLogin(session);
       };
 
+      let isClearingStaleAuth = false;
+      const clearStaleSupabaseAuth = async (reason, sbClient) => {
+        if (isClearingStaleAuth) return;
+        isClearingStaleAuth = true;
+        try {
+          const wasAuthenticated = Boolean(Store && typeof Store.isAuthenticated === 'function' && Store.isAuthenticated());
+          if (wasAuthenticated && typeof Store.logoutPatron === 'function') {
+            Store.logoutPatron({ keepSupabaseSession: true });
+          }
+          if (sbClient && sbClient.auth && typeof sbClient.auth.signOut === 'function') {
+            try {
+              await sbClient.auth.signOut({ scope: 'local' });
+            } catch (_localSignOutErr) {}
+          }
+          if (wasAuthenticated) {
+            if (typeof updateGlobalBadges === 'function') updateGlobalBadges();
+            if (typeof renderActiveView === 'function') renderActiveView({ preserveScroll: true });
+          }
+          console.info('[Vistāra Auth] Reconciled signed-out state:', reason);
+        } finally {
+          isClearingStaleAuth = false;
+        }
+      };
+
+      const verifySupabaseSessionActive = async (sbClient) => {
+        if (!sbClient || !sbClient.auth || typeof sbClient.auth.getUser !== 'function') return true;
+        try {
+          const { data, error } = await sbClient.auth.getUser();
+          if (error) {
+            const msg = String(error.message || error.code || '');
+            const status = Number(error.status || 0);
+            const isAuthRejection =
+              status === 401 ||
+              status === 403 ||
+              /session_not_found|user_not_found|invalid jwt|jwt expired|invalid claim|bad_jwt|session from session_id claim/i.test(msg);
+            if (isAuthRejection) {
+              await clearStaleSupabaseAuth('server_session_revoked', sbClient);
+              return false;
+            }
+            return true;
+          }
+          if (!data || !data.user) {
+            await clearStaleSupabaseAuth('missing_server_user', sbClient);
+            return false;
+          }
+          return true;
+        } catch (_verifyErr) {
+          return true;
+        }
+      };
+
       if (typeof sb.auth.getSession === 'function') {
-        sb.auth.getSession().then(({ data }) => {
+        sb.auth.getSession().then(async ({ data, error }) => {
           if (data && data.session) {
-            processSupabaseSession(data.session);
+            await processSupabaseSession(data.session);
+            await verifySupabaseSessionActive(sb);
+          } else if ((error || !data || !data.session) && Store && typeof Store.isAuthenticated === 'function' && Store.isAuthenticated()) {
+            await clearStaleSupabaseAuth('missing_supabase_session', sb);
           }
         }).catch(err => console.warn('[Vistāra Auth] getSession error:', err));
       }
@@ -12942,8 +13000,35 @@ function renderWishlistItemCard(p) {
         sb.auth.onAuthStateChange((event, session) => {
           if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
             if (session) processSupabaseSession(session);
+          } else if (event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && !session)) {
+            clearStaleSupabaseAuth(event, sb);
           }
         });
+
+        let lastVisibilityVerifyAt = 0;
+        const reconcileOnReturn = async () => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+          if (!Store || typeof Store.isAuthenticated !== 'function' || !Store.isAuthenticated()) return;
+          const now = Date.now();
+          if (now - lastVisibilityVerifyAt < 15000) return;
+          lastVisibilityVerifyAt = now;
+          try {
+            if (typeof sb.auth.getSession === 'function') {
+              const { data } = await sb.auth.getSession();
+              if (!data || !data.session) {
+                await clearStaleSupabaseAuth('visibility_missing_session', sb);
+                return;
+              }
+            }
+            await verifySupabaseSessionActive(sb);
+          } catch (_reconcileErr) {}
+        };
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+          document.addEventListener('visibilitychange', reconcileOnReturn);
+        }
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('focus', reconcileOnReturn);
+        }
 
         // Realtime security guard: instantly lock out active user if administrator suspends their account
         try {
@@ -13118,9 +13203,12 @@ function renderWishlistItemCard(p) {
       console.warn('DPDP consent init:', e);
     }
 
-    // Live store subscriptions (products, orders, carts, settings updated from admin)
+    // Live store subscriptions (products, orders, carts, settings, auth updated)
     Store.subscribe((event) => {
-      if (event === 'settings_updated') {
+      if (event === 'auth_updated' || event === 'patron_profile_updated') {
+        updateGlobalBadges();
+        renderActiveView({ preserveScroll: true });
+      } else if (event === 'settings_updated') {
         if (Store && typeof Store.getSettings === 'function') {
           window.applyStorefrontSettings(Store.getSettings());
           updateGlobalBadges();

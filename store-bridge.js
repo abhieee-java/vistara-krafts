@@ -4198,6 +4198,19 @@
             global.applyStorefrontSettings(fresh);
           }
           Store.notify('settings_updated', fresh);
+        } else if (ev.key === STORAGE_KEYS.AUTH_SESSION) {
+          const nextSession = Store.getAuthSession();
+          Store.notify('auth_updated', nextSession);
+          if (!nextSession) {
+            Store.notify('orders_updated', []);
+            Store.notify('wishlist_updated', { count: 0, wishlist: [] });
+          }
+        } else if (ev.key === STORAGE_KEYS.PATRON_PROFILE) {
+          Store.notify('patron_profile_updated', Store.getPatronProfile());
+        } else if (/^sb-[a-z0-9]+-auth-token$/i.test(ev.key) && (!ev.newValue || ev.newValue === 'null')) {
+          if (Store.isAuthenticated()) {
+            Store.logoutPatron({ keepSupabaseSession: true });
+          }
         }
       });
     }
