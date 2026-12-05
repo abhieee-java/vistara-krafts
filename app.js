@@ -1367,7 +1367,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       return `
         <article id="product-card-${esc(p.id)}" class="ram-card product-card-contain sotd-reveal p-3 sm:p-3.5 flex flex-col sm:flex-row gap-3.5 items-start sm:items-center group" data-product-id="${esc(p.id)}">
           <div class="relative w-full sm:w-28 h-32 sm:h-28 rounded-xl bg-surface-container-low overflow-hidden shrink-0 cursor-pointer" onclick="window.navigateTo('product', '${esc(p.id)}')">
-            <img src="${esc(p.image)}" alt="${esc(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="eager" decoding="async">
+            <img src="${esc(p.image)}" alt="${esc(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
             <div class="absolute top-1.5 left-1.5 flex flex-col gap-0.5 max-w-[calc(100%-1rem)] pointer-events-none">
               <span class="truncate px-1.5 py-0.5 rounded-md bg-primary text-on-primary text-[8.5px] font-semibold shadow-xs">${esc(p.badge)}</span>
               ${affinityTag}
@@ -1468,7 +1468,7 @@ ${avgRating ? `
         <div class="flex flex-col flex-1">
           <!-- Section A: Primary Image Focus (~48-50% Card Height, Tactile & Dominant) -->
           <div class="catalog-card-media relative w-full aspect-square rounded-xl bg-surface-container-low overflow-hidden mb-1.5 cursor-pointer" onclick="window.navigateTo('product', '${esc(p.id)}')">
-            <img src="${esc(p.image)}" alt="${esc(p.name)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="eager" decoding="async">
+            <img src="${esc(p.image)}" alt="${esc(p.name)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
             <div class="absolute top-1.5 left-1.5 max-w-[calc(100%-2.25rem)] flex flex-col gap-0.5 pointer-events-none">
               <span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(p.badge)}</span>
               ${affinityTag}
@@ -1876,7 +1876,7 @@ ${avgRating ? `
 
           <!-- Bestseller Product Grid -->
           <div id="home-bestsellers-grid" class="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5 items-stretch">
-            ${bestsellersToShow.map(p => renderProductCard(p, false)).join('')}
+            ${bestsellersToShow.map((p, idx) => renderProductCard(p, false, idx)).join('')}
           </div>
 
           <div class="flex justify-center pt-2">
@@ -1974,7 +1974,7 @@ ${avgRating ? `
 
           <!-- Epoxy Kits Cards Grid (Only Epoxy Kits) -->
           <div id="home-epoxy-kits-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-stretch">
-            ${epoxyKits.map(p => renderProductCard(p, false)).join('')}
+            ${epoxyKits.map((p, idx) => renderProductCard(p, false, 4 + idx)).join('')}
           </div>
         </section>
 
@@ -2739,20 +2739,23 @@ ${avgRating ? `
                 class="flex w-full h-full ${gallery.length > 1 ? 'overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar' : 'overflow-hidden'}"
                 style="touch-action: ${gallery.length > 1 ? 'pan-x pan-y' : 'pan-y'}; overflow-y: hidden; overscroll-behavior-y: auto; overscroll-behavior-x: contain; scrollbar-width: none; -ms-overflow-style: none;"
               >
-                ${gallery.map((imgUrl, idx) => `
+                ${gallery.map((imgUrl, idx) => {
+                  const isActiveSlide = idx === AppState.pdpGalleryIdx;
+                  return `
                   <div class="w-full h-full shrink-0 snap-center snap-always relative">
                     <img
-                      ${idx === AppState.pdpGalleryIdx ? 'id="pdp-main-img"' : ''}
+                      ${isActiveSlide ? 'id="pdp-main-img"' : ''}
                       data-gallery-slide="${idx}"
-                      src="${esc(imgUrl)}"
+                      ${isActiveSlide ? `src="${esc(imgUrl)}" fetchpriority="high"` : `data-src="${esc(imgUrl)}"`}
                       alt="${esc(product.name)} — View ${idx + 1}"
                       class="w-full h-full object-cover select-none"
-                      loading="${idx === 0 ? 'eager' : 'lazy'}"
+                      loading="${isActiveSlide ? 'eager' : 'lazy'}"
                       decoding="async"
                       draggable="false"
                     />
                   </div>
-                `).join('')}
+                `;
+                }).join('')}
               </div>
               
               <!-- Liquid Glass Specimen Inspection Loupe -->
@@ -3160,7 +3163,7 @@ ${avgRating ? `
             <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[44px] px-3 text-xs font-bold text-secondary hover:underline cursor-pointer">Full Catalogue →</button>
           </div>
           <div class="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-4">
-            ${Store.getRecentlyViewedProducts(product.id, 4).map(p => renderProductCard(p, false)).join('')}
+            ${Store.getRecentlyViewedProducts(product.id, 4).map((p, idx) => renderProductCard(p, false, 4 + idx)).join('')}
           </div>
         </section>
       </div>
@@ -4246,7 +4249,7 @@ function renderWishlistItemCard(p) {
         ${products.length === 0 ? `
           <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
             <div class="relative w-44 h-36 sm:w-48 sm:h-40 flex items-center justify-center shrink-0 overflow-hidden">
-              <img src="./empty-wishlist-vk.png" alt="Vistāra Krafts character reading a keepsake journal" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
+              <img src="./empty-wishlist-vk.webp" alt="Vistāra Krafts character reading a keepsake journal" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
             <h2 class="font-headline-sm text-xl text-primary font-bold">Your Wishlist is Empty</h2>
             <p class="text-xs text-on-surface-variant max-w-sm">Tap the heart icon on any resin formulation or floral keepsake to bookmark it for your next pour.</p>
@@ -4305,7 +4308,7 @@ function renderWishlistItemCard(p) {
         ${summary.cart.length === 0 ? `
           <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
             <div class="relative w-52 h-48 sm:w-60 sm:h-52 flex items-center justify-center shrink-0 overflow-hidden">
-              <img src="./empty-cart-vk.png" alt="Vistāra Krafts character sitting on an empty golden shopping cart with VK tag" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
+              <img src="./empty-cart-vk.webp" alt="Vistāra Krafts character sitting on an empty golden shopping cart with VK tag" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
             <div class="space-y-1.5 max-w-sm mx-auto">
               <h2 class="font-serif text-xl sm:text-2xl text-primary font-bold tracking-tight">Your Bag is Empty</h2>
@@ -5570,7 +5573,7 @@ function renderWishlistItemCard(p) {
     return `
       <div class="route-view-enter flex flex-col items-center justify-center w-full max-w-2xl mx-auto px-4 sm:px-8 py-10 sm:py-16 text-center gap-5">
         <div class="relative w-64 sm:w-80 flex items-center justify-center">
-          <img src="/404-lego-vk.png" alt="Confused LEGO character in a Vistara Krafts hoodie looking at a 404 signpost" class="w-full h-auto object-contain mix-blend-multiply select-none" width="320" height="213" loading="eager">
+          <img src="/404-lego-vk.webp" alt="Confused LEGO character in a Vistara Krafts hoodie looking at a 404 signpost" class="w-full h-auto object-contain mix-blend-multiply select-none" width="320" height="213" loading="eager">
         </div>
 
         <div class="space-y-3 max-w-lg">
@@ -7725,8 +7728,15 @@ function renderWishlistItemCard(p) {
     if (loupeImg && newImgUrl) loupeImg.src = newImgUrl;
     if (slideImgs && slideImgs.length) {
       slideImgs.forEach((imgEl, sIdx) => {
-        if (sIdx === clampedIdx) imgEl.id = 'pdp-main-img';
-        else if (imgEl.id === 'pdp-main-img') imgEl.removeAttribute('id');
+        if (sIdx === clampedIdx) {
+          if (imgEl.dataset && imgEl.dataset.src && !imgEl.getAttribute('src')) {
+            imgEl.setAttribute('src', imgEl.dataset.src);
+            imgEl.removeAttribute('data-src');
+          }
+          imgEl.id = 'pdp-main-img';
+        } else if (imgEl.id === 'pdp-main-img') {
+          imgEl.removeAttribute('id');
+        }
       });
     }
     if (thumbs && thumbs.length) {
@@ -13199,17 +13209,41 @@ function renderWishlistItemCard(p) {
   });
   window.addEventListener('hashchange', handleRouteChange);
 
-  // Non-blocking Service Worker registration for lazy on-view product image caching
+  // Non-blocking Service Worker registration + idle-time empty-state illustration warming
   if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !window.__VK_TEST_ENV__) {
     const registerProductImageSw = () => {
       try {
         navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
       } catch (_e) {}
     };
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(registerProductImageSw, { timeout: 2500 });
+    const scheduleEmptyStateIllustrationPrefetch = () => {
+      try {
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        if (conn && conn.saveData) return;
+        const assets = ['./empty-cart-vk.webp', './empty-orders-vk.webp', './empty-wishlist-vk.webp'];
+        assets.forEach((url) => {
+          const img = new Image();
+          img.decoding = 'async';
+          try { img.fetchPriority = 'low'; } catch (_e) {}
+          img.src = url;
+        });
+      } catch (_e) {}
+    };
+    const runIdleTasks = () => {
+      registerProductImageSw();
+      scheduleEmptyStateIllustrationPrefetch();
+    };
+    const enqueueIdleTasks = () => {
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(runIdleTasks, { timeout: 2500 });
+      } else {
+        setTimeout(runIdleTasks, 1200);
+      }
+    };
+    if (typeof document !== 'undefined' && document.readyState === 'complete') {
+      enqueueIdleTasks();
     } else {
-      setTimeout(registerProductImageSw, 500);
+      window.addEventListener('load', enqueueIdleTasks, { once: true });
     }
   }
 
