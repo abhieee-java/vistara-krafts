@@ -28,6 +28,10 @@ const API_ROUTES = new Map([
 ]);
 
 const DEFAULT_SUPABASE_URL = 'https://niamxrskqhjvzwxomxrx.supabase.co';
+const PUBLIC_CACHEABLE_APIS = new Set(['/api/download', '/api/product-page', '/api/sitemap.xml']);
+const REVIEW_MAX_BODY_BYTES = 4 * 1024 * 1024; // 4 MB cap for photo review uploads
+const EDGE_RATE_BUCKETS = new Map();
+const RATE_LIMIT_CLEANUP_THRESHOLD = 500;
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -68,8 +72,16 @@ function applySecurityAndCacheHeaders(response, pathname, url, env, options = {}
     }
   }
 
-  if (options.isApi && !headers.has('Cache-Control')) {
-    headers.set('Cache-Control', 'no-store');
+  if (options.isApi) {
+    if (options.publicApi) {
+      if (!headers.has('Cache-Control')) {
+        headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+      }
+    } else {
+      headers.set('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
+      headers.set('Pragma', 'no-cache');
+      headers.set('Vary', 'Authorization, Cookie');
+    }
   }
 
   if (isStagingOrPreview(url, env)) {
@@ -83,7 +95,128 @@ function applySecurityAndCacheHeaders(response, pathname, url, env, options = {}
   });
 }
 
-async function handleStorageProxy(request, url, env, prefix) {
+function getEdgeCache() {
+  try {
+    return typeof caches !== 'undefined' && caches.default ? caches.default : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+function buildCacheRequest(url) {
+  const cleanUrl = new URL(url.toString());
+  cleanUrl.searchParams.delete('refresh');
+  return new Request(cleanUrl.toString(), { method: 'GET' });
+}
+
+function safeWaitUntil(ctx, promise) {
+  try {
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(promise);
+    }
+  } catch (_e) {}
+}
+
+function constantTimeEquals(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function checkEdgeRateLimit(request, pathname) {
+  if (pathname === '/api/razorpay-webhook' || PUBLIC_CACHEABLE_APIS.has(pathname)) {
+    return { allowed: true };
+  }
+  const clientIp =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-real-ip') ||
+    (request.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  // Skip isolate-level throttling if no client IP header exists (e.g. unit tests)
+  if (!clientIp) return { allowed: true };
+
+  let group = 'default';
+  let maxRequests = 40;
+  const windowMs = 60 * 1000;
+  if (pathname === '/api/send-verification-otp' || pathname === '/api/verify-email-otp') {
+    group = 'otp';
+    maxRequests = 15;
+  } else if (pathname === '/api/create-order' || pathname === '/api/verify-payment' || pathname === '/api/payment-failed') {
+    group = 'checkout';
+    maxRequests = 25;
+  }
+
+  const now = Date.now();
+  if (EDGE_RATE_BUCKETS.size > RATE_LIMIT_CLEANUP_THRESHOLD) {
+    for (const [k, entry] of EDGE_RATE_BUCKETS.entries()) {
+      if (!entry || now - entry.windowStart >= windowMs) {
+        EDGE_RATE_BUCKETS.delete(k);
+      }
+    }
+  }
+
+  const key = `${group}:${clientIp}`;
+  let entry = EDGE_RATE_BUCKETS.get(key);
+  if (!entry || now - entry.windowStart >= windowMs) {
+    entry = { count: 1, windowStart: now };
+    EDGE_RATE_BUCKETS.set(key, entry);
+    return { allowed: true };
+  }
+
+  entry.count += 1;
+  if (entry.count > maxRequests) {
+    const retryAfter = Math.max(1, Math.ceil((entry.windowStart + windowMs - now) / 1000));
+    return { allowed: false, retryAfter };
+  }
+  return { allowed: true };
+}
+
+async function handleCachePurge(request, url, env) {
+  if (request.method.toUpperCase() !== 'POST') {
+    return new Response(JSON.stringify({ success: false, error: 'Method Not Allowed. Use POST.' }), {
+      status: 405,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' }
+    });
+  }
+  const authHeader = request.headers.get('authorization') || '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const providedSecret = bearer || request.headers.get('x-vk-purge-secret') || '';
+  const validSecrets = [env?.SUPABASE_SERVICE_ROLE_KEY, env?.RAZORPAY_WEBHOOK_SECRET].filter(
+    (s) => typeof s === 'string' && s.length > 0
+  );
+  const isAuthorized = validSecrets.some((sec) => constantTimeEquals(providedSecret, sec));
+  if (!isAuthorized) {
+    return new Response(JSON.stringify({ success: false, error: 'Unauthorized cache purge request.' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' }
+    });
+  }
+
+  let body = {};
+  try {
+    body = await request.json();
+  } catch (_e) {}
+
+  const rawPaths = Array.isArray(body?.paths) && body.paths.length > 0 ? body.paths : ['/sitemap.xml'];
+  const edgeCache = getEdgeCache();
+  const purged = [];
+  if (edgeCache) {
+    for (const p of rawPaths.slice(0, 50)) {
+      const normalized = String(p || '').startsWith('/') ? String(p) : `/${String(p || '')}`;
+      const targetUrl = new URL(normalized, url.origin);
+      const deleted = await edgeCache.delete(buildCacheRequest(targetUrl));
+      purged.push({ path: normalized, deleted: Boolean(deleted) });
+    }
+  }
+  return new Response(JSON.stringify({ success: true, purged }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' }
+  });
+}
+
+async function handleStorageProxy(request, url, env, ctx, prefix) {
   const method = request.method.toUpperCase();
   if (method !== 'GET' && method !== 'HEAD') {
     return new Response(JSON.stringify({ success: false, error: 'Method Not Allowed. Use GET or HEAD.' }), {
@@ -112,13 +245,32 @@ async function handleStorageProxy(request, url, env, prefix) {
     });
   }
 
+  const rangeHeader = request.headers.get('range');
+  const ifNoneMatch = request.headers.get('if-none-match');
+  const bypassCache = url.searchParams.get('refresh') === '1';
+  const edgeCache = !rangeHeader && !bypassCache ? getEdgeCache() : null;
+  const cacheReq = edgeCache ? buildCacheRequest(url) : null;
+
+  if (edgeCache && cacheReq) {
+    const cached = await edgeCache.match(cacheReq);
+    if (cached) {
+      const hitHeaders = new Headers(cached.headers);
+      hitHeaders.set('X-VK-Cache', 'HIT');
+      if (ifNoneMatch && hitHeaders.get('etag') === ifNoneMatch) {
+        return new Response(null, { status: 304, headers: hitHeaders });
+      }
+      return new Response(method === 'HEAD' ? null : cached.body, {
+        status: cached.status,
+        headers: hitHeaders
+      });
+    }
+  }
+
   const supabaseUrl = String(env?.SUPABASE_URL || env?.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, '');
   const targetUrl = `${supabaseUrl}/storage/v1/object/public/${cleanBucket}/${cleanPath}${url.search}`;
 
   const upstreamHeaders = new Headers({ 'User-Agent': 'VistaraKrafts-Cloudflare-Proxy/1.0' });
-  const rangeHeader = request.headers.get('range');
   if (rangeHeader) upstreamHeaders.set('Range', rangeHeader);
-  const ifNoneMatch = request.headers.get('if-none-match');
   if (ifNoneMatch) upstreamHeaders.set('If-None-Match', ifNoneMatch);
 
   const upstreamResponse = await fetch(targetUrl, {
@@ -141,14 +293,23 @@ async function handleStorageProxy(request, url, env, prefix) {
     if (val) outHeaders.set(h, val);
   }
   outHeaders.set('Access-Control-Allow-Origin', '*');
-  if (upstreamResponse.ok && !outHeaders.has('Cache-Control')) {
+  if (upstreamResponse.ok) {
+    outHeaders.delete('pragma');
+    outHeaders.delete('expires');
     outHeaders.set('Cache-Control', 'public, max-age=31536000, immutable');
   }
+  outHeaders.set('X-VK-Cache', 'MISS');
 
-  return new Response(method === 'HEAD' ? null : upstreamResponse.body, {
+  const finalRes = new Response(method === 'HEAD' ? null : upstreamResponse.body, {
     status: upstreamResponse.status,
     headers: outHeaders
   });
+
+  if (edgeCache && cacheReq && method === 'GET' && upstreamResponse.status === 200) {
+    safeWaitUntil(ctx, edgeCache.put(cacheReq, finalRes.clone()));
+  }
+
+  return finalRes;
 }
 
 async function fetchAsset(env, request, targetPathname) {
@@ -198,6 +359,29 @@ export default {
 
     // 2. API routes
     if (pathname.startsWith('/api/')) {
+      if (pathname === '/api/cache-purge') {
+        const purgeRes = await handleCachePurge(request, url, env);
+        return applySecurityAndCacheHeaders(purgeRes, pathname, url, env, { applyCacheRules: false, isApi: true });
+      }
+
+      const rateCheck = checkEdgeRateLimit(request, pathname);
+      if (!rateCheck.allowed) {
+        const rateRes = new Response(
+          JSON.stringify({
+            success: false,
+            error: `Too many requests. Please retry after ${rateCheck.retryAfter} seconds.`
+          }),
+          {
+            status: 429,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Retry-After': String(rateCheck.retryAfter)
+            }
+          }
+        );
+        return applySecurityAndCacheHeaders(rateRes, pathname, url, env, { applyCacheRules: false, isApi: true });
+      }
+
       const handler = API_ROUTES.get(pathname);
       if (!handler) {
         const res404 = new Response(JSON.stringify({ success: false, error: 'Endpoint not found' }), {
@@ -206,13 +390,34 @@ export default {
         });
         return applySecurityAndCacheHeaders(res404, pathname, url, env, { applyCacheRules: false, isApi: true });
       }
-      const apiRes = await invokeNodeHandler(handler, request, env, ctx);
-      return applySecurityAndCacheHeaders(apiRes, pathname, url, env, { applyCacheRules: false, isApi: true });
+      const startedAt = Date.now();
+      const maxBodyBytes = pathname === '/api/submit-review' ? REVIEW_MAX_BODY_BYTES : undefined;
+      const apiRes = await invokeNodeHandler(handler, request, env, ctx, { maxBodyBytes });
+      const durationMs = Date.now() - startedAt;
+      if (apiRes.status >= 500 || durationMs > 1500) {
+        console.log(JSON.stringify({ level: apiRes.status >= 500 ? 'error' : 'warn', route: pathname, status: apiRes.status, durationMs }));
+      }
+      return applySecurityAndCacheHeaders(apiRes, pathname, url, env, {
+        applyCacheRules: false,
+        isApi: true,
+        publicApi: PUBLIC_CACHEABLE_APIS.has(pathname)
+      });
     }
 
-    // 3. Dynamic product SEO route & dynamic sitemap.xml
+    // 3. Dynamic product SEO route & dynamic sitemap.xml (with edge cache + ?refresh=1 bypass)
     const productMatch = pathname.match(/^\/product\/([^/]+)\/?$/);
     if (productMatch) {
+      const edgeCache = request.method === 'GET' && url.searchParams.get('refresh') !== '1' ? getEdgeCache() : null;
+      const cacheReq = edgeCache ? buildCacheRequest(url) : null;
+      if (edgeCache && cacheReq) {
+        const cached = await edgeCache.match(cacheReq);
+        if (cached) {
+          const hitHeaders = new Headers(cached.headers);
+          hitHeaders.set('X-VK-Cache', 'HIT');
+          return new Response(cached.body, { status: cached.status, headers: hitHeaders });
+        }
+      }
+
       let decodedId = productMatch[1];
       try {
         decodedId = decodeURIComponent(productMatch[1]);
@@ -220,12 +425,39 @@ export default {
       const productRes = await invokeNodeHandler(productPageHandler, request, env, ctx, {
         params: { id: decodedId }
       });
-      return applySecurityAndCacheHeaders(productRes, pathname, url, env, { applyCacheRules: false });
+      const outRes = applySecurityAndCacheHeaders(productRes, pathname, url, env, { applyCacheRules: false });
+      if (edgeCache && cacheReq && outRes.status === 200) {
+        const toCache = outRes.clone();
+        const outHeaders = new Headers(outRes.headers);
+        outHeaders.set('X-VK-Cache', 'MISS');
+        safeWaitUntil(ctx, edgeCache.put(cacheReq, toCache));
+        return new Response(outRes.body, { status: outRes.status, headers: outHeaders });
+      }
+      return outRes;
     }
 
     if (pathname === '/sitemap.xml') {
+      const edgeCache = request.method === 'GET' && url.searchParams.get('refresh') !== '1' ? getEdgeCache() : null;
+      const cacheReq = edgeCache ? buildCacheRequest(url) : null;
+      if (edgeCache && cacheReq) {
+        const cached = await edgeCache.match(cacheReq);
+        if (cached) {
+          const hitHeaders = new Headers(cached.headers);
+          hitHeaders.set('X-VK-Cache', 'HIT');
+          return new Response(cached.body, { status: cached.status, headers: hitHeaders });
+        }
+      }
+
       const sitemapRes = await invokeNodeHandler(sitemapHandler, request, env, ctx);
-      return applySecurityAndCacheHeaders(sitemapRes, pathname, url, env, { applyCacheRules: false });
+      const outRes = applySecurityAndCacheHeaders(sitemapRes, pathname, url, env, { applyCacheRules: false });
+      if (edgeCache && cacheReq && outRes.status === 200) {
+        const toCache = outRes.clone();
+        const outHeaders = new Headers(outRes.headers);
+        outHeaders.set('X-VK-Cache', 'MISS');
+        safeWaitUntil(ctx, edgeCache.put(cacheReq, toCache));
+        return new Response(outRes.body, { status: outRes.status, headers: outHeaders });
+      }
+      return outRes;
     }
 
     // 4. Staging/Preview robots.txt protection
@@ -242,11 +474,11 @@ export default {
 
     // 5. Supabase Public Storage Proxy rewrites
     if (pathname.startsWith('/cdn-assets/')) {
-      const proxyRes = await handleStorageProxy(request, url, env, '/cdn-assets/');
+      const proxyRes = await handleStorageProxy(request, url, env, ctx, '/cdn-assets/');
       return applySecurityAndCacheHeaders(proxyRes, pathname, url, env, { applyCacheRules: false });
     }
     if (pathname.startsWith('/storage/')) {
-      const proxyRes = await handleStorageProxy(request, url, env, '/storage/');
+      const proxyRes = await handleStorageProxy(request, url, env, ctx, '/storage/');
       return applySecurityAndCacheHeaders(proxyRes, pathname, url, env, { applyCacheRules: false });
     }
 

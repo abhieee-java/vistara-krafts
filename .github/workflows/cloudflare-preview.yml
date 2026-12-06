@@ -57,24 +57,40 @@ jobs:
   cloudflare-preview:
     name: Deploy Cloudflare Preview Build (Staging Only)
     needs: build-and-verify
-    if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
     runs-on: ubuntu-latest
     steps:
+      - name: Check Cloudflare deploy credentials
+        id: check_creds
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping preview deploy: CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets not set."
+          fi
+
       - name: Checkout PR branch
+        if: steps.check_creds.outputs.enabled == 'true'
         uses: actions/checkout@v4
 
       - name: Setup Node.js 22
+        if: steps.check_creds.outputs.enabled == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
 
       - name: Install & Build
+        if: steps.check_creds.outputs.enabled == 'true'
         run: |
           npm ci
           npm run build
 
       - name: Upload Cloudflare Worker Preview Version
+        if: steps.check_creds.outputs.enabled == 'true'
         id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

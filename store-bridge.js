@@ -332,6 +332,13 @@
 
   const memoryStorage = new Map();
   let isSyncingOrders = false;
+  let inFlightOrdersPromise = null;
+  let lastOrdersSyncAt = 0;
+  let inFlightCouponsPromise = null;
+  let lastCouponsSyncAt = 0;
+  let inFlightCatalogPromise = null;
+  let lastCatalogSyncAt = 0;
+  let catalogRealtimeDebounceTimer = null;
 
   function cloneFallback(val) {
     if (val && typeof val === 'object') {
@@ -2506,10 +2513,14 @@
       };
     },
 
-    async syncOrdersFromSupabase() {
-      if (isSyncingOrders) return this.getOrders();
-      isSyncingOrders = true;
+    async syncOrdersFromSupabase(options = {}) {
+      const force = Boolean(options && options.force);
+      if (inFlightOrdersPromise) return inFlightOrdersPromise;
       const currentOrders = this.getOrders();
+      if (!force && lastOrdersSyncAt && (Date.now() - lastOrdersSyncAt) < 4000) {
+        return currentOrders;
+      }
+      isSyncingOrders = true;
       if (!global.VistaraSupabase || !global.VistaraSupabase.isConfigured()) {
         isSyncingOrders = false;
         return currentOrders;
@@ -2525,178 +2536,194 @@
       const userEmail = (auth && auth.email) ? String(auth.email).trim().toLowerCase() : null;
       const isUuid = typeof userId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId.trim());
 
-      try {
-        let orderRows = null;
-        const localIds = currentOrders.map(o => o.orderId || o.orderNumber || o.id).filter(Boolean);
+      inFlightOrdersPromise = (async () => {
+        try {
+          let orderRows = null;
+          const localIds = currentOrders.map(o => o.orderId || o.orderNumber || o.id).filter(Boolean);
 
-        // 1. Primary: Dedicated SECURITY DEFINER RPC to fetch live orders by session order numbers or patron email
-        if (typeof client.rpc === 'function') {
-          try {
-            const { data: rpcOrders, error: rpcErr } = await client.rpc('get_storefront_orders', {
-              p_order_numbers: localIds.length > 0 ? localIds : null,
-              p_email: userEmail || null
-            });
-            if (!rpcErr && Array.isArray(rpcOrders) && rpcOrders.length > 0) {
-              orderRows = rpcOrders;
-            }
-          } catch (_rpcErr) {}
-
-          // Resilient fallback to get_my_orders for authenticated patrons
-          if (!orderRows && auth && (isUuid || userEmail)) {
+          // 1. Primary: Dedicated SECURITY DEFINER RPC to fetch live orders by session order numbers or patron email
+          if (typeof client.rpc === 'function') {
             try {
-              const { data: rpcOrders, error: rpcErr } = await client.rpc('get_my_orders');
+              const { data: rpcOrders, error: rpcErr } = await client.rpc('get_storefront_orders', {
+                p_order_numbers: localIds.length > 0 ? localIds : null,
+                p_email: userEmail || null
+              });
               if (!rpcErr && Array.isArray(rpcOrders) && rpcOrders.length > 0) {
                 orderRows = rpcOrders;
               }
             } catch (_rpcErr) {}
-          }
-        }
 
-        // 2. Authenticated customer fallback: Table query under RLS
-        if (!orderRows && auth && (isUuid || userEmail)) {
-          let query = client.from('orders').select('*').order('created_at', { ascending: false });
-          if (isUuid) {
-            query = query.eq('user_id', userId.trim());
-          } else if (userEmail) {
-            query = typeof query.ilike === 'function' ? query.ilike('customer_email', userEmail) : query.eq('customer_email', userEmail);
-          }
-          const { data, error } = await query;
-          if (!error && Array.isArray(data)) {
-            orderRows = data;
-          }
-        }
-
-        // 3. Guest visitor fallback: check only explicitly placed local order IDs in current session
-        if (!orderRows && !auth && localIds.length > 0) {
-          const { data, error } = await client
-            .from('orders')
-            .select('*')
-            .in('order_number', localIds)
-            .order('created_at', { ascending: false });
-
-          if (!error && Array.isArray(data)) {
-            orderRows = data;
-          }
-        }
-
-        if (Array.isArray(orderRows)) {
-          const mapped = orderRows.map(r => this.normalizeStorefrontOrder(r)).filter(Boolean);
-          const orderMap = new Map();
-          mapped.forEach(o => {
-            if (o && o.orderId) {
-              const existing = currentOrders.find(co =>
-                (co.orderId && co.orderId === o.orderId) ||
-                (co.orderNumber && co.orderNumber === o.orderNumber) ||
-                (co.id && co.id === o.id)
-              );
-              const mergedOrder = existing ? { ...existing, ...o } : o;
-              orderMap.set(o.orderId, mergedOrder);
+            // Resilient fallback to get_my_orders for authenticated patrons
+            if (!orderRows && auth && (isUuid || userEmail)) {
+              try {
+                const { data: rpcOrders, error: rpcErr } = await client.rpc('get_my_orders');
+                if (!rpcErr && Array.isArray(rpcOrders) && rpcOrders.length > 0) {
+                  orderRows = rpcOrders;
+                }
+              } catch (_rpcErr) {}
             }
-          });
-          currentOrders.forEach(o => {
-            if (o && o.orderId && !orderMap.has(o.orderId)) {
-              orderMap.set(o.orderId, o);
+          }
+
+          // 2. Authenticated customer fallback: Table query under RLS
+          if (!orderRows && auth && (isUuid || userEmail)) {
+            let query = client.from('orders').select('*').order('created_at', { ascending: false });
+            if (isUuid) {
+              query = query.eq('user_id', userId.trim());
+            } else if (userEmail) {
+              query = typeof query.ilike === 'function' ? query.ilike('customer_email', userEmail) : query.eq('customer_email', userEmail);
             }
-          });
-          const merged = Array.from(orderMap.values());
-          const isUnchanged = JSON.stringify(currentOrders) === JSON.stringify(merged);
-          if (!isUnchanged) {
-            safeWrite(STORAGE_KEYS.ORDERS, merged);
-            this.notify('orders_updated', merged);
+            const { data, error } = await query;
+            if (!error && Array.isArray(data)) {
+              orderRows = data;
+            }
           }
-          return merged;
-        }
 
-        if (!auth && localIds.length === 0) {
-          // Zero leakage: Guests without placed orders have strictly zero orders
-          if (currentOrders && currentOrders.length > 0) {
-            safeWrite(STORAGE_KEYS.ORDERS, []);
-            this.notify('orders_updated', []);
+          // 3. Guest visitor fallback: check only explicitly placed local order IDs in current session
+          if (!orderRows && !auth && localIds.length > 0) {
+            const { data, error } = await client
+              .from('orders')
+              .select('*')
+              .in('order_number', localIds)
+              .order('created_at', { ascending: false });
+
+            if (!error && Array.isArray(data)) {
+              orderRows = data;
+            }
           }
-          return [];
-        }
 
-        return currentOrders;
-      } catch (e) {
-        return currentOrders;
-      } finally {
-        isSyncingOrders = false;
-      }
+          if (Array.isArray(orderRows)) {
+            const mapped = orderRows.map(r => this.normalizeStorefrontOrder(r)).filter(Boolean);
+            const orderMap = new Map();
+            mapped.forEach(o => {
+              if (o && o.orderId) {
+                const existing = currentOrders.find(co =>
+                  (co.orderId && co.orderId === o.orderId) ||
+                  (co.orderNumber && co.orderNumber === o.orderNumber) ||
+                  (co.id && co.id === o.id)
+                );
+                const mergedOrder = existing ? { ...existing, ...o } : o;
+                orderMap.set(o.orderId, mergedOrder);
+              }
+            });
+            currentOrders.forEach(o => {
+              if (o && o.orderId && !orderMap.has(o.orderId)) {
+                orderMap.set(o.orderId, o);
+              }
+            });
+            const merged = Array.from(orderMap.values());
+            const isUnchanged = JSON.stringify(currentOrders) === JSON.stringify(merged);
+            if (!isUnchanged) {
+              safeWrite(STORAGE_KEYS.ORDERS, merged);
+              this.notify('orders_updated', merged);
+            }
+            lastOrdersSyncAt = Date.now();
+            return merged;
+          }
+
+          if (!auth && localIds.length === 0) {
+            // Zero leakage: Guests without placed orders have strictly zero orders
+            if (currentOrders && currentOrders.length > 0) {
+              safeWrite(STORAGE_KEYS.ORDERS, []);
+              this.notify('orders_updated', []);
+            }
+            lastOrdersSyncAt = Date.now();
+            return [];
+          }
+
+          return currentOrders;
+        } catch (e) {
+          return currentOrders;
+        } finally {
+          isSyncingOrders = false;
+          inFlightOrdersPromise = null;
+        }
+      })();
+      return inFlightOrdersPromise;
     },
 
-    async syncCouponsFromSupabase() {
+    async syncCouponsFromSupabase(options = {}) {
+      const force = Boolean(options && options.force);
+      if (inFlightCouponsPromise) return inFlightCouponsPromise;
+      if (!force && lastCouponsSyncAt && (Date.now() - lastCouponsSyncAt) < 15000) return;
       if (!global.VistaraSupabase || !global.VistaraSupabase.isConfigured()) return;
       const client = global.VistaraSupabase.getClient();
       if (!client) return;
-      try {
-        const { data, error } = await client
-          .from('coupons')
-          .select('*');
+      inFlightCouponsPromise = (async () => {
+        try {
+          const { data, error } = await client
+            .from('coupons')
+            .select('*');
 
-        if (error || !Array.isArray(data)) return;
+          if (error || !Array.isArray(data)) return;
 
-        hasSyncedCouponsFromBackend = true;
-        safeWrite('vk_coupons_synced_from_db', true);
+          lastCouponsSyncAt = Date.now();
+          hasSyncedCouponsFromBackend = true;
+          safeWrite('vk_coupons_synced_from_db', true);
 
-        const currentKnownCodes = new Set([
-          ...Object.keys(COUPONS),
-          ...Object.keys(DYNAMIC_COUPONS),
-          ...Object.keys(safeRead(STORAGE_KEYS.DYNAMIC_COUPONS, {}))
-        ]);
+          const currentKnownCodes = new Set([
+            ...Object.keys(COUPONS),
+            ...Object.keys(DYNAMIC_COUPONS),
+            ...Object.keys(safeRead(STORAGE_KEYS.DYNAMIC_COUPONS, {}))
+          ]);
 
-        const dbCodes = new Set(data.map(c => String(c.code).trim().toUpperCase()));
+          const dbCodes = new Set(data.map(c => String(c.code).trim().toUpperCase()));
 
-        // Any previously known coupon that is NOT in the database is authoritatively deleted!
-        const deletedList = safeRead(STORAGE_KEYS.DELETED_COUPONS, []);
-        const deletedSet = new Set(Array.isArray(deletedList) ? deletedList.map(c => String(c).trim().toUpperCase()) : []);
+          // Any previously known coupon that is NOT in the database is authoritatively deleted!
+          const deletedList = safeRead(STORAGE_KEYS.DELETED_COUPONS, []);
+          const deletedSet = new Set(Array.isArray(deletedList) ? deletedList.map(c => String(c).trim().toUpperCase()) : []);
 
-        for (const code of currentKnownCodes) {
-          if (!dbCodes.has(code)) {
-            deletedSet.add(code);
-            delete DYNAMIC_COUPONS[code];
+          for (const code of currentKnownCodes) {
+            if (!dbCodes.has(code)) {
+              deletedSet.add(code);
+              delete DYNAMIC_COUPONS[code];
+            }
           }
-        }
 
-        for (const k of Object.keys(DYNAMIC_COUPONS)) {
-          delete DYNAMIC_COUPONS[k];
-        }
-
-        data.forEach(c => {
-          const code = String(c.code).trim().toUpperCase();
-          if (deletedSet.has(code)) {
-            deletedSet.delete(code);
+          for (const k of Object.keys(DYNAMIC_COUPONS)) {
+            delete DYNAMIC_COUPONS[k];
           }
-          const isExpired = c.expires_at ? new Date(c.expires_at).getTime() < Date.now() : false;
-          DYNAMIC_COUPONS[code] = {
-            code,
-            type: c.discount_type === 'percentage' ? 'percent' : 'flat',
-            value: Number(c.discount_value || 0),
-            minOrder: Number(c.min_order_value || 0),
-            isActive: c.is_active !== false,
-            showInStorefront: c.show_in_storefront !== false,
-            isExpired,
-            expiryDate: c.expires_at || null,
-            desc: c.discount_type === 'percentage'
-              ? `${c.discount_value}% Studio Promo discount applied!`
-              : `₹${c.discount_value} flat off on your studio bag!`
-          };
-        });
+
+          data.forEach(c => {
+            const code = String(c.code).trim().toUpperCase();
+            if (deletedSet.has(code)) {
+              deletedSet.delete(code);
+            }
+            const isExpired = c.expires_at ? new Date(c.expires_at).getTime() < Date.now() : false;
+            DYNAMIC_COUPONS[code] = {
+              code,
+              type: c.discount_type === 'percentage' ? 'percent' : 'flat',
+              value: Number(c.discount_value || 0),
+              minOrder: Number(c.min_order_value || 0),
+              isActive: c.is_active !== false,
+              showInStorefront: c.show_in_storefront !== false,
+              isExpired,
+              expiryDate: c.expires_at || null,
+              desc: c.discount_type === 'percentage'
+                ? `${c.discount_value}% Studio Promo discount applied!`
+                : `₹${c.discount_value} flat off on your studio bag!`
+            };
+          });
         safeWrite(STORAGE_KEYS.DELETED_COUPONS, Array.from(deletedSet));
         safeWrite(STORAGE_KEYS.DYNAMIC_COUPONS, DYNAMIC_COUPONS);
         this.notify('coupons_updated', DYNAMIC_COUPONS);
 
         // Auto-reconcile active cart coupon if it was deleted, disabled, or expired
         const activeCoupon = this.getCouponCode();
-        if (activeCoupon) {
-          const all = getAllCoupons();
-          const target = all[activeCoupon];
-          const isTargetExpired = target && (target.isExpired || (target.expiryDate && new Date(target.expiryDate).getTime() < Date.now()));
-          if (!target || target.isActive === false || isTargetExpired) {
-            safeWrite(STORAGE_KEYS.COUPON, '');
-            this.notify('cart_updated', this.getCartSummary());
+          if (activeCoupon) {
+            const all = getAllCoupons();
+            const target = all[activeCoupon];
+            const isTargetExpired = target && (target.isExpired || (target.expiryDate && new Date(target.expiryDate).getTime() < Date.now()));
+            if (!target || target.isActive === false || isTargetExpired) {
+              safeWrite(STORAGE_KEYS.COUPON, '');
+              this.notify('cart_updated', this.getCartSummary());
+            }
           }
+        } catch (e) {
+        } finally {
+          inFlightCouponsPromise = null;
         }
-      } catch (e) {}
+      })();
+      return inFlightCouponsPromise;
     },
 
     syncDeliveryPriceInAnnouncement,
@@ -2977,9 +3004,9 @@
 
     async refreshCatalog({ smooth = true, manual = false } = {}) {
       try {
-        if (typeof syncFromSupabase === 'function') await syncFromSupabase();
-        if (typeof this.syncSettingsFromSupabase === 'function') await this.syncSettingsFromSupabase();
-        if (typeof this.syncCouponsFromSupabase === 'function') await this.syncCouponsFromSupabase();
+        if (typeof syncFromSupabase === 'function') await syncFromSupabase({ force: true });
+        if (typeof this.syncSettingsFromSupabase === 'function') await this.syncSettingsFromSupabase({ force: true });
+        if (typeof this.syncCouponsFromSupabase === 'function') await this.syncCouponsFromSupabase({ force: true });
         const updatedSettings = this.getSettings();
         if (typeof global.applyStorefrontSettings === 'function') {
           global.applyStorefrontSettings(updatedSettings);
@@ -2999,7 +3026,7 @@
     async verifyCheckoutProducts() {
       // Authoritative database check: executed strictly ONCE when entering checkout / placing order
       try {
-        if (typeof syncFromSupabase === 'function') await syncFromSupabase();
+        if (typeof syncFromSupabase === 'function') await syncFromSupabase({ force: true });
         return { verified: true };
       } catch (_) {
         return { verified: false };
@@ -3611,25 +3638,31 @@
   };
 
   // Live Supabase Ingestion & Synchronization
-  async function syncFromSupabase() {
-    try {
-      if (typeof global !== 'undefined' && (global.__VK_DISABLE_SUPABASE_AUTO_SYNC__ || global.__VK_TEST_ENV__)) return;
-      if (typeof window !== 'undefined' && (window.__VK_DISABLE_SUPABASE_AUTO_SYNC__ || window.__VK_TEST_ENV__)) return;
+  async function syncFromSupabase(options = {}) {
+    const force = Boolean(options && options.force);
+    if (inFlightCatalogPromise) return inFlightCatalogPromise;
+    if (!force && lastCatalogSyncAt && (Date.now() - lastCatalogSyncAt) < 15000) return;
 
-      const url = backendConfig.supabase.url;
-      const key = backendConfig.supabase.anonKey;
-      if (!url || !key || url.includes('xyzcompany')) return;
+    inFlightCatalogPromise = (async () => {
+      try {
+        if (typeof global !== 'undefined' && (global.__VK_DISABLE_SUPABASE_AUTO_SYNC__ || global.__VK_TEST_ENV__)) return;
+        if (typeof window !== 'undefined' && (window.__VK_DISABLE_SUPABASE_AUTO_SYNC__ || window.__VK_TEST_ENV__)) return;
 
-      const endpoint = `${url}/rest/v1/products?select=*&is_active=eq.true&order=created_at.desc`;
-      const res = await fetch(endpoint, {
-        headers: {
-          'apikey': key,
-          'Authorization': `Bearer ${key}`
-        }
-      });
-      if (!res.ok) return;
+        const url = backendConfig.supabase.url;
+        const key = backendConfig.supabase.anonKey;
+        if (!url || !key || url.includes('xyzcompany')) return;
 
-      const liveProducts = await res.json();
+        const endpoint = `${url}/rest/v1/products?select=*&is_active=eq.true&order=created_at.desc`;
+        const res = await fetch(endpoint, {
+          headers: {
+            'apikey': key,
+            'Authorization': `Bearer ${key}`
+          }
+        });
+        if (!res.ok) return;
+
+        lastCatalogSyncAt = Date.now();
+        const liveProducts = await res.json();
       if (Array.isArray(liveProducts)) {
         const normalized = liveProducts.map(row => {
           const parseField = (val, fallback) => {
@@ -3715,9 +3748,13 @@
           }
         }
       }
-    } catch (e) {
-      // Graceful offline fallback
-    }
+      } catch (e) {
+        // Graceful offline fallback
+      } finally {
+        inFlightCatalogPromise = null;
+      }
+    })();
+    return inFlightCatalogPromise;
   }
 
   Store.syncFromSupabase = syncFromSupabase;
@@ -4131,6 +4168,13 @@
             })
             .on('postgres_changes', { event: '*', schema: 'public', table: 'coupons' }, handleRealtimeCoupon)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, handleRealtimeOrder)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+              if (catalogRealtimeDebounceTimer) clearTimeout(catalogRealtimeDebounceTimer);
+              catalogRealtimeDebounceTimer = setTimeout(() => {
+                syncFromSupabase({ force: true });
+                if (typeof syncProductImageCacheDelta === 'function') syncProductImageCacheDelta();
+              }, 250);
+            })
             .subscribe();
         }
       }

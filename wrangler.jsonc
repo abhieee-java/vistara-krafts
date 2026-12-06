@@ -12,7 +12,25 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": true
+    "run_worker_first": [
+      "/api/*",
+      "/product/*",
+      "/sitemap.xml",
+      "/cdn-assets/*",
+      "/storage/*",
+      "/verify",
+      "/confirm",
+      "/auth/*",
+      "/about",
+      "/privacy",
+      "/terms",
+      "/editorial-policy",
+      "/404",
+      "/404.html",
+      "/robots.txt",
+      "/sw.js",
+      "/"
+    ]
   },
   "observability": {
     "enabled": true,

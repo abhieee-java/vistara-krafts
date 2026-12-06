@@ -225,4 +225,104 @@ test('Cloudflare Worker Adapter & vercel.json Parity Suite', async (t) => {
     assert.ok(configSource.includes('isWorkersRuntime()'));
     assert.ok(configSource.includes('if (isWorkersRuntime()) return;'));
   });
+
+  await t.test('8. Security & Exhaustion Guards: Private no-store, 413 payload cap, and 429 rate limit', async () => {
+    const env = {
+      ASSETS: createMockAssets(),
+      RAZORPAY_WEBHOOK_SECRET: 'test_purge_secret_123'
+    };
+
+    const bigBody = JSON.stringify({ pad: 'a'.repeat(140 * 1024) });
+    const oversizedRes = await worker.fetch(new Request('https://www.vistarakrafts.com/api/create-order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': String(bigBody.length) },
+      body: bigBody
+    }), env, {});
+    assert.strictEqual(oversizedRes.status, 413);
+    assert.match(oversizedRes.headers.get('cache-control') || '', /no-store/);
+    assert.match(oversizedRes.headers.get('cache-control') || '', /private/);
+
+    const testIp = '198.51.100.77';
+    let lastRateRes = null;
+    for (let i = 0; i < 16; i++) {
+      lastRateRes = await worker.fetch(new Request('https://www.vistarakrafts.com/api/send-verification-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': testIp },
+        body: '{}'
+      }), env, {});
+    }
+    assert.strictEqual(lastRateRes.status, 429);
+    assert.ok(Number(lastRateRes.headers.get('retry-after')) >= 1);
+    assert.match(lastRateRes.headers.get('cache-control') || '', /no-store/);
+  });
+
+  await t.test('9. Edge Cache HIT/MISS, Authorized /api/cache-purge, and Static Asset Worker Bypass', async () => {
+    const cacheStore = new Map();
+    const prevCaches = globalThis.caches;
+    globalThis.caches = {
+      default: {
+        match: async (req) => {
+          const hit = cacheStore.get(typeof req === 'string' ? req : req.url);
+          return hit ? hit.clone() : undefined;
+        },
+        put: async (req, res) => {
+          cacheStore.set(typeof req === 'string' ? req : req.url, res.clone());
+        },
+        delete: async (req) => cacheStore.delete(typeof req === 'string' ? req : req.url)
+      }
+    };
+
+    const prevFetch = global.fetch;
+    let upstreamCount = 0;
+    global.fetch = async () => {
+      upstreamCount += 1;
+      return new Response('WEBP_IMAGE_BYTES', {
+        status: 200,
+        headers: { 'Content-Type': 'image/webp', 'ETag': '"v1"' }
+      });
+    };
+
+    try {
+      const env = {
+        ASSETS: createMockAssets(),
+        SUPABASE_URL: 'https://niamxrskqhjvzwxomxrx.supabase.co',
+        RAZORPAY_WEBHOOK_SECRET: 'purge_secret_abc'
+      };
+      const pending = [];
+      const ctx = { waitUntil: (p) => pending.push(p) };
+
+      const missRes = await worker.fetch(new Request('https://www.vistarakrafts.com/cdn-assets/product-images/vase.webp'), env, ctx);
+      assert.strictEqual(missRes.status, 200);
+      assert.strictEqual(missRes.headers.get('x-vk-cache'), 'MISS');
+      await Promise.all(pending);
+
+      const hitRes = await worker.fetch(new Request('https://www.vistarakrafts.com/cdn-assets/product-images/vase.webp'), env, ctx);
+      assert.strictEqual(hitRes.status, 200);
+      assert.strictEqual(hitRes.headers.get('x-vk-cache'), 'HIT');
+      assert.strictEqual(upstreamCount, 1);
+
+      const unauthPurge = await worker.fetch(new Request('https://www.vistarakrafts.com/api/cache-purge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paths: ['/cdn-assets/product-images/vase.webp'] })
+      }), env, ctx);
+      assert.strictEqual(unauthPurge.status, 401);
+
+      const authPurge = await worker.fetch(new Request('https://www.vistarakrafts.com/api/cache-purge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-vk-purge-secret': 'purge_secret_abc' },
+        body: JSON.stringify({ paths: ['/cdn-assets/product-images/vase.webp'] })
+      }), env, ctx);
+      assert.strictEqual(authPurge.status, 200);
+      const purgeJson = await authPurge.json();
+      assert.strictEqual(purgeJson.purged[0].deleted, true);
+
+      const wranglerCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8'));
+      assert.ok(Array.isArray(wranglerCfg.assets.run_worker_first), 'run_worker_first must be an explicit route array so static assets bypass Worker');
+      assert.ok(fs.existsSync(path.join(ROOT, 'public/_headers')), 'public/_headers must exist for edge-served static assets');
+    } finally {
+      global.fetch = prevFetch;
+      globalThis.caches = prevCaches;
+    }
+  });
 });

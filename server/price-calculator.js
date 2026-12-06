@@ -369,10 +369,17 @@ export class PriceCalculator {
     // Coupon verification
     let couponDiscount = 0;
     let validatedCouponCode = '';
+    let couponValidation = { provided: false, code: '', found: null, minOrderMet: true };
     const cleanCoupon = String(couponCode || '').trim().toUpperCase();
 
     if (cleanCoupon && subtotal > 0) {
       const couponObj = await this.fetchAuthoritativeCoupon(cleanCoupon);
+      couponValidation = {
+        provided: true,
+        code: cleanCoupon,
+        found: couponObj || null,
+        minOrderMet: Boolean(couponObj && subtotal >= couponObj.minOrder)
+      };
       if (couponObj) {
         if (subtotal >= couponObj.minOrder) {
           if (couponObj.type === 'flat') {
@@ -402,6 +409,7 @@ export class PriceCalculator {
       regularTotal,
       couponCode: validatedCouponCode,
       couponDiscount,
+      couponValidation,
       shippingFee,
       isFreeShipping,
       gstAmount,

@@ -52,18 +52,21 @@ export default async function handler(req, res) {
     // Cache at edge for 1 year, immutable for performance
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
 
-    // Force browser download with a clean native filename if requested or if download flag is set
-    const downloadFilename = name || cleanFile.split('/').pop() || 'vistara-krafts-asset';
+    // Force browser download with a clean native filename sanitized against header injection
+    const rawName = String(name || cleanFile.split('/').pop() || 'vistara-krafts-asset');
+    const downloadFilename = rawName.replace(/["\r\n\\/]/g, '_') || 'vistara-krafts-asset';
     const dispositionType = (download === 'true' || download === '1' || name) ? 'attachment' : 'inline';
     res.setHeader('Content-Disposition', `${dispositionType}; filename="${downloadFilename}"`);
 
-    // Stream the body directly to client
     if (req.method === 'HEAD') {
       return res.status(200).end();
     }
 
+    if (upstreamResponse.body && globalThis.__CF_WORKER__ === true) {
+      return res.status(200).send(upstreamResponse.body);
+    }
     const arrayBuffer = await upstreamResponse.arrayBuffer();
-    return res.status(200).send(Buffer.from(arrayBuffer));
+    return res.status(200).send(typeof Buffer !== 'undefined' ? Buffer.from(arrayBuffer) : new Uint8Array(arrayBuffer));
   } catch (err) {
     console.error('[Download Proxy Error]:', err.message);
     return res.status(500).json({ success: false, error: 'Internal Download Proxy Error' });
