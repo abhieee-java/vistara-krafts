@@ -1,0 +1,102 @@
+name: Cloudflare Storefront Preview & CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  build-and-verify:
+    name: Build, Contract & Secret-Leakage Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Build Storefront bundle
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://niamxrskqhjvzwxomxrx.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_gK22Lr7xNqKI7VFAfnsQTA_7UD0S2iu' }}
+          VITE_RAZORPAY_KEY_ID: ${{ vars.VITE_RAZORPAY_KEY_ID || 'rzp_test_TpT9QQKuBwPSmm' }}
+
+      - name: Verify no server secrets leaked into dist/
+        run: |
+          if grep -rnE "RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|SUPABASE_SERVICE_ROLE_KEY|RESEND_API_KEY|re_[A-Za-z0-9]{16,}" dist/; then
+            echo "ERROR: Server secret or reference leaked into dist/ client bundle!"
+            exit 1
+          fi
+          echo "PASS: Zero server secrets found in dist/"
+
+      - name: Run Worker Adapter & Routing Parity Suite
+        run: node --test test/worker-adapter-parity.test.mjs
+
+      - name: Run Core Email & Payment Contract Suites
+        run: |
+          node test/email-sender-routing.test.mjs
+          node test/payment-integrity.test.mjs
+          node test/content-moderation-security.test.mjs
+
+      - name: Validate Wrangler Staging Packaging (Dry Run)
+        run: npx wrangler deploy --env staging --dry-run --outdir .wrangler/dry-run
+
+  cloudflare-preview:
+    name: Deploy Cloudflare Preview Build (Staging Only)
+    needs: build-and-verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare deploy credentials
+        id: check_creds
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping preview deploy: CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets not set."
+          fi
+
+      - name: Checkout PR branch
+        if: steps.check_creds.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        if: steps.check_creds.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install & Build
+        if: steps.check_creds.outputs.enabled == 'true'
+        run: |
+          npm ci
+          npm run build
+
+      - name: Upload Cloudflare Worker Preview Version
+        if: steps.check_creds.outputs.enabled == 'true'
+        id: preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          ALIAS="pr-${{ github.event.pull_request.number || github.run_number }}"
+          OUT=$(npx wrangler versions upload --env staging --preview-alias "$ALIAS" 2>&1)
+          echo "$OUT"
+          echo "alias=$ALIAS" >> "$GITHUB_OUTPUT"

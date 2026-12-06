@@ -8,6 +8,12 @@
     "build:css": "tailwindcss -i ./tailwind-input.css -o ./tailwind.min.css --minify",
     "build": "npm run build:css && vite build",
     "preview": "vite preview --port 3000",
+    "cf:dev": "wrangler dev --env staging",
+    "cf:dry-run": "wrangler deploy --env staging --dry-run --outdir .wrangler/dry-run",
+    "cf:deploy:staging": "wrangler deploy --env staging",
+    "cf:deploy:production": "wrangler deploy --env production",
+    "cf:types": "wrangler types",
+    "test:worker-parity": "node --test test/worker-adapter-parity.test.mjs",
     "test": "node verify-storefront.mjs && node test/content-moderation-security.test.mjs && node test/payment-security.test.mjs && node test/settings-sync-e2e.test.mjs && node test/test-announcement-delivery-sync.mjs && node test/auth-production-verification.test.mjs && node test/order-isolation-security.test.mjs && node test/welcome-email-resend.test.mjs && node test/email-verification-otp.test.mjs && node test/account-suspension-security.test.mjs && node test/analytics-ecommerce-events.test.mjs && node test/cookie-binary-choice.test.mjs && node test/zero-refresh-optimistic-ui.test.mjs && node test/cart-qty-zero-refresh.test.mjs && node test/custom-keepsake-flow.test.mjs && node test/buy-now-isolation.test.mjs",
     "lint": "echo 'No lint specified'"
   },
@@ -17,7 +23,8 @@
     "@vitejs/plugin-react": "^4.7.0",
     "tailwindcss": "^3.4.17",
     "typescript": "^7.0.2",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "wrangler": "4.171.0"
   },
   "dependencies": {
     "clsx": "^2.1.1",

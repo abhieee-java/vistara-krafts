@@ -156,10 +156,13 @@ export class OrderService {
       throw new Error('Order total must be greater than zero.');
     }
 
-    // Explicitly validate promotional code if supplied by client
+    // Explicitly validate promotional code if supplied by client (reuses single DB lookup from calculateAuthoritativeOrder)
     if (couponCode && typeof couponCode === 'string' && couponCode.trim()) {
       const cleanCoupon = couponCode.trim().toUpperCase();
-      const couponObj = await PriceCalculator.fetchAuthoritativeCoupon(cleanCoupon);
+      const cv = calc.couponValidation;
+      const couponObj = cv && cv.provided && cv.code === cleanCoupon
+        ? cv.found
+        : await PriceCalculator.fetchAuthoritativeCoupon(cleanCoupon);
       if (!couponObj) {
         throw new Error(`Promotional voucher "${cleanCoupon}" is invalid, inactive, or has expired.`);
       }

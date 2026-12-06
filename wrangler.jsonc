@@ -1,0 +1,106 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "vistara-krafts-storefront",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "nodejs_compat_populate_process_env"
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": [
+      "/api/*",
+      "/product/*",
+      "/sitemap.xml",
+      "/cdn-assets/*",
+      "/storage/*",
+      "/verify",
+      "/confirm",
+      "/auth/*",
+      "/about",
+      "/privacy",
+      "/terms",
+      "/editorial-policy",
+      "/404",
+      "/404.html",
+      "/robots.txt",
+      "/sw.js",
+      "/"
+    ]
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "vars": {
+    "ENVIRONMENT": "development",
+    "NOINDEX_STAGING": "true",
+    "SITE_URL": "https://www.vistarakrafts.com",
+    "SUPABASE_URL": "https://niamxrskqhjvzwxomxrx.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_gK22Lr7xNqKI7VFAfnsQTA_7UD0S2iu",
+    "RAZORPAY_KEY_ID": "rzp_test_TpT9QQKuBwPSmm",
+    "FREE_SHIPPING_THRESHOLD": "999",
+    "STANDARD_SHIPPING_FEE": "99",
+    "RESEND_FROM_EMAIL": "Vistāra Krafts <welcome@vistarakrafts.com>",
+    "RESEND_WELCOME_FROM_EMAIL": "Vistāra Krafts <welcome@vistarakrafts.com>",
+    "RESEND_NOREPLY_FROM_EMAIL": "Vistāra Krafts <noreply@vistarakrafts.com>",
+    "RESEND_SECURITY_FROM_EMAIL": "Vistāra Krafts Security <security@vistarakrafts.com>",
+    "RESEND_ORDERS_FROM_EMAIL": "Vistāra Krafts Orders <orders@vistarakrafts.com>",
+    "RESEND_PAYMENTS_FROM_EMAIL": "Vistāra Krafts Payments <payments@vistarakrafts.com>",
+    "RESEND_SUPPORT_FROM_EMAIL": "Vistāra Krafts Support <support@vistarakrafts.com>"
+  },
+  "env": {
+    "staging": {
+      "name": "vistara-krafts-storefront-staging",
+      "workers_dev": true,
+      "preview_urls": true,
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "NOINDEX_STAGING": "true",
+        "SITE_URL": "https://www.vistarakrafts.com",
+        "SUPABASE_URL": "https://niamxrskqhjvzwxomxrx.supabase.co",
+        "SUPABASE_ANON_KEY": "sb_publishable_gK22Lr7xNqKI7VFAfnsQTA_7UD0S2iu",
+        "RAZORPAY_KEY_ID": "rzp_test_TpT9QQKuBwPSmm",
+        "FREE_SHIPPING_THRESHOLD": "999",
+        "STANDARD_SHIPPING_FEE": "99",
+        "RESEND_FROM_EMAIL": "Vistāra Krafts <welcome@vistarakrafts.com>",
+        "RESEND_WELCOME_FROM_EMAIL": "Vistāra Krafts <welcome@vistarakrafts.com>",
+        "RESEND_NOREPLY_FROM_EMAIL": "Vistāra Krafts <noreply@vistarakrafts.com>",
+        "RESEND_SECURITY_FROM_EMAIL": "Vistāra Krafts Security <security@vistarakrafts.com>",
+        "RESEND_ORDERS_FROM_EMAIL": "Vistāra Krafts Orders <orders@vistarakrafts.com>",
+        "RESEND_PAYMENTS_FROM_EMAIL": "Vistāra Krafts Payments <payments@vistarakrafts.com>",
+        "RESEND_SUPPORT_FROM_EMAIL": "Vistāra Krafts Support <support@vistarakrafts.com>"
+      }
+    },
+    "production": {
+      "name": "vistara-krafts-storefront",
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": {
+        "ENVIRONMENT": "production",
+        "NOINDEX_STAGING": "false",
+        "SITE_URL": "https://www.vistarakrafts.com",
+        "SUPABASE_URL": "https://niamxrskqhjvzwxomxrx.supabase.co",
+        "SUPABASE_ANON_KEY": "sb_publishable_gK22Lr7xNqKI7VFAfnsQTA_7UD0S2iu",
+        "RAZORPAY_KEY_ID": "rzp_test_TpT9QQKuBwPSmm",
+        "FREE_SHIPPING_THRESHOLD": "999",
+        "STANDARD_SHIPPING_FEE": "99",
+        "RESEND_FROM_EMAIL": "Vistāra Krafts <welcome@vistarakrafts.com>",
+        "RESEND_WELCOME_FROM_EMAIL": "Vistāra Krafts <welcome@vistarakrafts.com>",
+        "RESEND_NOREPLY_FROM_EMAIL": "Vistāra Krafts <noreply@vistarakrafts.com>",
+        "RESEND_SECURITY_FROM_EMAIL": "Vistāra Krafts Security <security@vistarakrafts.com>",
+        "RESEND_ORDERS_FROM_EMAIL": "Vistāra Krafts Orders <orders@vistarakrafts.com>",
+        "RESEND_PAYMENTS_FROM_EMAIL": "Vistāra Krafts Payments <payments@vistarakrafts.com>",
+        "RESEND_SUPPORT_FROM_EMAIL": "Vistāra Krafts Support <support@vistarakrafts.com>"
+      }
+    }
+  }
+}

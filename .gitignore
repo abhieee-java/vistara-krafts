@@ -8,3 +8,7 @@ scratch/
 .env.*
 .env.local
 .env.*.local
+.wrangler/
+.dev.vars
+.dev.vars.*
+worker-configuration.d.ts
