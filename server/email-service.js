@@ -396,7 +396,7 @@ export class EmailService {
                   <strong>Authoritative Live Tracking:</strong> Transparent production timelines tracking silica curing, casting, diamond-edge polishing, and dispatch.
                 </div>
                 <div class="feature-item">
-                  <strong>Express Pan-India:</strong> Solvent-safe, multi-layered shockproof packaging with reliable DTDC Express &amp; Speed Post transit and 18% GST tax invoices.
+                  <strong>Express Pan-India:</strong> Solvent-safe, multi-layered shockproof packaging with reliable DTDC Express &amp; Speed Post transit and official tax invoices.
                 </div>
               </div>
 
@@ -411,7 +411,7 @@ export class EmailService {
             <!-- Footer -->
             <div class="footer-bar">
               <div class="footer-trust">
-                ✦ 100% Verified Atelier • DTDC &amp; Speed Post Logistics • 18% GST ITC Invoicing
+                ✦ 100% Verified Atelier • DTDC &amp; Speed Post Logistics • Official Tax Invoices
               </div>
               <p class="footer-text">
                 <strong>Vistāra Krafts Studio</strong> • Guwahati Atelier, Assam 781001, India
@@ -462,7 +462,7 @@ Enjoy 10% off your first handcrafted keepsake, ocean serving board, or optical r
 THE VISTĀRA ATELIER GUARANTEE:
 • Museum-Grade Preservation: Custom 5-stage silica dehydration ensuring vibrant petals and crystal-clear 50mm resin casting without yellowing.
 • Authoritative Live Tracking: Transparent production timelines tracking silica curing, casting, diamond-edge polishing, and dispatch.
-• Express Pan-India: Solvent-safe, multi-layered shockproof packaging with reliable DTDC Express & Speed Post transit and 18% GST tax invoices.
+• Express Pan-India: Solvent-safe, multi-layered shockproof packaging with reliable DTDC Express & Speed Post transit and official tax invoices.
 
 EXPLORE THE STORE:
 Visit our storefront to discover our collections:
@@ -860,7 +860,6 @@ Guwahati, Assam, India
     const subtotal = Number(order?.subtotal || 0);
     const discount = Number(order?.discount || 0);
     const shippingFee = Number(order?.shipping_fee ?? order?.shippingFee ?? 0);
-    const gstAmount = Number(order?.gst_amount ?? order?.gstAmount ?? 0);
     const total = Number(order?.total || 0);
     const shippingLabel = shippingFee === 0 ? 'FREE' : `&#8377;${shippingFee.toLocaleString('en-IN')}`;
     const ordersUrl = `${String(siteUrl).replace(/\/$/, '')}/#/orders`;
@@ -880,7 +879,6 @@ Guwahati, Assam, India
         <tr><td style="padding:4px 0;">Subtotal</td><td style="text-align:right;">&#8377;${subtotal.toLocaleString('en-IN')}</td></tr>
         ${discount > 0 ? `<tr><td style="padding:4px 0;color:#266b4e;">Discount</td><td style="text-align:right;color:#266b4e;">-&#8377;${discount.toLocaleString('en-IN')}</td></tr>` : ''}
         <tr><td style="padding:4px 0;">Delivery Charges</td><td style="text-align:right;">${shippingLabel}</td></tr>
-        ${gstAmount > 0 ? `<tr><td style="padding:4px 0;">Includes GST (18%)</td><td style="text-align:right;">&#8377;${gstAmount.toFixed(2)}</td></tr>` : ''}
         <tr><td style="padding:10px 0 0;font-size:15px;font-weight:700;color:#121217;border-top:1px solid #ebe8e1;">Total</td><td style="padding:10px 0 0;font-size:15px;font-weight:700;color:#121217;text-align:right;border-top:1px solid #ebe8e1;">&#8377;${total.toLocaleString('en-IN')}</td></tr>
       </table>
       <div style="text-align:center;margin-top:26px;">

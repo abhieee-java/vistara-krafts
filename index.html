@@ -39,24 +39,10 @@
     }
     __resetCatalogScroll();
     window.addEventListener('pageshow', __resetCatalogScroll);
-    window.addEventListener('hashchange', function() {
-      var h = window.location.hash || '';
-      if (h.startsWith('#/cat') || h === '#/catalog') {
-        __resetCatalogScroll();
-        setTimeout(__resetCatalogScroll, 20);
-        setTimeout(__resetCatalogScroll, 60);
-      }
-    });
-    window.addEventListener('load', function() {
-      __resetCatalogScroll();
-      setTimeout(__resetCatalogScroll, 50);
-      setTimeout(__resetCatalogScroll, 150);
-      setTimeout(__resetCatalogScroll, 350);
-      setTimeout(__resetCatalogScroll, 600);
-    });
+    window.addEventListener('hashchange', __resetCatalogScroll);
   </script>
 
-  <!-- Early Cookie & Privacy Consent Resolution for GA4, Meta Pixel, and Microsoft Clarity -->
+  <!-- Early Consent-Aware Analytics Stubs & On-Consent Script Loader (GA4, Meta Pixel, Microsoft Clarity) -->
   <script>
     (function () {
       try {
@@ -65,78 +51,84 @@
         var isEssential = parsed && (parsed.choice === 'essential' || (parsed.categories && parsed.categories.analyticsSession === false));
         var isAll = parsed && (parsed.choice === 'all' || (parsed.categories && parsed.categories.analyticsSession === true && parsed.accepted === true));
 
-        if (isEssential) {
+        if (isEssential || !isAll) {
           window['ga-disable-G-QVM9JT6BW3'] = true;
           window['vk_analytics_disabled'] = true;
         }
 
         window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        window.gtag = gtag;
-
-        gtag('consent', 'default', {
+        function gtag(){window.dataLayer.push(arguments);}
+        window.gtag = window.gtag || gtag;
+        window.gtag('consent', 'default', {
           'analytics_storage': isAll ? 'granted' : 'denied',
           'ad_storage': isAll ? 'granted' : 'denied',
           'ad_user_data': isAll ? 'granted' : 'denied',
           'ad_personalization': isAll ? 'granted' : 'denied'
         });
+
+        // Light defensive queue stubs for Meta Pixel & Clarity until consent is 'all'
+        if (!window.fbq) {
+          var fbqStub = function(){ fbqStub.callMethod ? fbqStub.callMethod.apply(fbqStub, arguments) : fbqStub.queue.push(arguments); };
+          fbqStub.push = fbqStub;
+          fbqStub.loaded = false;
+          fbqStub.version = '2.0';
+          fbqStub.queue = [];
+          window._fbq = window._fbq || fbqStub;
+          window.fbq = fbqStub;
+        }
+        if (!window.clarity) {
+          var clarityStub = function(){ (clarityStub.q = clarityStub.q || []).push(arguments); };
+          clarityStub.q = [];
+          window.clarity = clarityStub;
+        }
+
+        window.__vkLoadAnalyticsProviders = function () {
+          if (window.__vkAnalyticsProvidersLoaded) return;
+          window.__vkAnalyticsProvidersLoaded = true;
+          window['ga-disable-G-QVM9JT6BW3'] = false;
+          window['vk_analytics_disabled'] = false;
+
+          // 1. Google Analytics 4
+          var gaScript = document.createElement('script');
+          gaScript.async = true;
+          gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-QVM9JT6BW3';
+          document.head.appendChild(gaScript);
+          window.gtag('js', new Date());
+          window.gtag('config', 'G-QVM9JT6BW3', { send_page_view: true });
+
+          // 2. Meta Pixel
+          var fbScript = document.createElement('script');
+          fbScript.async = true;
+          fbScript.src = 'https://connect.facebook.net/en_US/fbevents.js';
+          document.head.appendChild(fbScript);
+          window.fbq('init', '1183595563273188');
+          window.fbq('consent', 'grant');
+          window.fbq('track', 'PageView');
+
+          // 3. Microsoft Clarity
+          var clScript = document.createElement('script');
+          clScript.async = true;
+          clScript.src = 'https://www.clarity.ms/tag/z6d831rvdh';
+          document.head.appendChild(clScript);
+          window.clarity('consent', true);
+        };
+
+        // Load external trackers only if user already granted 'all' consent, deferred until idle
+        if (isAll) {
+          var scheduleLoad = function () {
+            if (typeof window.requestIdleCallback === 'function') {
+              window.requestIdleCallback(function () { window.__vkLoadAnalyticsProviders(); }, { timeout: 2500 });
+            } else {
+              setTimeout(function () { window.__vkLoadAnalyticsProviders(); }, 1000);
+            }
+          };
+          if (document.readyState === 'complete') scheduleLoad();
+          else window.addEventListener('load', scheduleLoad, { once: true });
+        }
       } catch (_e) {}
     })();
   </script>
-
-  <!-- Google tag (gtag.js) GA4 -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-QVM9JT6BW3"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-QVM9JT6BW3', {
-      send_page_view: true
-    });
-  </script>
-
-  <!-- Meta Pixel Code (Facebook & Instagram Ads) -->
   <meta name="meta-pixel-id" content="1183595563273188">
-  <script>
-    !function(f,b,e,v,n,t,s)
-    {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-    n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-    n.queue=[];t=b.createElement(e);t.async=!0;
-    t.src=v;s=b.getElementsByTagName(e)[0];
-    s.parentNode.insertBefore(t,s)}(window, document,'script',
-    'https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init', '1183595563273188');
-    try {
-      var rawMeta = localStorage.getItem('ram_vk_dpdp_consent_v1') || localStorage.getItem('vk_cookie_consent');
-      var metaConsent = rawMeta ? JSON.parse(rawMeta) : null;
-      if (metaConsent && (metaConsent.choice === 'essential' || (metaConsent.categories && metaConsent.categories.analyticsSession === false))) {
-        fbq('consent', 'revoke');
-      } else {
-        fbq('track', 'PageView');
-      }
-    } catch (_e) {
-      fbq('track', 'PageView');
-    }
-  </script>
-  <!-- End Meta Pixel Code -->
-
-  <!-- Microsoft Clarity Analytics -->
-  <script type="text/javascript">
-      (function(c,l,a,r,i,t,y){
-          c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-          t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-          y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-      })(window, document, "clarity", "script", "z6d831rvdh");
-      try {
-        var rawClarity = localStorage.getItem('ram_vk_dpdp_consent_v1') || localStorage.getItem('vk_cookie_consent');
-        var clarityConsent = rawClarity ? JSON.parse(rawClarity) : null;
-        if (clarityConsent && (clarityConsent.choice === 'essential' || (clarityConsent.categories && clarityConsent.categories.analyticsSession === false))) {
-          if (window.clarity) window.clarity('consent', false);
-        }
-      } catch (_e) {}
-  </script>
 
   <!-- Guwahati, Assam Geo-Targeting (GEO) -->
   <meta name="geo.region" content="IN-AS">
@@ -2283,7 +2275,7 @@
   <aside id="offline-atelier-banner" role="status" aria-live="assertive" class="is-hidden hidden sticky top-0 w-full min-w-0 bg-[#0f172a] text-white px-3 sm:px-6 py-2.5 shadow-lg border-b-2 border-[#d4af37] z-50 transition-all">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
       <div class="flex items-center gap-2.5 min-w-0">
-        <span class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 border border-[#d4af37]/40 lottie-anim-pulse">
+        <span class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 border border-[#d4af37]/40">
           <span class="material-symbols-outlined text-[#ffdeae] text-base" aria-hidden="true">wifi_off</span>
         </span>
         <div class="min-w-0">
@@ -3491,7 +3483,7 @@
       <div class="flex items-start justify-between gap-3 pb-2 border-b border-gray-100 shrink-0">
         <div class="min-w-0">
           <span class="inline-flex items-center gap-1.5 text-[9.5px] uppercase tracking-wider text-secondary font-bold leading-none mb-0.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
             <span>100% Secure Checkout</span>
           </span>
           <h3 id="checkout-modal-title" class="font-bold text-base sm:text-lg text-gray-900 tracking-tight leading-tight">Confirm delivery</h3>
@@ -4015,6 +4007,5 @@
   <script src="./store-bridge.js?v=20261204_03" defer></script>
   <script src="./app.js?v=20261204_03" defer></script>
   <script type="module" src="./src/mobile-nav-mount.tsx"></script>
-  <script type="module" src="./src/review-sheet-mount.tsx"></script>
 </body>
 </html>

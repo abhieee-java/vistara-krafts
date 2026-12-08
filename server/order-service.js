@@ -122,14 +122,6 @@ export class OrderService {
     const cleanPin = String(pincode || '').replace(/\D/g, '').slice(0, 6).trim();
     const cleanNotes = String(notes || '').replace(/<[^>]*>?/gm, '').slice(0, 250).trim();
 
-    // Strict account suspension check (Unbypassable by client DevTools)
-    if (customerEmail || userId) {
-      const isBlocked = await this.checkIfCustomerBlocked(customerEmail, userId);
-      if (isBlocked) {
-        throw new Error('This account has been suspended by administration. If you believe this is a mistake, please email support@vistarakrafts.com.');
-      }
-    }
-
     if (!customerName || customerName.length < 2) {
       throw new Error('Please enter a valid recipient name (minimum 2 characters).');
     }
@@ -146,11 +138,15 @@ export class OrderService {
       throw new Error('Please enter a valid 6-digit Indian delivery PIN code.');
     }
 
-    // 2. Server-Authoritative Price Calculation
-    const calc = await PriceCalculator.calculateAuthoritativeOrder({
-      items,
-      couponCode
-    });
+    // 2. Run suspension check and authoritative server price calculation in parallel
+    const [isBlocked, calc] = await Promise.all([
+      (customerEmail || userId) ? this.checkIfCustomerBlocked(customerEmail, userId) : Promise.resolve(false),
+      PriceCalculator.calculateAuthoritativeOrder({ items, couponCode })
+    ]);
+
+    if (isBlocked) {
+      throw new Error('This account has been suspended by administration. If you believe this is a mistake, please email support@vistarakrafts.com.');
+    }
 
     if (calc.total <= 0) {
       throw new Error('Order total must be greater than zero.');

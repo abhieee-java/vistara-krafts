@@ -1324,6 +1324,24 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     `;
   }
 
+  // Helper: Route Storage / Cloudinary images for optimal edge CDN & viewport sizing
+  function optimizeProductImgUrl(rawUrl, targetWidth = 480) {
+    if (!rawUrl || typeof rawUrl !== 'string') return '';
+    let url = rawUrl.trim();
+    const supaMarker = 'niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/';
+    if (url.includes(supaMarker) && typeof window !== 'undefined' && window.location) {
+      const host = window.location.hostname || '';
+      if (host === 'vistarakrafts.com' || host.endsWith('.vistarakrafts.com') || host.endsWith('.workers.dev')) {
+        const idx = url.indexOf(supaMarker);
+        url = '/cdn-assets/' + url.slice(idx + supaMarker.length);
+      }
+    }
+    if (url.includes('res.cloudinary.com') && typeof window !== 'undefined' && window.VistaraCloudinary && typeof window.VistaraCloudinary.optimize === 'function') {
+      return window.VistaraCloudinary.optimize(url, { width: targetWidth, crop: 'limit', quality: 'auto', format: 'auto' });
+    }
+    return url;
+  }
+
   // Reusable Product Card Renderer
   function renderProductCard(p, isListView = false, cardIndex = 0) {
     const isFav = Store.isWishlisted(p.id);
@@ -1367,7 +1385,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       return `
         <article id="product-card-${esc(p.id)}" class="ram-card product-card-contain sotd-reveal p-3 sm:p-3.5 flex flex-col sm:flex-row gap-3.5 items-start sm:items-center group" data-product-id="${esc(p.id)}">
           <div class="relative w-full sm:w-28 h-32 sm:h-28 rounded-xl bg-surface-container-low overflow-hidden shrink-0 cursor-pointer" onclick="window.navigateTo('product', '${esc(p.id)}')">
-            <img src="${esc(p.image)}" alt="${esc(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
+            <img src="${esc(optimizeProductImgUrl(p.image, 360))}" alt="${esc(p.name)}" width="112" height="112" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
             <div class="absolute top-1.5 left-1.5 flex flex-col gap-0.5 max-w-[calc(100%-1rem)] pointer-events-none">
               <span class="truncate px-1.5 py-0.5 rounded-md bg-primary text-on-primary text-[8.5px] font-semibold shadow-xs">${esc(p.badge)}</span>
               ${affinityTag}
@@ -1468,7 +1486,7 @@ ${avgRating ? `
         <div class="flex flex-col flex-1">
           <!-- Section A: Primary Image Focus (~48-50% Card Height, Tactile & Dominant) -->
           <div class="catalog-card-media relative w-full aspect-square rounded-xl bg-surface-container-low overflow-hidden mb-1.5 cursor-pointer" onclick="window.navigateTo('product', '${esc(p.id)}')">
-            <img src="${esc(p.image)}" alt="${esc(p.name)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
+            <img src="${esc(optimizeProductImgUrl(p.image, 480))}" alt="${esc(p.name)}" width="400" height="400" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
             <div class="absolute top-1.5 left-1.5 max-w-[calc(100%-2.25rem)] flex flex-col gap-0.5 pointer-events-none">
               <span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(p.badge)}</span>
               ${affinityTag}
@@ -1663,11 +1681,11 @@ ${avgRating ? `
               <!-- Slide 1: Wedding Varmala Preservation -->
               <div class="atelier-hero-slide h-full sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
                 <div class="absolute inset-0 z-0">
-                  <img src="${esc(Store.IMAGES.floralCube)}" alt="Wedding Flowers Preserved in Resin" class="w-full h-full object-cover object-center sm:object-right scale-105">
+                  <img src="${esc(Store.IMAGES.floralCube)}" alt="Wedding Flowers Preserved in Resin" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
                   <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
                 </div>
                 <div class="relative z-10 px-3.5 min-[360px]:px-4 sm:px-10 lg:px-12 pt-3 pb-8 sm:py-6 max-w-2xl flex flex-col items-start gap-1.5 min-[360px]:gap-2 sm:gap-3 text-white">
-                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/60 backdrop-blur-md border border-[#aa771c]/70 text-[#ffd79b] text-[9px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
+                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/75 border border-[#aa771c]/70 text-[#ffd79b] text-[9px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
                     ✦ STUDIO SPECIAL • WEDDING SEASON 2026
                   </span>
                   <h1 class="font-headline-lg text-[17px] min-[360px]:text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
@@ -1680,7 +1698,7 @@ ${avgRating ? `
                     <button type="button" onclick="window.navigateTo('custom-studio')" class="btn-shimmer min-h-[34px] sm:min-h-[42px] px-3.5 sm:px-6 rounded-lg sm:rounded-xl bg-white text-primary font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer">
                       Save Your Flowers
                     </button>
-                    <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/30 backdrop-blur-xs text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
+                    <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/55 text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
                       See All Products
                     </button>
                   </div>
@@ -1690,11 +1708,11 @@ ${avgRating ? `
               <!-- Slide 2: Clear Epoxy Resin Kits -->
               <div class="atelier-hero-slide h-full sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
                 <div class="absolute inset-0 z-0">
-                  <img src="${esc(Store.IMAGES.resin201)}" alt="Clear Epoxy Resin Kits" class="w-full h-full object-cover object-center sm:object-right scale-105">
+                  <img src="${esc(Store.IMAGES.resin201)}" alt="Clear Epoxy Resin Kits" loading="lazy" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
                   <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
                 </div>
                 <div class="relative z-10 px-3.5 min-[360px]:px-4 sm:px-10 lg:px-12 pt-3 pb-8 sm:py-6 max-w-2xl flex flex-col items-start gap-1.5 min-[360px]:gap-2 sm:gap-3 text-white">
-                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/60 backdrop-blur-md border border-[#9e3322]/70 text-[#ffb4a8] text-[9px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
+                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/75 border border-[#9e3322]/70 text-[#ffb4a8] text-[9px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
                     ✦ BESTSELLER • FLAT 15% OFF STARTER KITS
                   </span>
                   <h2 class="font-headline-lg text-[17px] min-[360px]:text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
@@ -1707,7 +1725,7 @@ ${avgRating ? `
                     <button type="button" onclick="window.navigateTo('catalog', 'casting')" class="btn-shimmer min-h-[34px] sm:min-h-[42px] px-3.5 sm:px-6 rounded-lg sm:rounded-xl bg-white text-primary font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer">
                       Shop Resin Kits
                     </button>
-                    <button type="button" onclick="window.openTdsModal('301')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/30 backdrop-blur-xs text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
+                    <button type="button" onclick="window.openTdsModal('301')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/55 text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
                       See Mixing Guide
                     </button>
                   </div>
@@ -1717,11 +1735,11 @@ ${avgRating ? `
               <!-- Slide 3: Silicone Art Moulds & Colours -->
               <div class="atelier-hero-slide h-full sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
                 <div class="absolute inset-0 z-0">
-                  <img src="${esc(Store.IMAGES.agateMold)}" alt="Silicone Moulds and Colours" class="w-full h-full object-cover object-center sm:object-right scale-105">
+                  <img src="${esc(Store.IMAGES.agateMold)}" alt="Silicone Moulds and Colours" loading="lazy" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
                   <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
                 </div>
                 <div class="relative z-10 px-3.5 min-[360px]:px-4 sm:px-10 lg:px-12 pt-3 pb-8 sm:py-6 max-w-2xl flex flex-col items-start gap-1.5 min-[360px]:gap-2 sm:gap-3 text-white">
-                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/60 backdrop-blur-md border border-[#266b4e]/70 text-[#a3e4c4] text-[9.5px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
+                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/75 border border-[#266b4e]/70 text-[#a3e4c4] text-[9.5px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
                     ✦ NEW IN • REUSE 50+ TIMES
                   </span>
                   <h2 class="font-headline-lg text-[17px] min-[360px]:text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
@@ -1734,7 +1752,7 @@ ${avgRating ? `
                     <button type="button" onclick="window.navigateTo('catalog', 'molds')" class="btn-shimmer min-h-[34px] sm:min-h-[42px] px-3.5 sm:px-6 rounded-lg sm:rounded-xl bg-white text-primary font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer">
                       Shop Moulds &amp; Tools
                     </button>
-                    <button type="button" onclick="window.navigateTo('catalog', 'pigments')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/30 backdrop-blur-xs text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
+                    <button type="button" onclick="window.navigateTo('catalog', 'pigments')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/55 text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
                       See Colours &amp; Foil
                     </button>
                   </div>
@@ -1744,11 +1762,11 @@ ${avgRating ? `
               <!-- Slide 4: Ready-to-Ship Resin Decor -->
               <div class="atelier-hero-slide h-full sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
                 <div class="absolute inset-0 z-0">
-                  <img src="${esc(Store.IMAGES.oceanWave)}" alt="Handmade Ocean Wave Resin Decor" class="w-full h-full object-cover object-center sm:object-right scale-105">
+                  <img src="${esc(Store.IMAGES.oceanWave)}" alt="Handmade Ocean Wave Resin Decor" loading="lazy" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
                   <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
                 </div>
                 <div class="relative z-10 px-3.5 min-[360px]:px-4 sm:px-10 lg:px-12 pt-3 pb-8 sm:py-6 max-w-2xl flex flex-col items-start gap-1.5 min-[360px]:gap-2 sm:gap-3 text-white">
-                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/60 backdrop-blur-md border border-[#aa771c]/70 text-[#ffd79b] text-[9px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
+                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/75 border border-[#aa771c]/70 text-[#ffd79b] text-[9px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
                     ✦ READY TO SHIP • HOME DECOR
                   </span>
                   <h2 class="font-headline-lg text-[17px] min-[360px]:text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
@@ -1761,7 +1779,7 @@ ${avgRating ? `
                     <button type="button" onclick="window.navigateTo('catalog', 'decor')" class="btn-shimmer min-h-[34px] sm:min-h-[42px] px-3.5 sm:px-6 rounded-lg sm:rounded-xl bg-white text-primary font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer">
                       Shop Ready to Ship
                     </button>
-                    <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/30 backdrop-blur-xs text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
+                    <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/55 text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
                       See All Products
                     </button>
                   </div>
@@ -1814,8 +1832,8 @@ ${avgRating ? `
             <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#faf8f5] border border-[#e4e0d8]">
               <span class="material-symbols-outlined text-primary text-2xl" aria-hidden="true">receipt_long</span>
               <div>
-                <p class="font-bold text-xs text-primary leading-tight">GST Bill Included</p>
-                <p class="text-[11px] text-on-surface-variant leading-tight">Fresh studio-checked quality</p>
+                <p class="font-bold text-xs text-primary leading-tight">Official Tax Invoice</p>
+                <p class="text-[11px] text-on-surface-variant leading-tight">All prices inclusive of taxes</p>
               </div>
             </div>
           </div>
@@ -2746,8 +2764,10 @@ ${avgRating ? `
                     <img
                       ${isActiveSlide ? 'id="pdp-main-img"' : ''}
                       data-gallery-slide="${idx}"
-                      ${isActiveSlide ? `src="${esc(imgUrl)}" fetchpriority="high"` : `data-src="${esc(imgUrl)}"`}
+                      ${isActiveSlide ? `src="${esc(optimizeProductImgUrl(imgUrl, 960))}" fetchpriority="high"` : `data-src="${esc(optimizeProductImgUrl(imgUrl, 960))}"`}
                       alt="${esc(product.name)} — View ${idx + 1}"
+                      width="640"
+                      height="640"
                       class="w-full h-full object-cover select-none"
                       loading="${isActiveSlide ? 'eager' : 'lazy'}"
                       decoding="async"
@@ -4341,7 +4361,7 @@ function renderWishlistItemCard(p) {
               ${(Store.getProducts() || []).slice(0, 4).map(p => `
                 <div onclick="window.navigateTo('product', '${esc(p.id)}')" class="ram-card p-2 sm:p-2.5 bg-white border border-[#e4e0d8] rounded-xl flex flex-col justify-between hover:shadow-sm transition-all cursor-pointer group">
                   <div class="aspect-square w-full rounded-lg bg-surface-container overflow-hidden mb-2 relative">
-                    <img src="${esc(p.image)}" alt="${esc(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                    <img src="${esc(optimizeProductImgUrl(p.image, 360))}" alt="${esc(p.name)}" width="240" height="240" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                     <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[8.5px] sm:text-[9px] font-bold bg-primary/90 text-white leading-none">${esc(p.badge || 'Artisan')}</span>
                   </div>
                   <div class="flex flex-col gap-1 min-w-0">
@@ -4600,14 +4620,10 @@ function renderWishlistItemCard(p) {
                     ${summary.isFreeShipping ? 'FREE' : formatINR(summary.shippingFee)}
                   </span>
                 </div>
-                <div class="flex justify-between items-center text-xs text-outline">
-                  <span id="cart-gst">Includes ₹${summary.gstAmount.toFixed(2)} GST (18%)</span>
-                  <span class="text-[#266b4e] font-medium">All Taxes Included</span>
-                </div>
                 <div class="pt-2.5 mt-0.5 border-t border-surface-container flex justify-between items-baseline bg-surface-container-low p-3 rounded-xl">
                   <div>
                     <span class="font-headline-sm text-sm sm:text-base text-primary font-bold block">Total Payable</span>
-                    <span class="text-[10.5px] text-on-surface-variant">Zero hidden charges at dispatch</span>
+                    <span class="text-[10.5px] text-on-surface-variant">All Taxes Included • Zero hidden charges</span>
                   </div>
                   <span id="total-payable" class="font-spec-numeral text-xl sm:text-2xl font-bold text-primary">${formatINR(summary.payable)}</span>
                 </div>
@@ -4988,7 +5004,7 @@ function renderWishlistItemCard(p) {
                           <div class="flex items-center gap-3 min-w-0 flex-1">
                             <div class="w-14 h-14 min-w-[56px] min-h-[56px] max-w-[56px] max-h-[56px] rounded-xl bg-surface-container-low border border-[#eee8dd] overflow-hidden flex items-center justify-center shrink-0">
                               ${itemImg ? `
-                                <img src="${esc(itemImg)}" alt="${esc(it.name || it.productName || 'Vistāra Keepsake')}" class="w-full h-full object-cover" loading="lazy" onerror="this.onerror=null; this.src='./vistara-krafts-logo.jpg';">
+                                <img src="${esc(optimizeProductImgUrl(itemImg, 160))}" alt="${esc(it.name || it.productName || 'Vistāra Keepsake')}" width="56" height="56" class="w-full h-full object-cover" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='./vistara-krafts-logo.jpg';">
                               ` : `
                                 <span class="material-symbols-outlined text-xl text-secondary" aria-hidden="true">inventory_2</span>
                               `}
@@ -8200,6 +8216,13 @@ function renderWishlistItemCard(p) {
       return;
     }
 
+    if (typeof window.__vkLoadReviewSheet === 'function' && typeof window.__vkOpenReactReviewSheet !== 'function') {
+      try {
+        await window.__vkLoadReviewSheet();
+        await new Promise(r => setTimeout(r, 0));
+      } catch (_e) {}
+    }
+
     if (typeof window.__vkOpenReactReviewSheet === 'function') {
       const prod = Store && typeof Store.getProductById === 'function' ? Store.getProductById(productId) : null;
       window.__vkOpenReactReviewSheet(productId, prod?.name || '');
@@ -9180,11 +9203,6 @@ function renderWishlistItemCard(p) {
     if (shippingFee) {
       shippingFee.className = `font-spec-numeral font-bold ${summary.isFreeShipping ? 'text-[#266b4e]' : 'text-primary'}`;
       shippingFee.textContent = summary.isFreeShipping ? 'FREE' : formatINR(summary.shippingFee);
-    }
-
-    const gstVal = document.getElementById('cart-gst');
-    if (gstVal) {
-      gstVal.textContent = `Includes ₹${summary.gstAmount.toFixed(2)} GST (18%)`;
     }
 
     const totalPayable = document.getElementById('total-payable');
@@ -11249,7 +11267,7 @@ function renderWishlistItemCard(p) {
     const shippingFeeNum = (rawShipping !== undefined && rawShipping !== null && !isNaN(Number(rawShipping)))
       ? Number(rawShipping)
       : Math.max(0, Number((totalNum - Math.max(0, subtotalNum - discountNum)).toFixed(2)));
-    const gstAmt = Number(ord.gstAmount) || Number((totalNum * (18 / 118)).toFixed(2));
+    const historicalGstAmt = Number(ord.gstAmount ?? ord.gst_amount ?? 0);
     const cleanId = String(ord.orderId || ord.orderNumber || ord.id || '').replace(/^#/, '');
     title.textContent = `Tax Invoice — Order #${cleanId}`;
     body.innerHTML = `
@@ -11296,15 +11314,18 @@ function renderWishlistItemCard(p) {
             <span>Delivery Charges (${shippingFeeNum === 0 ? 'Free Delivery' : esc(ord.courier || 'Express Insured Shipping')})</span>
             <span class="font-spec-numeral font-semibold">${shippingFeeNum === 0 ? 'FREE (₹0.00)' : formatINR(shippingFeeNum)}</span>
           </div>
+          ${historicalGstAmt > 0 ? `
           <div class="flex justify-between p-2.5 border-t border-surface-container bg-surface-container-low/50 text-on-surface-variant">
-            <span>Included IGST / CGST+SGST (18%)</span>
-            <span class="font-spec-numeral">₹${gstAmt.toFixed(2)}</span>
+            <span>Recorded Tax Component (Inclusive)</span>
+            <span class="font-spec-numeral">₹${historicalGstAmt.toFixed(2)}</span>
           </div>
+          ` : ''}
           <div class="flex justify-between p-2.5 border-t border-[#e4e0d8] bg-surface-container-low font-bold text-sm">
             <span>Total Paid (${esc(ord.paymentMethod || 'UPI Instant')})</span>
             <span class="font-spec-numeral text-secondary">${formatINR(totalNum)}</span>
           </div>
         </div>
+        <p class="text-[10.5px] text-on-surface-variant italic">All product prices are inclusive of applicable GST under Indian retail tax invoicing rules.</p>
         <p class="text-[11px] text-on-surface-variant">Shipped to: <strong>${esc(ord.customerName || 'Verified Buyer')}</strong> — ${esc(ord.address || 'Guwahati, Assam 781001')} (${esc(ord.courier || 'DTDC Express')})</p>
       </div>
     `;
@@ -13163,11 +13184,13 @@ function renderWishlistItemCard(p) {
       console.warn('DPDP consent init:', e);
     }
 
-    // Live store subscriptions (products, orders, carts, settings, auth updated)
+    // Live store subscriptions (targeted re-renders only when the active route actually depends on changed state)
     Store.subscribe((event) => {
       if (event === 'auth_updated' || event === 'patron_profile_updated') {
         updateGlobalBadges();
-        renderActiveView({ preserveScroll: true });
+        if (['orders', 'account', 'profile', 'cart', 'wishlist', 'custom-studio'].includes(AppState.currentRoute)) {
+          renderActiveView({ preserveScroll: true });
+        }
       } else if (event === 'settings_updated') {
         if (Store && typeof Store.getSettings === 'function') {
           window.applyStorefrontSettings(Store.getSettings());
@@ -13175,7 +13198,9 @@ function renderWishlistItemCard(p) {
         }
       }
       if (event === 'products_updated') {
-        renderActiveView({ preserveScroll: true });
+        if (!['404', '500', 'account', 'profile'].includes(AppState.currentRoute)) {
+          renderActiveView({ preserveScroll: true });
+        }
       } else if (event === 'orders_updated' || event === 'order_updated' || event === 'order_status_changed') {
         if (['orders', 'account', 'profile', 'cart'].includes(AppState.currentRoute)) {
           renderActiveView({ preserveScroll: true });
