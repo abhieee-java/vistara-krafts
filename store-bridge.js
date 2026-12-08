@@ -3066,9 +3066,6 @@
         if (typeof global.renderActiveView === 'function') {
           global.renderActiveView({ preserveScroll: true });
         }
-        if (manual && typeof global.showToast === 'function') {
-          global.showToast('Catalogue Refreshed ✨', 'Latest studio pieces and pricing loaded in-place');
-        }
         return { success: true };
       } catch (err) {
         return { success: false, error: err.message };

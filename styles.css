@@ -79,11 +79,21 @@ html {
 }
 @media (prefers-reduced-motion: reduce) {
   .vk-parcel-seal-once .vk-parcel-flap,
-  .vk-parcel-seal-once .vk-tape-seal {
+  .vk-parcel-seal-once .vk-tape-seal,
+  .vk-mascot-enter {
     animation: none !important;
     stroke-dashoffset: 0 !important;
     opacity: 1 !important;
+    transform: none !important;
   }
+}
+
+@keyframes vkMascotEnter {
+  0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.vk-mascot-enter {
+  animation: vkMascotEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
 }
 
 body {

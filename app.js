@@ -428,9 +428,88 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
   }
   window.sotdResinRipple = sotdResinRipple;
 
+  function animateWishlistImageMorph(btnTarget, productId, onDone) {
+    const prefersReduced = typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || typeof document === 'undefined' || !btnTarget || !btnTarget.getBoundingClientRect) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+
+    const card = btnTarget.closest ? btnTarget.closest('article[data-product-id]') : null;
+    const sourceImg = (card && card.querySelector('img')) ||
+      document.getElementById('pdp-main-img') ||
+      document.querySelector('#pdp-gallery-track [data-gallery-slide="0"]');
+
+    const targetRect = btnTarget.getBoundingClientRect();
+    const srcRect = sourceImg && sourceImg.getBoundingClientRect ? sourceImg.getBoundingClientRect() : null;
+    const imgSrc = sourceImg ? (sourceImg.currentSrc || sourceImg.getAttribute('src') || '') : '';
+
+    if (!srcRect || srcRect.width <= 0 || targetRect.width <= 0 || !imgSrc) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+
+    const ghost = document.createElement('img');
+    ghost.src = imgSrc;
+    ghost.alt = '';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.position = 'fixed';
+    ghost.style.left = `${srcRect.left}px`;
+    ghost.style.top = `${srcRect.top}px`;
+    ghost.style.width = `${srcRect.width}px`;
+    ghost.style.height = `${srcRect.height}px`;
+    ghost.style.objectFit = 'cover';
+    ghost.style.borderRadius = '12px';
+    ghost.style.pointerEvents = 'none';
+    ghost.style.zIndex = '90';
+    ghost.style.transformOrigin = 'center center';
+    ghost.style.willChange = 'transform, opacity, border-radius';
+    ghost.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out, border-radius 220ms ease-out';
+    document.body.appendChild(ghost);
+
+    const dx = (targetRect.left + targetRect.width / 2) - (srcRect.left + srcRect.width / 2);
+    const dy = (targetRect.top + targetRect.height / 2) - (srcRect.top + srcRect.height / 2);
+    const scale = Math.max(0.08, 18 / Math.max(srcRect.width, srcRect.height));
+
+    requestAnimationFrame(() => {
+      ghost.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+      ghost.style.borderRadius = '9999px';
+      ghost.style.opacity = '0.2';
+    });
+
+    setTimeout(() => {
+      try { ghost.remove(); } catch (_e) {}
+      if (typeof onDone === 'function') onDone();
+    }, 220);
+  }
+
+  function showContextualWishlistError(btnTarget, productId, msg) {
+    if (typeof document === 'undefined') return;
+    const host = (btnTarget && btnTarget.closest && (btnTarget.closest('article[data-product-id]') || btnTarget.closest('#pdp-specimen-stage'))) ||
+      document.getElementById('wishlist-items-grid');
+    if (!host) return;
+    const errId = `vk-wish-err-${String(productId || 'item').replace(/[^a-zA-Z0-9_-]/g, '')}`;
+    let el = document.getElementById(errId);
+    if (!el) {
+      el = document.createElement('p');
+      el.id = errId;
+      el.setAttribute('role', 'alert');
+      el.className = 'mt-1.5 px-2.5 py-1.5 rounded-lg bg-[#fdf6f3] border border-[#f5c2b7] text-[#9e3322] text-[11px] font-semibold';
+      host.appendChild(el);
+    }
+    el.textContent = msg;
+    setTimeout(() => { try { el.remove(); } catch (_e) {} }, 4000);
+  }
+
   // Heart-Burst Multi-Particle Physics on Wishlist Toggle
   function sotdHeartBurst(btn) {
     if (!btn || typeof document === 'undefined' || !btn.getBoundingClientRect) return;
+    const prefersReduced = typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
     const rect = btn.getBoundingClientRect();
     const wrap = document.createElement('div');
     wrap.className = 'sotd-heart-burst-wrap';
@@ -998,7 +1077,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     let raw = (window.location.hash || '').replace(/^#\/?/, '');
     if (!raw && typeof window !== 'undefined' && window.location && window.location.pathname) {
       const pathClean = window.location.pathname.replace(/^\/+|\/+$/g, '');
-      const knownPrefixes = ['product/', 'catalog', 'cat', 'catalogue', 'cart', 'wishlist', 'orders', 'account', 'profile', 'social', 'custom-studio'];
+      const knownPrefixes = ['product/', 'order-confirmed/', 'catalog', 'cat', 'catalogue', 'cart', 'wishlist', 'orders', 'account', 'profile', 'social', 'custom-studio'];
       if (pathClean && knownPrefixes.some(pref => pathClean === pref || pathClean.startsWith(pref))) {
         raw = pathClean + (window.location.search || '');
       }
@@ -1075,7 +1154,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       }, 150);
       return;
     }
-    const validRoutes = ['home', 'catalog', 'cat', 'catalogue', 'product', 'social', 'custom-studio', 'wishlist', 'cart', 'account', 'orders', 'profile', '404', '500'];
+    const validRoutes = ['home', 'catalog', 'cat', 'catalogue', 'product', 'order-confirmed', 'social', 'custom-studio', 'wishlist', 'cart', 'account', 'orders', 'profile', '404', '500'];
 
     if (AppState.currentRoute === 'catalog' && (route === 'product' || route === 'cart')) {
       try {
@@ -1117,6 +1196,13 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       }
     } else {
       AppState.currentRoute = route;
+      if (route === 'order-confirmed') {
+        AppState.confirmedOrderId = param || '';
+        AppState.orderReconcilePending = Boolean(queryParams && queryParams.reconciling === '1');
+        if (Store && typeof Store.syncOrdersFromSupabase === 'function') {
+          Store.syncOrdersFromSupabase().catch(() => {});
+        }
+      }
     }
 
     if (AppState.currentRoute === 'catalog' && queryParams && Object.prototype.hasOwnProperty.call(queryParams, 'q')) {
@@ -3035,7 +3121,7 @@ ${avgRating ? `
                 </div>
                 <p class="text-[11px] text-secondary font-medium">Complete 3:1 resin + agate mold + foil flakes combo</p>
               </div>
-              <button type="button" onclick="window.addStudioBundle()" class="min-h-[44px] px-4 py-2.5 rounded-lg bg-secondary hover:opacity-95 text-on-secondary text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0 transition-opacity">
+              <button type="button" onclick="window.addStudioBundle(this)" class="min-h-[44px] px-4 py-2.5 rounded-lg bg-secondary hover:opacity-95 text-on-secondary text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0 transition-opacity">
                 <span class="material-symbols-outlined text-base" aria-hidden="true">shopping_bag</span>
                 <span>Add 3 Items</span>
               </button>
@@ -3641,7 +3727,7 @@ ${avgRating ? `
                     <span class="text-[10px] text-on-surface-variant block">Recommended Kit:</span>
                     <span class="text-xs font-bold text-primary truncate block">${esc(recommendedProd ? recommendedProd.name : 'UltraClear 3:1 Casting Resin')}</span>
                   </div>
-                  <button type="button" onclick="window.addRecommendedCalcKitToCart()" class="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-secondary text-white text-xs font-bold shrink-0 hover:opacity-95 cursor-pointer flex items-center gap-1">
+                  <button type="button" onclick="window.addRecommendedCalcKitToCart(this)" class="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-secondary text-white text-xs font-bold shrink-0 hover:opacity-95 cursor-pointer flex items-center gap-1">
                     <span class="material-symbols-outlined text-sm" aria-hidden="true">add_shopping_cart</span>
                     <span>Add Kit</span>
                   </button>
@@ -4271,7 +4357,7 @@ function renderWishlistItemCard(p) {
             </div>
           </div>
           ${products.length > 0 ? `
-            <button type="button" onclick="window.moveAllWishlistToCart()" class="btn-shimmer h-9 px-3.5 sm:px-4 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer shrink-0">
+            <button type="button" onclick="window.moveAllWishlistToCart(this)" class="btn-shimmer h-9 px-3.5 sm:px-4 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer shrink-0">
               <span class="material-symbols-outlined text-sm" aria-hidden="true">shopping_bag</span>
               <span class="hidden min-[360px]:inline">Add All to Bag</span>
             </button>
@@ -5624,6 +5710,119 @@ function renderWishlistItemCard(p) {
     };
   }
 
+  function renderOrderConfirmedView() {
+    const targetId = String(AppState.confirmedOrderId || '').replace(/^#/, '').trim();
+    const orders = (Store && typeof Store.getOrders === 'function' ? Store.getOrders() : []) || [];
+    let order = orders.find(o => {
+      const oid = String(o.orderId || o.orderNumber || o.id || '').replace(/^#/, '').trim();
+      const rzpId = String(o.razorpayOrderId || o.razorpay_order_id || '').trim();
+      return (targetId && (oid === targetId || rzpId === targetId));
+    }) || null;
+
+    if (!order && typeof sessionStorage !== 'undefined') {
+      try {
+        const cached = JSON.parse(sessionStorage.getItem('vk_last_confirmed_order') || 'null');
+        if (cached) {
+          const cid = String(cached.orderId || cached.orderNumber || '').replace(/^#/, '').trim();
+          const crzp = String(cached.razorpayOrderId || '').trim();
+          if (!targetId || cid === targetId || crzp === targetId) {
+            order = cached;
+          }
+        }
+      } catch (_e) {}
+    }
+
+    const st = String(order?.orderStatus || order?.status || '').toLowerCase().trim();
+    const isCancelledOrFailed = st === 'cancelled' || st === 'failed' || st === 'pending' || String(order?.paymentStatus || '').toLowerCase() === 'failed';
+    const isVerifiedConfirmed = Boolean(order && !order.isOfflineBackup && !isCancelledOrFailed);
+
+    if (!isVerifiedConfirmed) {
+      const isReconciling = Boolean(AppState.orderReconcilePending || (targetId && Store && typeof Store.syncOrdersFromSupabase === 'function'));
+      return `
+        <div class="route-view-enter flex flex-col items-center justify-center w-full max-w-lg mx-auto px-4 sm:px-8 py-12 sm:py-16 text-center gap-5">
+          <div class="w-12 h-12 rounded-full bg-[#fdf6f3] border border-[#e4e0d8] flex items-center justify-center text-[#9e3322]">
+            <span class="material-symbols-outlined text-2xl animate-spin" aria-hidden="true">progress_activity</span>
+          </div>
+          <div class="space-y-2">
+            <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight">
+              ${isReconciling ? 'Finalizing Your Order' : 'Checking Order Status'}
+            </h1>
+            <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+              Your payment was received and we are confirming your order record. No additional payment is needed.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button type="button" onclick="window.reconcileConfirmedOrderView()" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95">
+              Refresh Status
+            </button>
+            <button type="button" onclick="window.navigateTo('orders')" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-primary text-primary text-xs sm:text-sm font-bold cursor-pointer transition-all">
+              View My Orders
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    const displayId = String(order.orderId || order.orderNumber || order.id || targetId).replace(/^#/, '');
+    const displayAmount = formatINR(Number(order.total || order.amount || 0));
+
+    return `
+      <div class="route-view-enter w-full max-w-lg mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <div class="rounded-3xl bg-white border border-[#e4e0d8] shadow-sm px-5 py-7 sm:px-8 sm:py-9 text-center flex flex-col items-center gap-5">
+          <div class="w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center overflow-hidden rounded-3xl bg-[#000000] shadow-xs vk-mascot-enter shrink-0">
+            <img src="/order-confirmed-vk.webp" alt="Vistāra Krafts mascot celebrating confirmed parcel" width="208" height="208" loading="eager" decoding="async" class="w-full h-full object-contain select-none" />
+          </div>
+
+          <div class="space-y-1.5 max-w-md">
+            <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight">It's Official!</h1>
+            <p class="text-sm sm:text-base font-semibold text-primary">Your order is confirmed.</p>
+            <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed pt-1">
+              Thank you for choosing Vistāra Krafts. We'll keep you updated as your order makes its way to you.
+            </p>
+          </div>
+
+          <div class="w-full rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] overflow-hidden text-left">
+            <div class="px-4 py-2.5 border-b border-[#e4e0d8]">
+              <h2 class="text-xs font-bold text-primary uppercase tracking-wider">Order summary</h2>
+            </div>
+            <table class="w-full text-xs sm:text-sm">
+              <tbody class="divide-y divide-[#e4e0d8]">
+                <tr>
+                  <td class="px-4 py-2.5 text-on-surface-variant font-medium">Order ID</td>
+                  <td class="px-4 py-2.5 text-right font-mono font-bold text-primary">#${esc(displayId)}</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-2.5 text-on-surface-variant font-medium">Payment</td>
+                  <td class="px-4 py-2.5 text-right font-semibold text-[#266b4e]">Successful</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-2.5 text-on-surface-variant font-medium">Amount paid</td>
+                  <td class="px-4 py-2.5 text-right font-spec-numeral font-bold text-primary">${esc(displayAmount)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="w-full flex flex-col sm:flex-row gap-2.5 pt-1">
+            <button type="button" onclick="window.navigateTo('orders')" class="flex-1 min-h-[44px] px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95">
+              View My Order
+            </button>
+            <button type="button" onclick="window.navigateTo('catalog', 'all')" class="flex-1 min-h-[44px] px-5 py-2.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-primary text-primary text-xs sm:text-sm font-bold cursor-pointer transition-all active:scale-95">
+              Continue Shopping
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  window.reconcileConfirmedOrderView = async function () {
+    if (Store && typeof Store.syncOrdersFromSupabase === 'function') {
+      try { await Store.syncOrdersFromSupabase(); } catch (_e) {}
+    }
+    renderActiveView({ preserveScroll: true });
+  };
+
   // =========================================================================
   // 9. CUSTOM 404 NOT FOUND VIEW (Reliable UX for Non-Technical Users)
   // =========================================================================
@@ -6079,6 +6278,9 @@ function renderWishlistItemCard(p) {
           break;
         case 'orders':
           root.innerHTML = renderOrdersView();
+          break;
+        case 'order-confirmed':
+          root.innerHTML = renderOrderConfirmedView();
           break;
         case 'profile':
           root.innerHTML = renderProfileView();
@@ -6566,8 +6768,6 @@ function renderWishlistItemCard(p) {
     if (typeof Store.setPersonaPreference === 'function') {
       Store.setPersonaPreference(valid);
     }
-    const label = valid === 'masculine' ? '👔 Gifts for Him' : (valid === 'feminine' ? '🌸 Gifts for Her' : 'All Picks');
-    window.showToast(`Sorted: ${label}`, 'Updated product order for your gifting preference.');
     syncGlobalFilterDrawerDom();
     if (AppState.currentRoute === 'catalog' && document.getElementById('catalog-products-container')) {
       reconcileCatalogDom();
@@ -6724,16 +6924,16 @@ function renderWishlistItemCard(p) {
     const product = Store.getProductById(productId);
     const isAdded = res.added;
 
-    // 2. Halt Full Re-render: Zero route refresh or innerHTML replacement
-    // 3. Surgical DOM Mutation: Target specific heart SVG/button clicked and all duplicate buttons
-    mutateWishlistButtonsDom(productId, isAdded);
-
-    // 4. Badge Update: Target wishlist badge element directly via updateGlobalBadges()
-    updateGlobalBadges();
-
-    // 5. Kinetic SOTD Heart Burst on trigger target
-    if (isAdded && btnTarget) {
-      sotdHeartBurst(btnTarget);
+    // 2. Morph product image into heart (220ms) on add, or update immediately on remove
+    if (isAdded) {
+      animateWishlistImageMorph(btnTarget, productId, () => {
+        mutateWishlistButtonsDom(productId, true);
+        updateGlobalBadges();
+        if (btnTarget) sotdHeartBurst(btnTarget);
+      });
+    } else {
+      mutateWishlistButtonsDom(productId, false);
+      updateGlobalBadges();
     }
 
     // 6. Handle Wishlist Route Page: If toggled OFF while viewing #/wishlist, smoothly collapse card
@@ -6763,24 +6963,13 @@ function renderWishlistItemCard(p) {
       }
     }
 
-    // 7. Instant Toast Feedback with working Undo action
-    if (isAdded) {
-      window.showToast('Added to Your Wishlist', product ? (product.shortName || product.name) : '', {
-        type: 'success',
-        icon: 'favorite',
-        action: {
-          label: 'View →',
-          onClick: () => {
-            window.navigateTo('wishlist');
-          }
-        }
-      });
-    } else {
-      window.showToast('Removed from Wishlist', product ? (product.shortName || product.name) : '', {
+    // 7. Only show Undo toast on removal (no unnecessary toast or auto-navigation on add)
+    if (!isAdded) {
+      window.showToast('Item removed', product ? (product.shortName || product.name) : '', {
         type: 'info',
         icon: 'favorite_border',
         action: {
-          label: 'Undo ↺',
+          label: 'Undo',
           onClick: () => {
             window.handleWishlistToggle(null, productId);
           }
@@ -6821,10 +7010,7 @@ function renderWishlistItemCard(p) {
           Store.toggleWishlist(productId);
           mutateWishlistButtonsDom(productId, wasWishlisted);
           updateGlobalBadges();
-          window.showToast('Could not update wishlist. Please check your connection.', '', {
-            type: 'error',
-            icon: 'wifi_off'
-          });
+          showContextualWishlistError(btnTarget, productId, 'Could not update wishlist. Please check your connection.');
         }
       }
     })();
@@ -6850,21 +7036,13 @@ function renderWishlistItemCard(p) {
         iconEl.classList.add('text-error');
       }
       msgEl.innerHTML = `<span class="text-error font-semibold">${esc(res.message)}</span>`;
-      window.showToast('PIN Code Notice', res.message || 'Please enter a valid 6-digit Indian PIN code.', {
-        type: 'warning',
-        icon: 'pin_drop'
-      });
     } else {
       if (iconEl) {
         iconEl.textContent = 'check_circle';
         iconEl.classList.remove('text-error');
         iconEl.classList.add('text-[#266b4e]');
       }
-      msgEl.innerHTML = `<strong>PIN ${esc(res.pin)} (${esc(res.city)})</strong> — Express Delivery in <strong>${esc(res.days)}</strong> via ${esc(res.courier)}. Instant UPI active.`;
-      window.showToast(`Delivery Available to ${res.city} (${res.pin})`, `Express delivery in ${res.days} via ${res.courier}`, {
-        type: 'success',
-        icon: 'local_shipping'
-      });
+      msgEl.innerHTML = `<strong>PIN ${esc(res.pin)} (${esc(res.city)})</strong> — Serviceable via ${esc(res.courier)}.`;
     }
   };
 
@@ -6881,7 +7059,6 @@ function renderWishlistItemCard(p) {
       if (out) {
         out.textContent = 'Please enter positive dimensions (> 0 cm) to calculate resin mass.';
       }
-      window.showToast('Invalid Dimensions', 'Length, width, and depth must be greater than 0 cm.');
       return;
     }
 
@@ -7015,7 +7192,6 @@ function renderWishlistItemCard(p) {
     const out = document.getElementById('studio-calc-result');
     if (!res.valid) {
       if (out) out.textContent = 'Please enter positive dimensions (> 0 cm) to calculate resin mass.';
-      window.showToast('Invalid Dimensions', 'All mould dimensions must be greater than 0 cm.');
       return;
     }
 
@@ -7029,25 +7205,29 @@ function renderWishlistItemCard(p) {
     AppState.calcSystem = sys;
 
     renderActiveView();
-    window.showToast(`Calculated: ~${res.totalGrams}g Required`, `Part A: ${res.partAGrams}g + Part B: ${res.partBGrams}g (${sys})`);
   };
 
-  window.addRecommendedCalcKitToCart = function () {
+  window.addRecommendedCalcKitToCart = function (btnEl) {
     const recommendedProdId = AppState.calcSystem === '2:1' ? 'vk-cat-res-201' : (AppState.calcSystem === '1:1' ? 'vk-cat-res-uvcs' : 'vk-cat-res-301');
     const prod = Store.getProductById(recommendedProdId);
-    if (!prod) return;
+    if (!prod) {
+      showBagButtonFeedback(btnEl, false);
+      return;
+    }
     Store.addToCart(prod.id, null, 1);
     updateGlobalBadges();
-    window.showToast(`Added ${prod.shortName || prod.name} to Bag`, 'Recommended for your calculated pour');
+    showBagButtonFeedback(btnEl, true);
   };
 
-  window.addBagSuggestion = function (productId) {
+  window.addBagSuggestion = function (productId, btnEl) {
     const prod = Store.getProductById(productId);
-    if (!prod) return;
+    if (!prod) {
+      showBagButtonFeedback(btnEl, false);
+      return;
+    }
     Store.addToCart(prod.id, null, 1);
     updateGlobalBadges();
-    window.showToast(`Added ${prod.shortName || prod.name} to Bag`, 'Added to your shopping bag');
-    renderActiveView();
+    showBagButtonFeedback(btnEl, true);
   };
 
   function syncCatalogSortModalDom() {
@@ -8027,12 +8207,12 @@ function renderWishlistItemCard(p) {
     window.openCheckoutModal({ mode: 'buy_now', item });
   };
 
-  window.addStudioBundle = function () {
+  window.addStudioBundle = function (btnEl) {
     Store.addToCart({ productId: 'vk-cat-res-301', variantLabel: '1.2kg Kit (Bundle)', price: 1149, regularPrice: 1299, qty: 1 });
     Store.addToCart({ productId: 'vk-cat-mld-agat', variantLabel: 'Agate Geode Coaster Mold (Bundle)', price: 399, regularPrice: 449, qty: 1 });
     Store.addToCart({ productId: 'vk-cat-pig-foil', variantLabel: 'Artisanal Foil Flakes (Bundle)', price: 750, regularPrice: 899, qty: 1 });
     updateGlobalBadges();
-    window.showToast('Added 3-Piece Bundle to Bag!', 'Saved ₹349 on combo');
+    showBagButtonFeedback(btnEl, true);
   };
 
   window.verifyPdpPincode = function () {
@@ -8044,19 +8224,8 @@ function renderWishlistItemCard(p) {
       if (!res.valid) {
         box.innerHTML = `<span class="material-symbols-outlined text-error text-base shrink-0 mt-0.5" aria-hidden="true">error</span><span class="text-error font-semibold">${esc(res.message)}</span>`;
       } else {
-        box.innerHTML = `<span class="material-symbols-outlined text-[#266b4e] text-base shrink-0 mt-0.5" aria-hidden="true">verified_user</span><span><strong>${esc(res.pin)} (${esc(res.city)})</strong> — Delivery in <strong>${esc(res.days)}</strong> via ${esc(res.courier)}. Instant UPI &amp; Cards available.</span>`;
+        box.innerHTML = `<span class="material-symbols-outlined text-[#266b4e] text-base shrink-0 mt-0.5" aria-hidden="true">verified_user</span><span><strong>PIN ${esc(res.pin)} (${esc(res.city)})</strong> — Serviceable via ${esc(res.courier)}. Delivery charge &amp; dispatch confirmed at checkout.</span>`;
       }
-    }
-    if (!res.valid) {
-      window.showToast('PIN Code Notice', res.message || 'Please enter a valid 6-digit Indian PIN code.', {
-        type: 'warning',
-        icon: 'pin_drop'
-      });
-    } else {
-      window.showToast(`Delivery Available to ${res.city} (${res.pin})`, `Express delivery in ${res.days} via ${res.courier}`, {
-        type: 'success',
-        icon: 'local_shipping'
-      });
     }
   };
 
@@ -8472,16 +8641,23 @@ function renderWishlistItemCard(p) {
     }
   });
 
-  window.shareCurrentProduct = function (productId) {
-    const prod = Store.getProductById(productId);
+  window.shareCurrentProduct = function (productId, btnEl) {
     const shareUrl = window.location.href;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(shareUrl).catch(() => {});
     }
-    window.showToast('Link Copied to Clipboard!', `${prod ? prod.name : 'Product'} link ready to share`, {
-      type: 'success',
-      icon: 'content_copy'
-    });
+    const targetBtn = btnEl || (typeof document !== 'undefined' ? document.activeElement : null);
+    if (targetBtn && targetBtn.tagName === 'BUTTON') {
+      clearTimeout(targetBtn._vkCopyTimer);
+      if (!targetBtn._vkOrigHtml) targetBtn._vkOrigHtml = targetBtn.innerHTML;
+      targetBtn.innerHTML = '<span class="inline-flex items-center gap-1"><span aria-hidden="true">✓</span><span>Copied</span></span>';
+      targetBtn._vkCopyTimer = setTimeout(() => {
+        if (targetBtn.isConnected && targetBtn._vkOrigHtml) {
+          targetBtn.innerHTML = targetBtn._vkOrigHtml;
+          targetBtn._vkOrigHtml = null;
+        }
+      }, 1500);
+    }
   };
 
   // Social Feed Handlers
@@ -9013,8 +9189,12 @@ function renderWishlistItemCard(p) {
     return success;
   };
 
-  window.moveAllWishlistToCart = function () {
+  window.moveAllWishlistToCart = function (btnEl) {
     const ids = Store.getWishlist();
+    if (!ids || ids.length === 0) {
+      showBagButtonFeedback(btnEl, false);
+      return;
+    }
     ids.forEach(id => {
       const p = Store.getProductById(id);
       if (p) {
@@ -9031,8 +9211,7 @@ function renderWishlistItemCard(p) {
       }
     });
     updateGlobalBadges();
-    window.showToast(`Added ${ids.length} Saved Items to Bag!`);
-    window.navigateTo('cart');
+    showBagButtonFeedback(btnEl, true);
   };
 
   // Cart & Checkout Handlers
@@ -9465,38 +9644,18 @@ function renderWishlistItemCard(p) {
     const res = Store.applyCoupon(code);
     const summary = Store.getCartSummary();
     reconcileVoucherSectionDom(summary, res);
-
-    if (res.valid) {
-      const savedStr = summary.couponDiscount > 0 ? ` — ${formatINR(summary.couponDiscount)} saved!` : '';
-      window.showToast(`Coupon ${code.toUpperCase()} Applied!`, `Discount active${savedStr}`, {
-        type: 'success',
-        icon: 'local_offer'
-      });
-    }
   };
 
   window.handleRemoveCoupon = function () {
     Store.applyCoupon('');
     const summary = Store.getCartSummary();
     reconcileVoucherSectionDom(summary, { removed: true });
-    window.showToast('Coupon Removed', 'Voucher removed from your bag.', {
-      type: 'info',
-      icon: 'check'
-    });
   };
 
   window.quickSelectCoupon = function (code) {
     const res = Store.applyCoupon(code);
     const summary = Store.getCartSummary();
     reconcileVoucherSectionDom(summary, res);
-
-    if (res.valid) {
-      const savedStr = summary.couponDiscount > 0 ? ` — ${formatINR(summary.couponDiscount)} saved!` : '';
-      window.showToast(`Applied ${code}!`, `Special offer active${savedStr}`, {
-        type: 'success',
-        icon: 'local_offer'
-      });
-    }
   };
 
   window.toggleGstClaim = function (_checked) {
@@ -9540,10 +9699,6 @@ function renderWishlistItemCard(p) {
         errEl.textContent = res.message;
         errEl.classList.remove('hidden');
       }
-      window.showToast('PIN Code Notice', res.message || 'Please enter a valid 6-digit Indian PIN code.', {
-        type: 'warning',
-        icon: 'pin_drop'
-      });
       return;
     }
     if (errEl) {
@@ -9554,10 +9709,6 @@ function renderWishlistItemCard(p) {
     syncBodyModalLock();
     updateGlobalBadges();
     renderActiveView();
-    window.showToast(`Delivery Available to ${res.city} (${res.pin})`, `Express delivery in ${res.days} via ${res.courier}`, {
-      type: 'success',
-      icon: 'local_shipping'
-    });
   };
 
   // Story Modal Viewer
@@ -11634,6 +11785,37 @@ function renderWishlistItemCard(p) {
     }, ms);
   };
 
+  function showPersistentCheckoutBanner(kind, title, message, actions = []) {
+    const form = document.getElementById('checkout-form');
+    if (!form) return;
+    let banner = document.getElementById('checkout-payment-error-banner');
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'checkout-payment-error-banner';
+      banner.setAttribute('role', 'alert');
+      const submitAnchor = form.querySelector('button[type="submit"]');
+      if (submitAnchor && submitAnchor.parentNode) {
+        submitAnchor.parentNode.insertBefore(banner, submitAnchor);
+      } else {
+        form.prepend(banner);
+      }
+    }
+    const isWarn = kind === 'cancelled' || kind === 'pending';
+    banner.className = isWarn
+      ? 'mb-2.5 p-3 rounded-xl bg-[#fdf6f3] border border-[#e8d8b8] text-primary text-xs flex flex-col gap-2'
+      : 'mb-2.5 p-3 rounded-xl bg-[#fdf6f3] border border-[#f5c2b7] text-[#9e3322] text-xs flex flex-col gap-2';
+    banner.innerHTML = `
+      <div class="font-bold leading-snug">${esc(title)}</div>
+      <p class="text-[11px] leading-relaxed text-primary/85">${esc(message)}</p>
+      ${actions.length ? `
+        <div class="flex flex-wrap items-center gap-2 pt-0.5">
+          ${actions.map(a => `<button type="button" onclick="${a.onclick}" class="px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${a.primary ? 'bg-primary text-white hover:bg-primary-container' : 'bg-white border border-[#e4e0d8] text-primary hover:border-primary'}">${esc(a.label)}</button>`).join('')}
+        </div>
+      ` : ''}
+    `;
+    banner.classList.remove('hidden');
+  }
+
   window.submitCheckoutOrder = async function (ev) {
     if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
     if (isPaymentSubmissionPending) return;
@@ -11791,106 +11973,62 @@ function renderWishlistItemCard(p) {
 
         if (res.isOfflineBackup) {
           AppState.justConfirmedOrderId = null;
-          window.showToast(
-            `Order #${res.order.orderId} Saved Locally (Offline Mode)`,
-            `Payment recorded locally via ${paymentMethod}. Will sync to Supabase once reconnected.`
-          );
+          window.navigateTo('orders');
         } else {
-          AppState.justConfirmedOrderId = res.order.orderId;
-          window.showToast(
-            `Order #${res.order.orderId} Confirmed!`,
-            `Total Paid: ${formatINR(res.order.total)} via ${paymentMethod}`
-          );
+          try {
+            sessionStorage.setItem('vk_last_confirmed_order', JSON.stringify(res.order));
+          } catch (_e) {}
+          AppState.confirmedOrderId = res.order.orderId;
+          window.location.hash = `#/order-confirmed/${encodeURIComponent(res.order.orderId)}`;
+          handleRouteChange(true);
         }
-        window.navigateTo('orders');
+      } else if (res.paymentVerified && !res.orderCreated) {
+        if (modal) modal.classList.add('hidden');
+        syncBodyModalLock();
+        AppState.confirmedOrderId = res.razorpayOrderId || res.orderId || '';
+        AppState.orderReconcilePending = true;
+        window.location.hash = `#/order-confirmed/${encodeURIComponent(AppState.confirmedOrderId || 'pending')}?reconciling=1`;
+        handleRouteChange(true);
       } else if (res.paymentFailed) {
         if (modal) modal.classList.remove('hidden');
-    if (typeof window !== 'undefined' && window.visualViewport) {
-      const formEl = document.getElementById('checkout-form');
-      const syncViewportHeight = () => {
-        if (!formEl || !modal || modal.classList.contains('hidden')) return;
-        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
-        formEl.style.maxHeight = `${h}px`;
-      };
-      syncViewportHeight();
-      if (!window.__vkCheckoutViewportBound) {
-        window.__vkCheckoutViewportBound = true;
-        window.visualViewport.addEventListener('resize', syncViewportHeight);
-      }
-    }
         syncBodyModalLock();
-        const form = document.getElementById('checkout-form');
-        if (form) {
-          let errBanner = document.getElementById('checkout-payment-error-banner');
-          if (!errBanner) {
-            errBanner = document.createElement('div');
-            errBanner.id = 'checkout-payment-error-banner';
-            errBanner.setAttribute('role', 'alert');
-            errBanner.className = 'mb-3 p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-start gap-2';
-            const submitAnchor = form.querySelector('button[type="submit"]');
-            if (submitAnchor && submitAnchor.parentNode) {
-              submitAnchor.parentNode.insertBefore(errBanner, submitAnchor);
-            } else {
-              form.prepend(errBanner);
-            }
-          }
-          errBanner.textContent = res.message || 'Payment failed at gateway. No order was placed. Please retry your payment.';
-          errBanner.classList.remove('hidden');
-        }
-        window.showToast('Payment Failed', res.message || 'Your payment was not completed. No order was placed and your cart is preserved.');
+        showPersistentCheckoutBanner(
+          'failed',
+          'Payment could not be completed',
+          res.message || 'Your payment failed at the gateway. No order was placed and your bag items remain saved.',
+          [{ label: 'Try Again', primary: true, onclick: "document.getElementById('checkout-submit-btn')?.click()" }]
+        );
       } else if (res.cancelled) {
         if (modal) modal.classList.remove('hidden');
-    if (typeof window !== 'undefined' && window.visualViewport) {
-      const formEl = document.getElementById('checkout-form');
-      const syncViewportHeight = () => {
-        if (!formEl || !modal || modal.classList.contains('hidden')) return;
-        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
-        formEl.style.maxHeight = `${h}px`;
-      };
-      syncViewportHeight();
-      if (!window.__vkCheckoutViewportBound) {
-        window.__vkCheckoutViewportBound = true;
-        window.visualViewport.addEventListener('resize', syncViewportHeight);
-      }
-    }
         syncBodyModalLock();
-        window.showToast('Payment Cancelled', 'Payment window was closed. Your cart and draft address have been preserved.');
+        showPersistentCheckoutBanner(
+          'cancelled',
+          'Payment cancelled',
+          'Payment was cancelled before completion. Your bag items and address remain saved.',
+          [{ label: 'Resume Payment', primary: true, onclick: "document.getElementById('checkout-submit-btn')?.click()" }]
+        );
+      } else if (res.pending || res.status === 'pending') {
+        if (modal) modal.classList.remove('hidden');
+        syncBodyModalLock();
+        showPersistentCheckoutBanner(
+          'pending',
+          'Payment pending confirmation',
+          res.message || 'Your bank or gateway has not confirmed the payment yet. Check your orders before trying again.',
+          [{ label: 'Check Order Status', primary: true, onclick: "window.closeModalById('checkout-modal'); window.navigateTo('orders');" }]
+        );
       } else if (res.requiresAuth) {
         if (modal) modal.classList.remove('hidden');
-    if (typeof window !== 'undefined' && window.visualViewport) {
-      const formEl = document.getElementById('checkout-form');
-      const syncViewportHeight = () => {
-        if (!formEl || !modal || modal.classList.contains('hidden')) return;
-        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
-        formEl.style.maxHeight = `${h}px`;
-      };
-      syncViewportHeight();
-      if (!window.__vkCheckoutViewportBound) {
-        window.__vkCheckoutViewportBound = true;
-        window.visualViewport.addEventListener('resize', syncViewportHeight);
-      }
-    }
         syncBodyModalLock();
         window.openCloudflareAuthModal(true);
-        window.showToast('Sign In Required', res.message || 'Please sign in to place your order.');
       } else {
-        // Recoverable error: preserve inputs and keep checkout modal open
         if (modal) modal.classList.remove('hidden');
-    if (typeof window !== 'undefined' && window.visualViewport) {
-      const formEl = document.getElementById('checkout-form');
-      const syncViewportHeight = () => {
-        if (!formEl || !modal || modal.classList.contains('hidden')) return;
-        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
-        formEl.style.maxHeight = `${h}px`;
-      };
-      syncViewportHeight();
-      if (!window.__vkCheckoutViewportBound) {
-        window.__vkCheckoutViewportBound = true;
-        window.visualViewport.addEventListener('resize', syncViewportHeight);
-      }
-    }
         syncBodyModalLock();
-        window.showToast('Payment Processing Notice', res.message || 'Unable to finalize order. Your draft has been preserved.');
+        showPersistentCheckoutBanner(
+          'error',
+          'Order could not be finalized',
+          res.message || 'Please review your delivery details and try again. Your bag and address remain saved.',
+          [{ label: 'Try Again', primary: true, onclick: "document.getElementById('checkout-submit-btn')?.click()" }]
+        );
       }
     } catch (_err) {
       if (activePaymentTimeoutId) {
@@ -13245,17 +13383,36 @@ function renderWishlistItemCard(p) {
               })
             }).then(r => r.json().catch(() => ({}))).then(vData => {
               if (vData && vData.success && vData.verified && vData.status === 'paid') {
-                AppState.justConfirmedOrderId = vData.order_number || rzpOrdId || null;
+                const cid = vData.order_number || rzpOrdId || '';
                 if (Store && typeof Store.clearCart === 'function') Store.clearCart();
                 if (Store && typeof Store.clearCheckoutDraft === 'function') Store.clearCheckoutDraft();
                 if (Store && typeof Store.syncOrdersFromSupabase === 'function') Store.syncOrdersFromSupabase();
-                window.showToast('Payment Verified! 🎉', 'Your order has been confirmed.');
-                window.navigateTo('orders');
+                if (vData.order || vData.order_number) {
+                  try {
+                    sessionStorage.setItem('vk_last_confirmed_order', JSON.stringify({
+                      orderId: cid,
+                      razorpayOrderId: rzpOrdId,
+                      total: vData.amount_paid || vData.total || 0,
+                      orderStatus: 'confirmed'
+                    }));
+                  } catch (_e) {}
+                  window.location.hash = `#/order-confirmed/${encodeURIComponent(cid)}`;
+                } else {
+                  window.location.hash = `#/order-confirmed/${encodeURIComponent(cid || 'pending')}?reconciling=1`;
+                }
+                handleRouteChange(true);
               } else {
-                window.showToast('Payment Not Confirmed', (vData && vData.error) || 'Payment verification failed. Your cart has been preserved.');
+                window.openCheckoutModal();
+                showPersistentCheckoutBanner(
+                  'failed',
+                  'Payment not confirmed',
+                  (vData && vData.error) || 'Payment verification failed. Your bag items have been preserved.',
+                  [{ label: 'Try Again', primary: true, onclick: "document.getElementById('checkout-submit-btn')?.click()" }]
+                );
               }
             }).catch(() => {
-              window.showToast('Verification Pending', 'Could not verify payment with the server yet. Your cart has been preserved.');
+              window.location.hash = `#/order-confirmed/${encodeURIComponent(rzpOrdId || 'pending')}?reconciling=1`;
+              handleRouteChange(true);
             });
           } else {
             window.showToast('Payment Not Confirmed', 'Missing payment signature. Your cart has been preserved.');
@@ -13328,7 +13485,7 @@ function renderWishlistItemCard(p) {
           renderActiveView({ preserveScroll: true });
         }
       } else if (event === 'orders_updated' || event === 'order_updated' || event === 'order_status_changed') {
-        if (['orders', 'account', 'profile', 'cart'].includes(AppState.currentRoute)) {
+        if (['orders', 'order-confirmed', 'account', 'profile', 'cart'].includes(AppState.currentRoute)) {
           renderActiveView({ preserveScroll: true });
         } else {
           updateGlobalBadges();
