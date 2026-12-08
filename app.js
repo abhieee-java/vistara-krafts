@@ -5767,48 +5767,46 @@ function renderWishlistItemCard(p) {
     const displayAmount = formatINR(Number(order.total || order.amount || 0));
 
     return `
-      <div class="route-view-enter w-full max-w-lg mx-auto px-4 sm:px-6 pt-3 pb-6 sm:pt-4 sm:pb-8">
-        <div class="rounded-3xl bg-white border border-[#e4e0d8] shadow-sm px-4 pt-4 pb-5 sm:px-7 sm:pt-5 sm:pb-7 text-center flex flex-col items-center gap-3">
-          <img src="/order-confirmed-vk.webp" alt="Vistāra Krafts mascot celebrating confirmed parcel" width="160" height="160" loading="eager" decoding="async" class="w-40 sm:w-44 h-auto object-contain select-none vk-mascot-enter shrink-0" />
+      <div class="route-view-enter w-full max-w-md mx-auto px-4 sm:px-6 pt-2 pb-6 sm:pt-4 sm:pb-8 text-center flex flex-col items-center gap-3">
+        <img src="/order-confirmed-vk-v2.webp" alt="Vistāra Krafts mascot celebrating confirmed parcel" width="160" height="160" loading="eager" decoding="async" class="w-40 sm:w-44 h-auto object-contain select-none vk-mascot-enter shrink-0" />
 
-          <div class="space-y-1 max-w-md">
-            <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight">It's Official!</h1>
-            <p class="text-sm sm:text-base font-semibold text-primary">Your order is confirmed.</p>
-            <p class="text-xs sm:text-sm text-on-surface-variant leading-snug pt-0.5">
-              Thank you for choosing Vistāra Krafts. We'll keep you updated as your order makes its way to you.
-            </p>
-          </div>
+        <div class="space-y-1 max-w-sm">
+          <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight">It's Official!</h1>
+          <p class="text-sm sm:text-base font-semibold text-primary">Your order is confirmed.</p>
+          <p class="text-xs sm:text-sm text-on-surface-variant leading-snug pt-0.5">
+            Thank you for choosing Vistāra Krafts. We'll keep you updated as your order makes its way to you.
+          </p>
+        </div>
 
-          <div class="w-full rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] overflow-hidden text-left">
-            <div class="px-4 py-2 border-b border-[#e4e0d8]">
-              <h2 class="text-[11px] font-bold text-primary uppercase tracking-wider">Order summary</h2>
-            </div>
-            <table class="w-full text-xs sm:text-sm">
-              <tbody class="divide-y divide-[#e4e0d8]">
-                <tr>
-                  <td class="px-4 py-2 text-on-surface-variant font-medium">Order ID</td>
-                  <td class="px-4 py-2 text-right font-mono font-bold text-primary">#${esc(displayId)}</td>
-                </tr>
-                <tr>
-                  <td class="px-4 py-2 text-on-surface-variant font-medium">Payment</td>
-                  <td class="px-4 py-2 text-right font-semibold text-[#266b4e]">Successful</td>
-                </tr>
-                <tr>
-                  <td class="px-4 py-2 text-on-surface-variant font-medium">Amount paid</td>
-                  <td class="px-4 py-2 text-right font-spec-numeral font-bold text-primary">${esc(displayAmount)}</td>
-                </tr>
-              </tbody>
-            </table>
+        <div class="w-full rounded-2xl bg-white border border-[#e4e0d8] shadow-xs overflow-hidden text-left">
+          <div class="px-4 py-2 bg-[#faf8f5] border-b border-[#e4e0d8]">
+            <h2 class="text-[11px] font-bold text-primary uppercase tracking-wider">Order summary</h2>
           </div>
+          <table class="w-full text-xs sm:text-sm">
+            <tbody class="divide-y divide-[#e4e0d8]">
+              <tr>
+                <td class="px-4 py-2 text-on-surface-variant font-medium">Order ID</td>
+                <td class="px-4 py-2 text-right font-mono font-bold text-primary">#${esc(displayId)}</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2 text-on-surface-variant font-medium">Payment</td>
+                <td class="px-4 py-2 text-right font-semibold text-[#266b4e]">Successful</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2 text-on-surface-variant font-medium">Amount paid</td>
+                <td class="px-4 py-2 text-right font-spec-numeral font-bold text-primary">${esc(displayAmount)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-          <div class="w-full flex flex-col sm:flex-row gap-2 pt-0.5">
-            <button type="button" onclick="window.navigateTo('orders')" class="flex-1 min-h-[44px] px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95">
-              View My Order
-            </button>
-            <button type="button" onclick="window.navigateTo('catalog', 'all')" class="flex-1 min-h-[44px] px-5 py-2.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-primary text-primary text-xs sm:text-sm font-bold cursor-pointer transition-all active:scale-95">
-              Continue Shopping
-            </button>
-          </div>
+        <div class="w-full flex flex-col sm:flex-row gap-2 pt-0.5">
+          <button type="button" onclick="window.navigateTo('orders')" class="flex-1 min-h-[44px] px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95">
+            View My Order
+          </button>
+          <button type="button" onclick="window.navigateTo('catalog', 'all')" class="flex-1 min-h-[44px] px-5 py-2.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-primary text-primary text-xs sm:text-sm font-bold cursor-pointer transition-all active:scale-95">
+            Continue Shopping
+          </button>
         </div>
       </div>
     `;
