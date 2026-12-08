@@ -376,8 +376,9 @@ export class PriceCalculator {
 
       const variantKey = item.variantId || item.variant_id || item.variantLabel || item.variant;
       if (variantKey && Array.isArray(product.variants) && product.variants.length > 0) {
+        const sVarKey = String(variantKey);
         const found = product.variants.find(
-          v => v.id === variantKey || v.label === variantKey
+          v => v.id === variantKey || v.label === variantKey || (v.label && sVarKey.startsWith(v.label + ' • '))
         );
         if (found) {
           unitPrice = Number(found.price || unitPrice);

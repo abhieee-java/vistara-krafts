@@ -10,8 +10,43 @@ function escHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+const PRODUCT_ALIAS_MAP = {
+  'potry-sienna-pitcher': 'vk-cat-acc-stnd',
+  'potry-sienna-01': 'vk-cat-acc-stnd',
+  'vk-epx-301': 'vk-cat-res-301',
+  'ram-keep-001': 'vk-cat-res-201',
+  'ram-keep-002': 'vk-cat-res-301',
+  'ram-keep-003': 'vk-cat-pig-foil',
+  'ram-keep-004': 'vk-cat-mld-agat',
+  'vk-mld-geo': 'vk-cat-mld-agat',
+  'vk-mld-agt-sng': 'vk-cat-mld-agat',
+  'agate-coaster-mould': 'vk-cat-mld-agat',
+  'agate-coaster-mold': 'vk-cat-mld-agat',
+  'agate-geode-coaster-mould': 'vk-cat-mld-agat',
+  'fluted-edge-agate-geode-coaster-silicone-mold': 'vk-cat-mld-agat',
+  'vk-uv-hard': 'vk-cat-res-uvcs',
+  'vk-epx-201': 'vk-cat-res-201',
+  'vk-res-003': 'vk-cat-res-201',
+  'vk-dom-101': 'vk-cat-res-201',
+  'vk-pig-cham': 'vk-cat-pig-foil'
+};
+
+function slugifyProductName(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/mould/g, 'mold')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 export default async function handler(req, res) {
-  const id = String(req.query?.id || '').trim();
+  const rawId = String(req.query?.id || '').trim();
+  let decodedId = rawId;
+  try { decodedId = decodeURIComponent(rawId); } catch (_e) {}
+  const normId = decodedId.toLowerCase();
+  const normSlug = slugifyProductName(decodedId);
+  const id = PRODUCT_ALIAS_MAP[decodedId] || PRODUCT_ALIAS_MAP[normId] || PRODUCT_ALIAS_MAP[normSlug] || decodedId;
+
   if (!id) {
     res.status(404).setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.send('<!doctype html><html><head><title>Product Not Found | Vistāra Krafts</title><meta name="robots" content="noindex"></head><body><h1>Product Not Found</h1><p><a href="https://www.vistarakrafts.com/">Return to Vistāra Krafts</a></p></body></html>');
@@ -19,11 +54,25 @@ export default async function handler(req, res) {
 
   let product = null;
   try {
+    const cols = 'id,sku,name,subtitle,description,brand,category,price,compare_at_price,in_stock,stock,image,gallery';
     const prodRes = await OrderService.supabaseRequest(
-      `products?id=eq.${encodeURIComponent(id)}&select=id,sku,name,subtitle,description,brand,category,price,compare_at_price,in_stock,stock,image,gallery`
+      `products?id=eq.${encodeURIComponent(id)}&select=${cols}`
     );
     if (prodRes && Array.isArray(prodRes.data) && prodRes.data.length > 0) {
       product = prodRes.data[0];
+    } else {
+      const listRes = await OrderService.supabaseRequest(
+        `products?is_active=eq.true&select=${cols}`
+      );
+      if (listRes && Array.isArray(listRes.data)) {
+        const tokens = normSlug.split('-').filter(Boolean);
+        product = listRes.data.find(item =>
+          String(item.id || '').toLowerCase() === normId ||
+          String(item.sku || '').toLowerCase() === normId ||
+          slugifyProductName(item.name) === normSlug ||
+          (tokens.length >= 2 && tokens.every(tok => slugifyProductName(item.name).includes(tok)))
+        ) || null;
+      }
     }
   } catch (_e) {}
 
@@ -99,6 +148,14 @@ export default async function handler(req, res) {
     <p style="font-size:15px;line-height:1.6;color:#374151;margin:0 0 20px;">${escHtml(product.description || description)}</p>
     <a href="${escHtml(spaUrl)}" style="display:inline-block;background:#081D32;color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600;font-size:14px;">View Variants &amp; Order in Storefront</a>
   </main>
+  <script>
+    try {
+      var ua = navigator.userAgent || '';
+      if (!/bot|crawl|spider|slurp|whatsapp|facebookexternalhit|twitterbot|linkedinbot|pinterest|bingpreview/i.test(ua)) {
+        window.location.replace(${JSON.stringify(spaUrl)});
+      }
+    } catch (_e) {}
+  </script>
 </body>
 </html>`);
 }
