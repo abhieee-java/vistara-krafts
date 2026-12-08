@@ -5710,6 +5710,8 @@ function renderWishlistItemCard(p) {
     };
   }
 
+  let lastAnimatedConfirmedOrderId = '';
+
   function renderOrderConfirmedView() {
     const targetId = String(AppState.confirmedOrderId || '').replace(/^#/, '').trim();
     const orders = (Store && typeof Store.getOrders === 'function' ? Store.getOrders() : []) || [];
@@ -5765,10 +5767,14 @@ function renderWishlistItemCard(p) {
 
     const displayId = String(order.orderId || order.orderNumber || order.id || targetId).replace(/^#/, '');
     const displayAmount = formatINR(Number(order.total || order.amount || 0));
+    const shouldAnimateEntry = lastAnimatedConfirmedOrderId !== displayId;
+    if (shouldAnimateEntry) {
+      lastAnimatedConfirmedOrderId = displayId;
+    }
 
     return `
-      <div class="route-view-enter w-full max-w-md mx-auto px-4 sm:px-6 pt-2 pb-6 sm:pt-4 sm:pb-8 text-center flex flex-col items-center gap-3">
-        <img src="/order-confirmed-vk-v2.webp" alt="Vistāra Krafts mascot celebrating confirmed parcel" width="160" height="160" loading="eager" decoding="async" class="w-40 sm:w-44 h-auto object-contain select-none vk-mascot-enter shrink-0" />
+      <div id="vk-order-confirmed-view" data-confirmed-order-id="${esc(displayId)}" class="${shouldAnimateEntry ? 'route-view-enter ' : ''}w-full max-w-md mx-auto px-4 sm:px-6 pt-2 pb-6 sm:pt-4 sm:pb-8 text-center flex flex-col items-center gap-3">
+        <img src="/order-confirmed-vk-v2.webp" alt="Vistāra Krafts mascot celebrating confirmed parcel" width="160" height="160" loading="eager" decoding="async" class="w-40 sm:w-44 aspect-square h-auto object-contain select-none ${shouldAnimateEntry ? 'vk-mascot-enter ' : ''}shrink-0" />
 
         <div class="space-y-1 max-w-sm">
           <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight">It's Official!</h1>
@@ -13477,11 +13483,15 @@ function renderWishlistItemCard(p) {
         if (AppState.currentRoute === 'product') {
           lastRenderedRouteKey = '';
           handleRouteChange(false);
-        } else if (!['404', '500', 'account', 'profile'].includes(AppState.currentRoute)) {
+        } else if (!['404', '500', 'account', 'profile', 'order-confirmed'].includes(AppState.currentRoute)) {
           renderActiveView({ preserveScroll: true });
         }
       } else if (event === 'orders_updated' || event === 'order_updated' || event === 'order_status_changed') {
-        if (['orders', 'order-confirmed', 'account', 'profile', 'cart'].includes(AppState.currentRoute)) {
+        if (AppState.currentRoute === 'order-confirmed') {
+          if (!document.getElementById('vk-order-confirmed-view')) {
+            renderActiveView({ preserveScroll: true });
+          }
+        } else if (['orders', 'account', 'profile', 'cart'].includes(AppState.currentRoute)) {
           renderActiveView({ preserveScroll: true });
         } else {
           updateGlobalBadges();
