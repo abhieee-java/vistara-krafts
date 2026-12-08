@@ -6355,8 +6355,7 @@ function renderWishlistItemCard(p) {
       sku: product.sku
     });
     updateGlobalBadges();
-    const quickSubtitle = [chosenColor ? (chosenColor.label || chosenColor) : '', formatINR(finalPrice)].filter(Boolean).join(' • ');
-    window.showToast(`Added "${product.shortName || product.name}" to Bag`, quickSubtitle);
+    // Quick Add uses only the mini-cart confirmation; do not show a duplicate global success toast.
     if (typeof window.showMiniCartToast === 'function') {
       window.showMiniCartToast({
         name: product.shortName || product.name,
