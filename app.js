@@ -1483,9 +1483,9 @@ ${avgRating ? `
               </div>
               <div class="flex items-center gap-2">
                 <button type="button" onclick="window.navigateTo('product', '${esc(p.id)}')" class="min-h-[44px] px-3.5 py-2 rounded-lg border border-primary text-primary text-xs font-semibold hover:bg-surface-container-high transition-colors cursor-pointer">Specs</button>
-                <button type="button" onclick="window.handleQuickAdd(this, '${esc(p.id)}')" ${p.inStock === false ? 'disabled' : ''} class="btn-shimmer sotd-magnetic min-h-[44px] px-4 py-2 rounded-lg ${p.inStock === false ? 'bg-surface-container text-on-surface-variant cursor-not-allowed opacity-60' : 'bg-primary text-on-primary cursor-pointer hover:bg-primary-container'} text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all">
+                <button type="button" onclick="window.handleQuickAdd(this, '${esc(p.id)}')" ${p.inStock === false ? 'disabled' : ''} class="vk-bag-add min-h-[44px] px-4 py-2 rounded-lg ${p.inStock === false ? 'bg-surface-container text-on-surface-variant cursor-not-allowed opacity-60' : 'bg-primary text-on-primary cursor-pointer hover:bg-primary-container'} text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all">
                   <span class="material-symbols-outlined text-sm" aria-hidden="true">${p.inStock === false ? 'block' : 'add_shopping_cart'}</span>
-                  <span>${p.inStock === false ? 'Sold Out' : 'Quick Add'}</span>
+                  <span>${p.inStock === false ? 'Sold Out' : 'Add to Bag'}</span>
                 </button>
               </div>
             </div>
@@ -1588,9 +1588,9 @@ ${avgRating ? `
             </div>
             <button type="button" onclick="window.navigateTo('product', '${esc(p.id)}')" class="px-1.5 py-0.5 inline-flex items-center text-[11px] font-semibold text-secondary hover:underline cursor-pointer shrink-0">Details</button>
           </div>
-          <button type="button" onclick="window.handleQuickAdd(this, '${esc(p.id)}')" ${p.inStock === false ? 'disabled' : ''} class="catalog-quick-add-btn btn-shimmer sotd-magnetic w-full h-10 min-h-[40px] py-2 px-3 rounded-xl ${p.inStock === false ? 'bg-surface-container text-on-surface-variant cursor-not-allowed opacity-60' : 'bg-primary hover:bg-primary-container text-on-primary cursor-pointer'} font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
+          <button type="button" onclick="window.handleQuickAdd(this, '${esc(p.id)}')" ${p.inStock === false ? 'disabled' : ''} class="vk-bag-add catalog-quick-add-btn w-full h-10 min-h-[40px] py-2 px-3 rounded-xl ${p.inStock === false ? 'bg-surface-container text-on-surface-variant cursor-not-allowed opacity-60' : 'bg-primary hover:bg-primary-container text-on-primary cursor-pointer'} font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
             <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">${p.inStock === false ? 'block' : 'add_shopping_cart'}</span>
-            <span class="truncate leading-none">${p.inStock === false ? 'Sold Out' : 'Quick Add'}</span>
+            <span class="truncate leading-none">${p.inStock === false ? 'Sold Out' : 'Add to Bag'}</span>
           </button>
         </div>
         ${hasVarieties ? `
@@ -3228,11 +3228,11 @@ ${avgRating ? `
             <button
               type="button"
               id="pdp-add-to-cart-btn"
-              onclick="window.addPdpToCart()"
+              onclick="window.addPdpToCart({button: this})"
               ${product.inStock === false ? 'disabled' : ''}
-              class="w-full lg:min-w-[155px] lg:w-auto min-h-[48px] h-12 lg:h-[52px] px-3 lg:px-6 rounded-[18px] lg:rounded-2xl border border-[#031a38]/15 lg:border-[1.5px] lg:border-[#d8d4cb] bg-white/60 hover:bg-white/85 lg:bg-white lg:hover:bg-surface-container active:scale-[0.97] text-[#031a38] lg:text-[#1a1a1a] font-bold text-sm lg:text-base flex items-center justify-center transition-all cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#031a38] focus-visible:ring-offset-1 ${product.inStock === false ? 'opacity-50 cursor-not-allowed' : ''}"
+              class="vk-bag-add w-full lg:min-w-[155px] lg:w-auto min-h-[48px] h-12 lg:h-[52px] px-3 lg:px-6 rounded-[18px] lg:rounded-2xl border border-[#031a38]/15 lg:border-[1.5px] lg:border-[#d8d4cb] bg-white/60 hover:bg-white/85 lg:bg-white lg:hover:bg-surface-container active:scale-[0.97] text-[#031a38] lg:text-[#1a1a1a] font-bold text-sm lg:text-base flex items-center justify-center transition-all cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#031a38] focus-visible:ring-offset-1 ${product.inStock === false ? 'opacity-50 cursor-not-allowed' : ''}"
             >
-              <span id="pdp-cta-label" class="whitespace-nowrap">${product.inStock === false ? 'Out of Stock' : 'Add to Cart'}</span>
+              <span id="pdp-cta-label" class="whitespace-nowrap">${product.inStock === false ? 'Out of Stock' : 'Add to Bag'}</span>
             </button>
 
             <!-- Buy Now with Dynamic Price (Solid, high-contrast primary brand action) -->
@@ -3395,8 +3395,8 @@ ${avgRating ? `
                         <p class="font-spec-numeral text-xs font-bold text-secondary">${formatINR(tagged.price)}</p>
                       </div>
                     </div>
-                    <button type="button" onclick="window.handleQuickAdd(this, '${esc(tagged.id)}')" class="min-h-[44px] px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold shrink-0 cursor-pointer">
-                      Shop Piece
+                    <button type="button" onclick="window.handleQuickAdd(this, '${esc(tagged.id)}')" class="vk-bag-add min-h-[44px] px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold shrink-0 cursor-pointer">
+                      Add to Bag
                     </button>
                   </div>
                 ` : ''}
@@ -4242,10 +4242,10 @@ function renderWishlistItemCard(p) {
             type="button" 
             data-wishlist-add-id="${esc(p.id)}"
             onclick="window.handleWishlistAddToCart('${esc(p.id)}', this)" 
-            class="btn-shimmer w-full h-8 sm:h-9 rounded-xl bg-[#1c1b18] hover:bg-[#2d2a24] text-white text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
+            class="vk-bag-add w-full h-8 sm:h-9 rounded-xl bg-[#1c1b18] hover:bg-[#2d2a24] text-white text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
           >
             <span class="material-symbols-outlined text-xs sm:text-sm" aria-hidden="true">shopping_bag</span>
-            <span class="js-wishlist-btn-label">Move to Bag</span>
+            <span class="js-wishlist-btn-label">Add to Bag</span>
           </button>
         </div>
       </article>
@@ -6310,25 +6310,75 @@ function renderWishlistItemCard(p) {
   }
   window.renderActiveView = renderActiveView;
 
+  // Bag additions: the tapped button is the only success confirmation. No global or mini-cart toast.
+  function bagItemCount(productId) {
+    return Store.getCart().reduce((count, item) =>
+      count + (item.productId === productId ? Number(item.qty || 0) : 0), 0);
+  }
+
+  function updateBagAndConfirm(item) {
+    try {
+      const before = bagItemCount(item.productId);
+      Store.addToCart(item);
+      const added = bagItemCount(item.productId) - before;
+      updateGlobalBadges();
+      return added >= Number(item.qty || 1);
+    } catch (error) {
+      console.warn('[Vistāra Bag] Unable to add item:', error);
+      return false;
+    }
+  }
+
+  function showBagButtonFeedback(button, success) {
+    if (!button || !button.isConnected) return;
+    clearTimeout(button._vkBagFeedbackTimer);
+    if (button._vkBagOriginal) {
+      button.innerHTML = button._vkBagOriginal.html;
+      button.style.width = button._vkBagOriginal.width;
+      button.style.height = button._vkBagOriginal.height;
+      button._vkBagOriginal = null;
+    }
+
+    let status = button._vkBagStatus;
+    if (!status || !status.isConnected) {
+      status = document.createElement('span');
+      status.setAttribute('role', 'status');
+      status.setAttribute('aria-live', 'polite');
+      status.className = 'vk-bag-add-status';
+      button.insertAdjacentElement('afterend', status);
+      button._vkBagStatus = status;
+    }
+    status.classList.toggle('vk-bag-add-error', !success);
+    status.textContent = success ? 'Added to bag' : 'Couldn’t add. Try again.';
+    if (!success) return;
+
+    button._vkBagOriginal = {
+      html: button.innerHTML, width: button.style.width, height: button.style.height
+    };
+    // Freeze the existing border-box dimensions so the new text never shifts the layout.
+    if (button.offsetWidth) button.style.width = button.offsetWidth + 'px';
+    if (button.offsetHeight) button.style.height = button.offsetHeight + 'px';
+    button.innerHTML = '<span class="vk-bag-add-confirmation"><span class="vk-bag-add-check" aria-hidden="true">✓</span><span>Added to bag</span></span>';
+    button._vkBagFeedbackTimer = setTimeout(() => {
+      if (!button.isConnected || !button._vkBagOriginal) return;
+      button.innerHTML = button._vkBagOriginal.html;
+      button.style.width = button._vkBagOriginal.width;
+      button.style.height = button._vkBagOriginal.height;
+      button._vkBagOriginal = null;
+      status.textContent = '';
+    }, 1500);
+  }
+
   // Interactive Controllers Exposed to Window
   window.handleQuickAdd = function (btnEl, productId) {
     const product = Store.getProductById(productId);
-    if (!product) return;
-    if (product.inStock === false) {
-      window.showToast('Item Out of Stock', 'This piece is currently unavailable.', {
-        type: 'error',
-        icon: 'block'
-      });
+    if (!product || product.inStock === false) {
+      showBagButtonFeedback(btnEl, false);
       return;
     }
-    const cart = Store.getCart();
-    const existingInCart = cart.find(i => i.productId === productId);
     const maxStock = product.stockQuantity || 10;
-    if (existingInCart && existingInCart.qty >= maxStock) {
-      window.showToast('Maximum Artisan Stock Reached', `Only ${maxStock} units available for this handcrafted batch.`, {
-        type: 'warning',
-        icon: 'inventory_2'
-      });
+    if (bagItemCount(productId) >= maxStock) {
+      showBagButtonFeedback(btnEl, false);
       return;
     }
     const varState = AppState.cardVarieties[productId] || { colorIdx: 0, shapeIdx: 0, sizeIdx: 0 };
@@ -6341,7 +6391,7 @@ function renderWishlistItemCard(p) {
     const sizeDelta = chosenSize ? (chosenSize.priceDelta || 0) : 0;
     const finalPrice = product.price + sizeDelta;
 
-    Store.addToCart({
+    const success = updateBagAndConfirm({
       productId: product.id,
       name: product.name,
       variantLabel: product.variants && product.variants[0] ? product.variants[0].label : 'Standard Edition',
@@ -6354,36 +6404,8 @@ function renderWishlistItemCard(p) {
       image: product.image,
       sku: product.sku
     });
-    updateGlobalBadges();
-    // Quick Add uses only the mini-cart confirmation; do not show a duplicate global success toast.
-    if (typeof window.showMiniCartToast === 'function') {
-      window.showMiniCartToast({
-        name: product.shortName || product.name,
-        price: finalPrice,
-        image: product.image,
-        variantLabel: chosenColor ? (chosenColor.label || chosenColor) : ''
-      });
-    }
-
-    if (btnEl) {
-      sotdResinRipple({ currentTarget: btnEl });
-      if (!btnEl.dataset.origHtml) {
-        btnEl.dataset.origHtml = btnEl.innerHTML;
-      }
-      if (btnEl._quickAddTimer) {
-        clearTimeout(btnEl._quickAddTimer);
-      }
-      btnEl.classList.add('quick-add-success');
-      btnEl.innerHTML = '<span class="material-symbols-outlined text-sm inline-block scale-110" aria-hidden="true">check_circle</span><span class="font-bold">Added!</span>';
-      btnEl.classList.remove('bg-primary', 'hover:bg-primary-container');
-      btnEl.classList.add('bg-[#266b4e]', 'text-white', 'shadow-xs');
-      btnEl._quickAddTimer = setTimeout(() => {
-        btnEl.innerHTML = btnEl.dataset.origHtml;
-        btnEl.classList.remove('quick-add-success', 'bg-[#266b4e]', 'text-white', 'shadow-xs');
-        btnEl.classList.add('bg-primary', 'hover:bg-primary-container');
-        btnEl._quickAddTimer = null;
-      }, 1250);
-    }
+    showBagButtonFeedback(btnEl, success);
+    return success;
   };
 
   window.toggleProductVariety = function (productId, ev) {
@@ -7961,32 +7983,23 @@ function renderWishlistItemCard(p) {
   };
 
   window.addPdpToCart = function (opts = {}) {
+    const button = opts?.silent ? null : (opts?.button || document.getElementById('pdp-add-to-cart-btn'));
     const prod = Store.getProductById(AppState.currentProductId);
-    if (!prod) return;
-    if (prod.inStock === false) {
-      window.showToast('Item Out of Stock', 'This piece is currently unavailable.', {
-        type: 'error',
-        icon: 'block'
-      });
-      return;
+    if (!prod || prod.inStock === false) {
+      showBagButtonFeedback(button, false);
+      return false;
     }
-    const cart = Store.getCart();
-    const existingInCart = cart.find(i => i.productId === prod.id);
     const maxStock = prod.stockQuantity || 10;
-    const reqQty = (existingInCart ? existingInCart.qty : 0) + (AppState.pdpQty || 1);
-    if (reqQty > maxStock) {
-      window.showToast('Maximum Artisan Stock Reached', `Only ${maxStock} units available for this handcrafted batch.`, {
-        type: 'warning',
-        icon: 'inventory_2'
-      });
-      return;
+    if (bagItemCount(prod.id) + (AppState.pdpQty || 1) > maxStock) {
+      showBagButtonFeedback(button, false);
+      return false;
     }
-
     const item = window.getCurrentPdpCartItem();
-    if (!item) return;
-
-    Store.addToCart(item);
-    updateGlobalBadges();
+    if (!item || !updateBagAndConfirm(item)) {
+      showBagButtonFeedback(button, false);
+      return false;
+    }
+    showBagButtonFeedback(button, true);
 
     if (typeof window !== 'undefined' && window.VistaraAnalytics && typeof window.VistaraAnalytics.trackAddToCart === 'function') {
       window.VistaraAnalytics.trackAddToCart(
@@ -7995,33 +8008,7 @@ function renderWishlistItemCard(p) {
         item.qty
       );
     }
-    const detailSubtitle = [item.color, item.shape, item.size ? `(${item.size})` : ''].filter(Boolean).join(' • ');
-    if (!opts || !opts.silent) {
-      window.showToast(
-        `Added ${item.qty} × ${prod.shortName || prod.name} to Bag`,
-        detailSubtitle ? `${detailSubtitle} • Ready for checkout` : 'Ready for checkout'
-      );
-      if (typeof window.showMiniCartToast === 'function') {
-        window.showMiniCartToast({
-          name: prod.shortName || prod.name,
-          price: item.price * item.qty,
-          image: prod.image,
-          variantLabel: item.variantLabel
-        });
-      }
-      const addBtn = document.getElementById('pdp-add-to-cart-btn');
-      if (addBtn) {
-        const prevHtml = addBtn.dataset.origHtml || addBtn.innerHTML;
-        addBtn.dataset.origHtml = prevHtml;
-        addBtn.innerHTML = '<span class="material-symbols-outlined text-base" aria-hidden="true">check_circle</span><span>Added to Bag</span>';
-        clearTimeout(addBtn._vkAddedTimer);
-        addBtn._vkAddedTimer = setTimeout(() => {
-          if (document.body.contains(addBtn) && addBtn.dataset.origHtml) {
-            addBtn.innerHTML = addBtn.dataset.origHtml;
-          }
-        }, 1600);
-      }
-    }
+    return true;
   };
 
   window.buyNowPdp = function () {
@@ -9006,9 +8993,12 @@ function renderWishlistItemCard(p) {
   
   window.handleWishlistAddToCart = function (productId, btnEl) {
     const p = Store.getProductById(productId);
-    if (!p) return;
+    if (!p || p.inStock === false || bagItemCount(productId) >= (p.stockQuantity || 10)) {
+      showBagButtonFeedback(btnEl, false);
+      return false;
+    }
 
-    Store.addToCart({
+    const success = updateBagAndConfirm({
       productId: p.id,
       name: p.name,
       variantLabel: p.variants && p.variants[0] ? p.variants[0].label : 'Standard Edition',
@@ -9019,28 +9009,8 @@ function renderWishlistItemCard(p) {
       sku: p.sku
     });
 
-    updateGlobalBadges();
-
-    if (btnEl) {
-      const prevHtml = btnEl.innerHTML;
-      btnEl.classList.remove('bg-[#1c1b18]', 'hover:bg-[#2d2a24]');
-      btnEl.classList.add('bg-emerald-700', 'text-white');
-      btnEl.innerHTML = '<span class="material-symbols-outlined text-xs sm:text-sm" aria-hidden="true">check</span><span>Added to Bag</span>';
-      setTimeout(() => {
-        btnEl.classList.remove('bg-emerald-700', 'text-white');
-        btnEl.classList.add('bg-[#1c1b18]', 'hover:bg-[#2d2a24]');
-        btnEl.innerHTML = prevHtml;
-      }, 1200);
-    }
-
-    window.showToast('Added to Bag', p.shortName || p.name, {
-      type: 'success',
-      icon: 'shopping_bag',
-      action: {
-        label: 'View Bag',
-        onClick: () => window.navigateTo('cart')
-      }
-    });
+    showBagButtonFeedback(btnEl, success);
+    return success;
   };
 
   window.moveAllWishlistToCart = function () {
