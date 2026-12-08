@@ -1,18 +1,65 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { createRoot } from "react-dom/client";
-import { Store, LayoutGrid, Package, ShoppingBag } from "lucide-react";
 import {
   LiquidGlassTabBar,
   type LiquidGlassTabItem,
 } from "@/components/ui/liquid-glass-tab-bar";
 
+/* Lightweight inline SVGs so lucide-react stays out of the initial entry bundle */
+const StoreNavIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+    <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+    <path d="M2 7h20" />
+    <path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7" />
+  </svg>
+);
+
+const CatalogNavIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect width="7" height="7" x="3" y="3" rx="1" />
+    <rect width="7" height="7" x="14" y="3" rx="1" />
+    <rect width="7" height="7" x="14" y="14" rx="1" />
+    <rect width="7" height="7" x="3" y="14" rx="1" />
+  </svg>
+);
+
+const OrdersNavIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" />
+    <path d="M12 22V12" />
+    <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7" />
+    <path d="m7.5 4.27 9 5.15" />
+  </svg>
+);
+
+const BagNavIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+    <path d="M3 6h18" />
+    <path d="M16 10a4 4 0 0 1-8 0" />
+  </svg>
+);
+
 declare global {
   interface Window {
     navigateTo?: (route: string, param?: string) => void;
+    __vkLoadReviewSheet?: () => Promise<unknown>;
     Store?: {
       getCartSummary?: () => { itemsCount?: number };
     };
   }
+}
+
+if (typeof window !== "undefined") {
+  let reviewSheetLoadPromise: Promise<unknown> | null = null;
+  window.__vkLoadReviewSheet = () => {
+    if (!reviewSheetLoadPromise) {
+      reviewSheetLoadPromise = import("./review-sheet-mount.tsx");
+    }
+    return reviewSheetLoadPromise;
+  };
 }
 
 type StorefrontTabId = "home" | "catalog" | "orders" | "cart";
@@ -111,24 +158,24 @@ function MobileLiquidGlassNav() {
       {
         id: "home",
         label: "Home",
-        icon: <Store className="h-[22px] w-[22px]" strokeWidth={2.1} aria-hidden="true" />,
+        icon: <StoreNavIcon />,
       },
       {
         id: "catalog",
         label: "Catalogue",
-        icon: <LayoutGrid className="h-[22px] w-[22px]" strokeWidth={2.1} aria-hidden="true" />,
+        icon: <CatalogNavIcon />,
       },
       {
         id: "orders",
         label: "Orders",
-        icon: <Package className="h-[22px] w-[22px]" strokeWidth={2.1} aria-hidden="true" />,
+        icon: <OrdersNavIcon />,
       },
       {
         id: "cart",
         label: "Bag",
         icon: (
           <span className="relative inline-flex items-center justify-center">
-            <ShoppingBag className="h-[22px] w-[22px]" strokeWidth={2.1} aria-hidden="true" />
+            <BagNavIcon />
             {cartCount > 0 && (
               <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#9e3322] text-white text-[9px] font-bold leading-none flex items-center justify-center border border-white shadow-xs">
                 {cartCount}
@@ -151,14 +198,28 @@ function MobileLiquidGlassNav() {
   );
 }
 
+let isMobileNavMounted = false;
 function mountMobileNav() {
+  if (isMobileNavMounted) return;
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function" && !window.matchMedia("(max-width: 1023px)").matches) {
+    return;
+  }
   const rootEl = document.getElementById("mobile-liquid-glass-nav-root");
   if (!rootEl) return;
+  isMobileNavMounted = true;
   createRoot(rootEl).render(
     <React.StrictMode>
       <MobileLiquidGlassNav />
     </React.StrictMode>
   );
+}
+
+if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+  const mq = window.matchMedia("(max-width: 1023px)");
+  const onMqChange = (e: MediaQueryListEvent) => {
+    if (e.matches) mountMobileNav();
+  };
+  if (typeof mq.addEventListener === "function") mq.addEventListener("change", onMqChange);
 }
 
 if (document.readyState === "loading") {

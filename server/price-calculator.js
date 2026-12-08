@@ -1,8 +1,20 @@
 import { CONFIG } from './config.js';
 import { TEST_PRODUCTS } from '../test-fixtures.js';
 
-// Authoritative fallback catalog mapping for ultra-fast or offline fallback
-const FALLBACK_CATALOG = new Map(TEST_PRODUCTS.map(p => [p.id, p]));
+function isTestFixtureFallbackAllowed() {
+  if (typeof globalThis !== 'undefined' && (globalThis.__VK_TEST_ENV__ || globalThis.__VK_TEST_FIXTURES__)) {
+    return true;
+  }
+  if (typeof process !== 'undefined' && process.env && (process.env.NODE_ENV === 'test' || process.env.VK_ALLOW_TEST_FIXTURES === '1')) {
+    return true;
+  }
+  return !CONFIG.SUPABASE_URL || CONFIG.SUPABASE_URL.includes('xyzcompany');
+}
+
+function getTestFallbackCatalog() {
+  if (!isTestFixtureFallbackAllowed()) return null;
+  return new Map(TEST_PRODUCTS.map(p => [p.id, p]));
+}
 
 // Canonical legacy product ID mapping for seamless backward compatibility
 const LEGACY_ID_MAP = {
@@ -32,58 +44,105 @@ const AUTHORITATIVE_COUPONS = {
 
 export class PriceCalculator {
   /**
-   * Fetch authoritative product details from Supabase with trusted fallback
-   * @param {string} productId
+   * Normalize raw Supabase or test product row into authoritative pricing shape
    */
-  static async fetchAuthoritativeProduct(productId) {
-    if (!productId || typeof productId !== 'string') return null;
-    const resolvedId = LEGACY_ID_MAP[productId] || productId;
+  static normalizeAuthoritativeProductRow(dbProd, fromFallback = false) {
+    if (!dbProd) return null;
+    if (fromFallback) {
+      return {
+        id: dbProd.id,
+        sku: dbProd.sku,
+        name: dbProd.name,
+        price: Number(dbProd.price || 0),
+        regularPrice: Number(dbProd.regularPrice || dbProd.price || 0),
+        stock: dbProd.inStock ? 50 : 0,
+        inStock: Boolean(dbProd.inStock),
+        isActive: true,
+        variants: Array.isArray(dbProd.variants) ? dbProd.variants : []
+      };
+    }
+    return {
+      id: dbProd.id,
+      sku: dbProd.sku,
+      name: dbProd.name,
+      price: Number(dbProd.price || 0),
+      regularPrice: Number(dbProd.compare_at_price || dbProd.price || 0),
+      stock: Number(dbProd.stock || 0),
+      inStock: dbProd.in_stock !== false,
+      isActive: dbProd.is_active !== false,
+      variants: Array.isArray(dbProd.variants) ? dbProd.variants : []
+    };
+  }
 
+  /**
+   * Batch fetch authoritative product details from Supabase (zero production fixture fallback)
+   * @param {string[]} productIds
+   * @returns {Promise<Map<string, Object>>}
+   */
+  static async fetchAuthoritativeProductsMap(productIds) {
+    const resultMap = new Map();
+    const resolvedEntries = [];
+    for (const rawId of productIds) {
+      if (!rawId || typeof rawId !== 'string') continue;
+      const cleanId = rawId.trim();
+      const resolvedId = LEGACY_ID_MAP[cleanId] || cleanId;
+      resolvedEntries.push({ cleanId, resolvedId });
+    }
+    const uniqueResolvedIds = Array.from(new Set(resolvedEntries.map(e => e.resolvedId)));
+    if (uniqueResolvedIds.length === 0) return resultMap;
+
+    let fetchedOk = false;
     try {
-      const url = `${CONFIG.SUPABASE_URL}/rest/v1/products?id=eq.${encodeURIComponent(resolvedId)}&select=id,sku,name,price,compare_at_price,stock,in_stock,is_active,variants`;
+      const inClause = uniqueResolvedIds.map(id => encodeURIComponent(id)).join(',');
+      const url = `${CONFIG.SUPABASE_URL}/rest/v1/products?id=in.(${inClause})&select=id,sku,name,price,compare_at_price,stock,in_stock,is_active,variants`;
       const res = await fetch(url, {
         headers: {
           'apikey': CONFIG.SUPABASE_ANON_KEY,
           'Authorization': `Bearer ${CONFIG.SUPABASE_ANON_KEY}`
         }
       });
-
       if (res.ok) {
         const rows = await res.json();
-        if (Array.isArray(rows) && rows.length > 0) {
-          const dbProd = rows[0];
-          // Ensure database price is authoritative
-          return {
-            id: dbProd.id,
-            sku: dbProd.sku,
-            name: dbProd.name,
-            price: Number(dbProd.price || 0),
-            regularPrice: Number(dbProd.compare_at_price || dbProd.price || 0),
-            stock: Number(dbProd.stock || 0),
-            inStock: dbProd.in_stock !== false,
-            isActive: dbProd.is_active !== false,
-            variants: Array.isArray(dbProd.variants) ? dbProd.variants : []
-          };
+        if (Array.isArray(rows)) {
+          fetchedOk = true;
+          for (const dbProd of rows) {
+            const norm = this.normalizeAuthoritativeProductRow(dbProd, false);
+            if (norm) resultMap.set(norm.id, norm);
+          }
         }
       }
     } catch (_err) {
-      // In case Supabase network drops, fallback to authoritative internal catalog
+      // Network failure handled strictly below
     }
 
-    const fallback = FALLBACK_CATALOG.get(resolvedId);
-    if (!fallback) return null;
+    if (!fetchedOk && isTestFixtureFallbackAllowed()) {
+      const fallbackCatalog = getTestFallbackCatalog();
+      if (fallbackCatalog) {
+        for (const rId of uniqueResolvedIds) {
+          if (!resultMap.has(rId) && fallbackCatalog.has(rId)) {
+            resultMap.set(rId, this.normalizeAuthoritativeProductRow(fallbackCatalog.get(rId), true));
+          }
+        }
+      }
+    }
 
-    return {
-      id: fallback.id,
-      sku: fallback.sku,
-      name: fallback.name,
-      price: Number(fallback.price || 0),
-      regularPrice: Number(fallback.regularPrice || fallback.price || 0),
-      stock: fallback.inStock ? 50 : 0,
-      inStock: Boolean(fallback.inStock),
-      isActive: true,
-      variants: Array.isArray(fallback.variants) ? fallback.variants : []
-    };
+    for (const { cleanId, resolvedId } of resolvedEntries) {
+      if (resultMap.has(resolvedId) && cleanId !== resolvedId) {
+        resultMap.set(cleanId, resultMap.get(resolvedId));
+      }
+    }
+    return resultMap;
+  }
+
+  /**
+   * Fetch authoritative product details from Supabase (zero production fixture fallback)
+   * @param {string} productId
+   */
+  static async fetchAuthoritativeProduct(productId) {
+    if (!productId || typeof productId !== 'string') return null;
+    const map = await this.fetchAuthoritativeProductsMap([productId]);
+    const resolvedId = LEGACY_ID_MAP[productId] || productId;
+    return map.get(resolvedId) || map.get(productId) || null;
   }
 
   /**
@@ -134,11 +193,13 @@ export class PriceCalculator {
       }
     } catch (_err) {}
 
-    const localCoupon = AUTHORITATIVE_COUPONS[cleanCode];
-    if (localCoupon) {
-      if (localCoupon.isActive === false || localCoupon.isDeleted === true) return null;
-      if (localCoupon.expiresAt && new Date(localCoupon.expiresAt).getTime() < Date.now()) return null;
-      return localCoupon;
+    if (isTestFixtureFallbackAllowed()) {
+      const localCoupon = AUTHORITATIVE_COUPONS[cleanCode];
+      if (localCoupon) {
+        if (localCoupon.isActive === false || localCoupon.isDeleted === true) return null;
+        if (localCoupon.expiresAt && new Date(localCoupon.expiresAt).getTime() < Date.now()) return null;
+        return localCoupon;
+      }
     }
     return null;
   }
@@ -168,15 +229,16 @@ export class PriceCalculator {
    */
   static async fetchAuthoritativeShippingSettings() {
     try {
-      // 1. Check dynamic store settings payload saved by Admin
-      const catUrl = `${CONFIG.SUPABASE_URL}/rest/v1/categories?id=eq.store_settings_payload&select=description`;
-      const catRes = await fetch(catUrl, {
-        headers: {
-          'apikey': CONFIG.SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${CONFIG.SUPABASE_ANON_KEY}`
-        }
-      });
-      if (catRes.ok) {
+      const headers = {
+        'apikey': CONFIG.SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${CONFIG.SUPABASE_ANON_KEY}`
+      };
+      const [catRes, setRes] = await Promise.all([
+        fetch(`${CONFIG.SUPABASE_URL}/rest/v1/categories?id=eq.store_settings_payload&select=description`, { headers }).catch(() => null),
+        fetch(`${CONFIG.SUPABASE_URL}/rest/v1/settings?key=in.(shipping,store_published_version)&select=key,value`, { headers }).catch(() => null)
+      ]);
+
+      if (catRes && catRes.ok) {
         const catRows = await catRes.json();
         if (Array.isArray(catRows) && catRows.length > 0 && catRows[0].description) {
           try {
@@ -184,23 +246,15 @@ export class PriceCalculator {
             if (parsed && parsed.freeShippingThreshold !== undefined && !isNaN(Number(parsed.freeShippingThreshold))) {
               return {
                 freeShippingThreshold: Number(parsed.freeShippingThreshold),
-                standardShippingFee: CONFIG.STANDARD_SHIPPING_FEE
+                standardShippingFee: Number(parsed.standardShippingFee) || CONFIG.STANDARD_SHIPPING_FEE
               };
             }
           } catch (_) {}
         }
       }
 
-      // 2. Fallback to settings table: shipping or store_published_version
-      const url = `${CONFIG.SUPABASE_URL}/rest/v1/settings?key=in.(shipping,store_published_version)&select=key,value`;
-      const res = await fetch(url, {
-        headers: {
-          'apikey': CONFIG.SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${CONFIG.SUPABASE_ANON_KEY}`
-        }
-      });
-      if (res.ok) {
-        const rows = await res.json();
+      if (setRes && setRes.ok) {
+        const rows = await setRes.json();
         if (Array.isArray(rows) && rows.length > 0) {
           const shipRow = rows.find(r => r.key === 'shipping');
           if (shipRow && shipRow.value) {
@@ -277,6 +331,8 @@ export class PriceCalculator {
     let subtotal = 0;
     let regularTotal = 0;
 
+    // Validate item shapes upfront and collect unique IDs before parallel DB reads
+    const parsedItems = [];
     for (let idx = 0; idx < items.length; idx++) {
       const item = items[idx] || {};
       const productId = String(item.productId || item.id || '').trim();
@@ -290,8 +346,19 @@ export class PriceCalculator {
       if (isNaN(qty) || qty <= 0 || qty > 99) {
         throw new Error(`Item "${productId}" has an invalid quantity: ${rawQty}. Allowed range: 1–99.`);
       }
+      parsedItems.push({ item, productId, qty });
+    }
 
-      const product = await this.fetchAuthoritativeProduct(productId);
+    const cleanCoupon = String(couponCode || '').trim().toUpperCase();
+    const [productsMap, prefetchedCoupon, shippingSettings] = await Promise.all([
+      this.fetchAuthoritativeProductsMap(parsedItems.map(p => p.productId)),
+      cleanCoupon ? this.fetchAuthoritativeCoupon(cleanCoupon) : Promise.resolve(null),
+      this.fetchAuthoritativeShippingSettings()
+    ]);
+
+    for (const { item, productId, qty } of parsedItems) {
+      const resolvedId = LEGACY_ID_MAP[productId] || productId;
+      const product = productsMap.get(resolvedId) || productsMap.get(productId) || null;
       if (!product) {
         throw new Error(`Product "${productId}" not found in authoritative studio catalog.`);
       }
@@ -366,14 +433,13 @@ export class PriceCalculator {
       });
     }
 
-    // Coupon verification
+    // Coupon verification (reuses parallel DB result)
     let couponDiscount = 0;
     let validatedCouponCode = '';
     let couponValidation = { provided: false, code: '', found: null, minOrderMet: true };
-    const cleanCoupon = String(couponCode || '').trim().toUpperCase();
 
     if (cleanCoupon && subtotal > 0) {
-      const couponObj = await this.fetchAuthoritativeCoupon(cleanCoupon);
+      const couponObj = prefetchedCoupon;
       couponValidation = {
         provided: true,
         code: cleanCoupon,
@@ -392,15 +458,14 @@ export class PriceCalculator {
       }
     }
 
-    // Shipping rules
-    const shippingSettings = await this.fetchAuthoritativeShippingSettings();
+    // Shipping rules (reuses parallel DB result)
     const isFreeShipping = subtotal >= shippingSettings.freeShippingThreshold || subtotal === 0;
     const shippingFee = isFreeShipping ? 0 : shippingSettings.standardShippingFee;
 
-    // Final payable calculation
+    // Final payable calculation (all prices already GST-inclusive)
     const totalPayable = Math.max(0, subtotal - couponDiscount + shippingFee);
-    const taxableAmount = Number((totalPayable / (1 + CONFIG.GST_RATE_PERCENT / 100)).toFixed(2));
-    const gstAmount = Number((totalPayable - taxableAmount).toFixed(2));
+    const taxableAmount = totalPayable;
+    const gstAmount = 0;
 
     return {
       items: itemsSnapshot,

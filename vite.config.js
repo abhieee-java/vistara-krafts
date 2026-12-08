@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { transform as esbuildTransform } from 'esbuild';
 import createOrderHandler from './api/create-order.js';
 import verifyPaymentHandler from './api/verify-payment.js';
 import webhookHandler from './api/razorpay-webhook.js';
@@ -21,8 +22,6 @@ const STATIC_ASSETS = [
   'tokens.css',
   'tailwind.min.css',
   'vistara-krafts-logo.jpg',
-  'empty-cart-vk.jpg',
-  'empty-orders-vk.jpg',
   'robots.txt',
   'sitemap.xml',
   'llms.txt',
@@ -121,7 +120,7 @@ export default defineConfig({
     apiMiddlewarePlugin(),
     {
       name: 'copy-vistara-static-runtime',
-      closeBundle() {
+      async closeBundle() {
         const outDir = path.resolve(process.cwd(), 'dist');
         if (!fs.existsSync(outDir)) {
           fs.mkdirSync(outDir, { recursive: true });
@@ -129,9 +128,21 @@ export default defineConfig({
         for (const file of STATIC_ASSETS) {
           const src = path.resolve(process.cwd(), file);
           const dest = path.resolve(outDir, file);
-          if (fs.existsSync(src)) {
-            fs.copyFileSync(src, dest);
+          if (!fs.existsSync(src)) continue;
+          if (file.endsWith('.js') || file.endsWith('.css')) {
+            try {
+              const code = fs.readFileSync(src, 'utf8');
+              const minified = await esbuildTransform(code, {
+                loader: file.endsWith('.css') ? 'css' : 'js',
+                minify: true,
+                legalComments: 'none',
+                target: 'es2020'
+              });
+              fs.writeFileSync(dest, minified.code);
+              continue;
+            } catch (_e) {}
           }
+          fs.copyFileSync(src, dest);
         }
       }
     }

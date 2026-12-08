@@ -1,6 +1,18 @@
-/* Vistara Krafts — Lazy On-View Product Image Cache Service Worker */
+/* Vistara Krafts — Lazy Bounded On-View Product Image Cache Service Worker */
 const IMAGE_CACHE = 'vk-product-images-v1';
+const MAX_IMAGE_CACHE_ENTRIES = 120;
 const FORCE_RELOAD_URLS = new Set();
+
+async function trimImageCache(cache) {
+  try {
+    const keys = await cache.keys();
+    if (keys.length <= MAX_IMAGE_CACHE_ENTRIES) return;
+    const excess = keys.length - MAX_IMAGE_CACHE_ENTRIES;
+    for (let i = 0; i < excess; i++) {
+      await cache.delete(keys[i]);
+    }
+  } catch (_e) {}
+}
 
 function isProductOrStoreImageRequest(request, url) {
   if (request.method !== 'GET') return false;
@@ -88,6 +100,7 @@ self.addEventListener('fetch', (event) => {
         FORCE_RELOAD_URLS.delete(url.href);
         try {
           await cache.put(request, response.clone());
+          event.waitUntil(trimImageCache(cache));
         } catch (_quotaErr) {
           // Ignore quota errors gracefully without breaking image display
         }

@@ -1347,16 +1347,14 @@ body.has-mini-cart-toast #global-toast {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: vkOrbFloat 5s ease-in-out infinite;
+  animation: vkOrbFloat 7s ease-in-out infinite;
 }
 
 .vk-orb-glow {
   position: absolute;
   inset: -15%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(176, 141, 87, 0.35) 0%, rgba(3, 26, 56, 0.12) 50%, transparent 75%);
-  filter: blur(18px);
-  animation: vkGlowBreathe 4s ease-in-out infinite;
+  background: radial-gradient(circle, rgba(176, 141, 87, 0.28) 0%, rgba(3, 26, 56, 0.1) 50%, transparent 72%);
   pointer-events: none;
 }
 
@@ -2021,6 +2019,25 @@ ascii-art {
   }
   nav[aria-label="Mobile Bottom Navigation"] {
     bottom: var(--vk-nav-bottom) !important;
+  }
+}
+
+/* Pause/disable offscreen/hidden modal animations & keep mobile backdrop rendering lean */
+.is-hidden *,
+.hidden * {
+  animation: none !important;
+}
+
+@media (max-width: 767px) {
+  .lottie-anim-float,
+  .vk-orb-container,
+  .vk-orbital-ring-outer,
+  .vk-orbital-ring-inner {
+    animation-duration: 12s;
+  }
+  .backdrop-blur-2xl {
+    -webkit-backdrop-filter: blur(8px) !important;
+    backdrop-filter: blur(8px) !important;
   }
 }
 

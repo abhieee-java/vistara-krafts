@@ -124,6 +124,13 @@
             global.clarity('consent', isAll);
           } catch (_e) {}
         }
+
+        // Trigger consent-aware external script loading once user opts into 'all'
+        if (isAll && typeof global.__vkLoadAnalyticsProviders === 'function') {
+          try {
+            global.__vkLoadAnalyticsProviders();
+          } catch (_e) {}
+        }
       }
     },
 

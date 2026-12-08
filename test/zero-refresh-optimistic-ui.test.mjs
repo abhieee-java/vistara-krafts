@@ -44,7 +44,8 @@ test('Zero-Refresh Optimistic UI & Micro-Reconciliation Suite', async (t) => {
     assert.ok(appJs.includes('id="cart-free-shipping-bar"'), 'app.js must render #cart-free-shipping-bar');
     assert.ok(appJs.includes('id="cart-line-items-container"'), 'app.js must render #cart-line-items-container');
     assert.ok(appJs.includes('id="cart-subtotal"'), 'app.js must render #cart-subtotal for in-place subtotal');
-    assert.ok(appJs.includes('id="cart-gst"'), 'app.js must render #cart-gst for in-place GST text');
+    assert.ok(!appJs.includes('id="cart-gst"'), 'app.js must not display unnecessary #cart-gst calculation row on cart');
+    assert.ok(appJs.includes('All Taxes Included'), 'app.js must note inclusive tax pricing cleanly');
     assert.ok(appJs.includes('id="total-payable"'), 'app.js must render #total-payable for in-place invoice total');
     assert.ok(appJs.includes('id="cart-sticky-total-payable"'), 'app.js must render #cart-sticky-total-payable for mobile bar');
   });

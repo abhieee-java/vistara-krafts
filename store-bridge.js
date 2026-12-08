@@ -540,6 +540,8 @@
 
     getProductById(id, fallbackToFirst = false) {
       if (!id) return fallbackToFirst ? (this.getProducts()[0] || null) : null;
+      const isTestEnv = (typeof global !== 'undefined' && (global.__VK_TEST_ENV__ || global.__VK_TEST_FIXTURES__ || global.__VK_DISABLE_SUPABASE_AUTO_SYNC__)) ||
+                        (typeof window !== 'undefined' && (window.__VK_TEST_ENV__ || window.__VK_TEST_FIXTURES__ || window.__VK_DISABLE_SUPABASE_AUTO_SYNC__));
       const aliasMap = {
         'potry-sienna-pitcher': 'vk-cat-acc-stnd',
         'potry-sienna-01': 'vk-cat-acc-stnd',
@@ -558,7 +560,7 @@
       const resolvedId = aliasMap[id] || id;
       const list = this.getProducts();
       let p = list.find(item => item.id === resolvedId) || (fallbackToFirst ? list[0] : null);
-      if (!p && typeof DEFAULT_PRODUCTS !== 'undefined') {
+      if (!p && isTestEnv && typeof DEFAULT_PRODUCTS !== 'undefined') {
         p = cloneFallback(DEFAULT_PRODUCTS.find(item => item.id === resolvedId) || null);
       }
       if (!p) return null;
@@ -1002,8 +1004,8 @@
         : 99;
       const shippingFee = isFreeShipping ? 0 : standardFee;
       const payable = Math.max(0, subtotal - couponDiscount + shippingFee);
-      const taxableAmount = Number((payable / 1.18).toFixed(2));
-      const gstAmount = Number((payable - taxableAmount).toFixed(2));
+      const taxableAmount = 0;
+      const gstAmount = 0;
       const shippingProgress = subtotal <= 0 ? 0 : Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100));
       const amountToFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
 
@@ -2008,12 +2010,12 @@
     async placeOrderAsync(checkoutDetails = {}) {
       const isTestEnv = (typeof global !== 'undefined' && global.__VK_TEST_ENV__) ||
                         (typeof window !== 'undefined' && window.__VK_TEST_ENV__);
-      if (!isTestEnv && typeof this.verifyCheckoutProducts === 'function') {
-        try { await this.verifyCheckoutProducts(); } catch (_) {}
-      }
-
       const isBuyNow = Boolean(checkoutDetails.isBuyNow && (checkoutDetails.buyNowItem || Array.isArray(checkoutDetails.items)));
       const itemsList = isBuyNow ? (checkoutDetails.buyNowItem ? [checkoutDetails.buyNowItem] : checkoutDetails.items) : null;
+      if (!isTestEnv && typeof this.verifyCheckoutProducts === 'function') {
+        const targetItems = itemsList || this.getCart() || [];
+        try { await this.verifyCheckoutProducts(targetItems.map(i => i.productId || i.id)); } catch (_) {}
+      }
       const summary = this.getCartSummary(itemsList);
       if (summary.itemsCount === 0) {
         return { success: false, message: isBuyNow ? 'Item unavailable for Instant Checkout.' : 'Your Studio Bag is empty.' };
@@ -2536,10 +2538,17 @@
       const userEmail = (auth && auth.email) ? String(auth.email).trim().toLowerCase() : null;
       const isUuid = typeof userId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId.trim());
 
+      const localIds = currentOrders.map(o => o.orderId || o.orderNumber || o.id).filter(Boolean);
+      // Fast-path: anonymous visitors with zero local orders need 0 DB calls
+      if (!auth && localIds.length === 0) {
+        isSyncingOrders = false;
+        lastOrdersSyncAt = Date.now();
+        return currentOrders;
+      }
+
       inFlightOrdersPromise = (async () => {
         try {
           let orderRows = null;
-          const localIds = currentOrders.map(o => o.orderId || o.orderNumber || o.id).filter(Boolean);
 
           // 1. Primary: Dedicated SECURITY DEFINER RPC to fetch live orders by session order numbers or patron email
           if (typeof client.rpc === 'function') {
@@ -2548,25 +2557,25 @@
                 p_order_numbers: localIds.length > 0 ? localIds : null,
                 p_email: userEmail || null
               });
-              if (!rpcErr && Array.isArray(rpcOrders) && rpcOrders.length > 0) {
+              if (!rpcErr && Array.isArray(rpcOrders)) {
                 orderRows = rpcOrders;
               }
             } catch (_rpcErr) {}
 
-            // Resilient fallback to get_my_orders for authenticated patrons
-            if (!orderRows && auth && (isUuid || userEmail)) {
+            // Resilient fallback to get_my_orders ONLY if primary RPC failed/errored (not when legitimately empty [])
+            if (orderRows === null && auth && (isUuid || userEmail)) {
               try {
                 const { data: rpcOrders, error: rpcErr } = await client.rpc('get_my_orders');
-                if (!rpcErr && Array.isArray(rpcOrders) && rpcOrders.length > 0) {
+                if (!rpcErr && Array.isArray(rpcOrders)) {
                   orderRows = rpcOrders;
                 }
               } catch (_rpcErr) {}
             }
           }
 
-          // 2. Authenticated customer fallback: Table query under RLS
-          if (!orderRows && auth && (isUuid || userEmail)) {
-            let query = client.from('orders').select('*').order('created_at', { ascending: false });
+          // 2. Authenticated customer fallback: ONLY if RPCs errored/unavailable
+          if (orderRows === null && auth && (isUuid || userEmail)) {
+            let query = client.from('orders').select('id,order_number,user_id,customer_name,customer_email,phone,address,city,state,pincode,subtotal,discount,coupon_code,gst_amount,shipping_fee,total,payment_method,payment_status,order_status,stage_index,gift_wrap,mockup_approved,items,courier,tracking_number,notes,created_at,updated_at').order('created_at', { ascending: false });
             if (isUuid) {
               query = query.eq('user_id', userId.trim());
             } else if (userEmail) {
@@ -2578,11 +2587,11 @@
             }
           }
 
-          // 3. Guest visitor fallback: check only explicitly placed local order IDs in current session
-          if (!orderRows && !auth && localIds.length > 0) {
+          // 3. Guest visitor fallback: ONLY when localIds exist and RPC unavailable
+          if (orderRows === null && !auth && localIds.length > 0) {
             const { data, error } = await client
               .from('orders')
-              .select('*')
+              .select('id,order_number,customer_name,customer_email,phone,address,city,state,pincode,subtotal,discount,coupon_code,gst_amount,shipping_fee,total,payment_method,payment_status,order_status,stage_index,gift_wrap,mockup_approved,items,courier,tracking_number,notes,created_at,updated_at')
               .in('order_number', localIds)
               .order('created_at', { ascending: false });
 
@@ -2652,7 +2661,7 @@
         try {
           const { data, error } = await client
             .from('coupons')
-            .select('*');
+            .select('code,discount_type,discount_value,min_order_value,is_active,expires_at,show_in_storefront');
 
           if (error || !Array.isArray(data)) return;
 
@@ -3023,11 +3032,58 @@
       }
     },
 
-    async verifyCheckoutProducts() {
-      // Authoritative database check: executed strictly ONCE when entering checkout / placing order
+    async verifyCheckoutProducts(productIds = []) {
+      // Targeted authoritative check: queries ONLY checkout line-item product IDs (no full catalog download)
       try {
-        if (typeof syncFromSupabase === 'function') await syncFromSupabase({ force: true });
-        return { verified: true };
+        const cleanIds = Array.from(new Set(
+          (Array.isArray(productIds) && productIds.length > 0
+            ? productIds
+            : (this.getCart() || []).map(i => i.productId || i.id)
+          ).filter(Boolean).map(String)
+        ));
+        if (cleanIds.length === 0) return { verified: true, checked: 0 };
+
+        const url = backendConfig.supabase.url;
+        const key = backendConfig.supabase.anonKey;
+        if (!url || !key || url.includes('xyzcompany')) return { verified: false };
+
+        const inClause = cleanIds.map(id => encodeURIComponent(id)).join(',');
+        const endpoint = `${url}/rest/v1/products?id=in.(${inClause})&select=id,price,compare_at_price,stock,in_stock,is_active,variants`;
+        const res = await fetch(endpoint, {
+          headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
+        });
+        if (!res.ok) return { verified: false };
+        const rows = await res.json();
+        if (!Array.isArray(rows) || rows.length === 0) return { verified: true, checked: 0 };
+
+        const byId = new Map(rows.map(r => [r.id, r]));
+        const products = this.getProducts().slice();
+        let updatedAny = false;
+        for (let i = 0; i < products.length; i++) {
+          const row = byId.get(products[i].id);
+          if (!row) continue;
+          const pPrice = Number(row.price ?? products[i].price ?? 0);
+          const pReg = Number(row.compare_at_price ?? products[i].regularPrice ?? pPrice);
+          const pStock = Number(row.stock ?? products[i].stockQuantity ?? 0);
+          const pInStock = row.in_stock !== false && pStock > 0;
+          let nextVariants = products[i].variants;
+          if (Array.isArray(row.variants) && row.variants.length > 0) {
+            nextVariants = row.variants.map((v, idx) => idx === 0 ? { ...v, price: pPrice, regularPrice: Math.max(pPrice, pReg) } : v);
+          }
+          products[i] = {
+            ...products[i],
+            price: pPrice,
+            regularPrice: pReg,
+            stockQuantity: pStock,
+            inStock: pInStock,
+            variants: nextVariants
+          };
+          updatedAny = true;
+        }
+        if (updatedAny) {
+          safeWrite(STORAGE_KEYS.PRODUCTS, products);
+        }
+        return { verified: true, checked: rows.length };
       } catch (_) {
         return { verified: false };
       }
@@ -3652,7 +3708,7 @@
         const key = backendConfig.supabase.anonKey;
         if (!url || !key || url.includes('xyzcompany')) return;
 
-        const endpoint = `${url}/rest/v1/products?select=*&is_active=eq.true&order=created_at.desc`;
+        const endpoint = `${url}/rest/v1/products?select=id,sku,name,short_name,subtitle,brand,category,subcategory,badge,price,compare_at_price,discount,stock,in_stock,featured,is_customizable,rating,reviews_count,image,gallery,variants,specs,colors,shapes,sizes,gender,gender_affinity,gifting_tags,description,is_active,created_at,updated_at&is_active=eq.true&order=created_at.desc`;
         const res = await fetch(endpoint, {
           headers: {
             'apikey': key,
@@ -3709,7 +3765,6 @@
             badge: row.badge || '',
             price: pPrice,
             regularPrice: pRegPrice,
-            costPrice: Number(row.cost_price || 0),
             discount: Number(row.discount || 0),
             stockQuantity: Number(row.stock ?? 10),
             inStock: Boolean(row.stock > 0),
