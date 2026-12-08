@@ -1833,6 +1833,16 @@
     },
 
     placeOrder(checkoutDetails = {}) {
+      const isBrowserCheckout = typeof window !== 'undefined'
+        && typeof window.fetch === 'function'
+        && !(typeof global !== 'undefined' && (global.__VK_TEST_ENV__ || global.__VK_TEST_FIXTURES__ || global.__VK_DISABLE_SUPABASE_AUTO_SYNC__))
+        && !(typeof process !== 'undefined' && process.versions && process.versions.node);
+      if (isBrowserCheckout) {
+        return {
+          success: false,
+          message: 'Direct browser order creation is disabled. Please complete checkout through secure server payment verification.'
+        };
+      }
       const isBuyNow = Boolean(checkoutDetails.isBuyNow && (checkoutDetails.buyNowItem || Array.isArray(checkoutDetails.items)));
       const itemsList = isBuyNow ? (checkoutDetails.buyNowItem ? [checkoutDetails.buyNowItem] : checkoutDetails.items) : null;
       const summary = this.getCartSummary(itemsList);
@@ -2117,10 +2127,16 @@
       if (!isTestEnv && typeof window !== 'undefined' && typeof window.fetch === 'function') {
         const procModal = document.getElementById('payment-processing-modal');
         try {
+          if (!this._checkoutIdempotencyKey) {
+            this._checkoutIdempotencyKey = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+              ? `chk_${crypto.randomUUID()}`
+              : `chk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+          }
           const createRes = await fetch('/api/create-order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+              idempotencyKey: this._checkoutIdempotencyKey,
               userId: (authSession && (authSession.userId || authSession.id)) || null,
               name: customerName,
               phone: customerPhone,
@@ -2277,64 +2293,49 @@
                   window.closeModalById('checkout-modal');
                 }
 
-                // Use authoritative server items snapshot
-                const authoritativeItems = (rzpData.summary && Array.isArray(rzpData.summary.items))
-                  ? rzpData.summary.items
-                  : summary.cart.map(i => ({
-                      productId: i.productId,
-                      name: `${i.name} (${i.variantLabel || 'Standard'})`,
-                      productName: i.name,
-                      variantLabel: i.variantLabel || 'Standard Edition',
-                      qty: i.qty,
-                      price: i.price,
-                      totalPrice: (i.price || 0) * (i.qty || 1)
-                    }));
-
-                const confirmedOrder = {
-                  orderId: rzpData.orderId,
-                  id: rzpData.internalId || ('ord_' + Date.now().toString(36)),
-                  orderNumber: rzpData.orderId,
+                // Build canonical confirmedOrder exclusively from verified server response (never browser fallback IDs)
+                const serverOrderRaw = (vData.order && typeof vData.order === 'object') ? vData.order : {
+                  id: vData.internalId || vData.id,
+                  order_number: vData.orderNumber || vData.order_number || vData.orderId || rzpData.orderId,
                   user_id: (authSession && (authSession.userId || authSession.id)) || null,
-                  date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
-                  total: rzpData.summary.total,
-                  subtotal: rzpData.summary.subtotal,
-                  discount: rzpData.summary.discount,
-                  couponCode: rzpData.summary.couponCode || '',
-                  gstAmount: Number(rzpData.summary.gstAmount ?? 0),
-                  shippingFee: Number(rzpData.summary.shippingFee ?? 0),
-                  shipping_fee: Number(rzpData.summary.shippingFee ?? 0),
-                  paymentMethod: 'UPI / Razorpay Verified',
-                  payment_status: 'paid',
-                  paymentStatus: 'paid',
-                  customerName,
-                  customerEmail: (authSession && authSession.email) || checkoutDetails.email || 'patron@vistarakrafts.com',
+                  customer_name: customerName,
+                  customer_email: (authSession && authSession.email) || checkoutDetails.email || 'patron@vistarakrafts.com',
                   phone: customerPhone,
                   address: customerAddress,
                   pincode: resolvedPin || this.getPincodeInfo().pin,
-                  giftWrap: false,
-                  mockupApproved: false,
-                  status: 'Confirmed & Prepping',
-                  orderStatus: 'processing',
-                  stageIndex: 1,
-                  stages: ['Order Confirmed', 'Botanicals & Materials Prepped', 'Degassing & Optical Pour', 'Diamond Polish & QA', 'Dispatched'],
-                  items: authoritativeItems,
-                  courier: (this.getSettings && this.getSettings()?.defaultCourier) || 'DTDC Express',
-                  trackingNumber: '',
+                  subtotal: rzpData.summary?.subtotal ?? 0,
+                  discount: rzpData.summary?.discount ?? 0,
+                  coupon_code: rzpData.summary?.couponCode || '',
+                  gst_amount: Number(rzpData.summary?.gstAmount ?? 0),
+                  shipping_fee: Number(rzpData.summary?.shippingFee ?? 0),
+                  total: Number(vData.total ?? vData.amount_paid ?? rzpData.summary?.total ?? 0),
+                  payment_method: 'UPI / Razorpay Verified',
+                  payment_status: 'paid',
+                  order_status: vData.orderStatus || 'processing',
+                  stage_index: 2,
+                  items: (rzpData.summary && Array.isArray(rzpData.summary.items)) ? rzpData.summary.items : summary.cart,
+                  razorpay_order_id: vData.razorpayOrderId || response.razorpay_order_id,
+                  razorpay_payment_id: vData.paymentId || response.razorpay_payment_id,
                   tracking_number: '',
-                  razorpay_order_id: response.razorpay_order_id,
-                  razorpay_payment_id: response.razorpay_payment_id,
-                  razorpay_signature: response.razorpay_signature,
-                  createdAt: new Date().toISOString()
+                  created_at: new Date().toISOString()
                 };
+                const confirmedOrder = this.normalizeStorefrontOrder(serverOrderRaw);
+                this._checkoutIdempotencyKey = null;
 
-                // Commit confirmed order to local state only after server verification
-                const orders = [confirmedOrder, ...this.getOrders().filter(o => o.orderId !== confirmedOrder.orderId)];
-                safeWrite(STORAGE_KEYS.ORDERS, orders);
+                // Commit confirmed order to local cache keyed strictly by canonical id & orderNumber
+                const existingList = this.getOrders().filter(o =>
+                  o.id !== confirmedOrder.id && o.orderNumber !== confirmedOrder.orderNumber && o.orderId !== confirmedOrder.orderId
+                );
+                safeWrite(STORAGE_KEYS.ORDERS, [confirmedOrder, ...existingList]);
                 if (!isBuyNow) {
                   this.clearCart();
                 }
                 this.notify('order_placed', confirmedOrder);
                 this.clearCheckoutDraft();
+
+                if (typeof this.syncOrdersFromSupabase === 'function') {
+                  this.syncOrdersFromSupabase({ force: true }).catch(() => {});
+                }
 
                 // Broadcast live order drop to Admin Portal across open tabs
                 try {
@@ -2345,7 +2346,7 @@
                   }
                 } catch (_e) {}
 
-                resolve({ success: true, order: confirmedOrder, verifiedByServer: true });
+                resolve({ success: true, order: confirmedOrder, orderCreated: true, paymentVerified: true, verifiedByServer: true });
               },
               modal: {
                 ondismiss: () => {
@@ -2441,7 +2442,11 @@
       const rawCourier = row.courier || row.carrier || '';
       const isBlueDart = String(rawCourier).toLowerCase().includes('bluedart');
       const courierName = (rawCourier && !isBlueDart) ? rawCourier : configuredDefault;
-      const trackingNum = row.tracking_number || row.trackingNumber || '';
+      const rawTracking = String(row.tracking_number || row.trackingNumber || '').trim();
+      const isLegacyRzpInTracking = /^order_[A-Za-z0-9]+$/.test(rawTracking);
+      const trackingNum = isLegacyRzpInTracking ? '' : rawTracking;
+      const razorpayOrderId = row.razorpay_order_id || row.razorpayOrderId || (isLegacyRzpInTracking ? rawTracking : '');
+      const razorpayPaymentId = row.razorpay_payment_id || row.razorpayPaymentId || '';
       const statusText = (ordStatus === 'payment_failed' || payStatus === 'failed')
         ? 'Payment Failed • Order Not Confirmed'
         : (ordStatus === 'pending_payment'
@@ -2554,6 +2559,12 @@
         carrier: courierName,
         trackingNumber: trackingNum,
         tracking_number: trackingNum,
+        razorpayOrderId,
+        razorpay_order_id: razorpayOrderId,
+        razorpayPaymentId,
+        razorpay_payment_id: razorpayPaymentId,
+        createdAt: row.created_at || row.createdAt || '',
+        updatedAt: row.updated_at || row.updatedAt || '',
         notes: row.notes || ''
       };
     },
@@ -2646,20 +2657,23 @@
           if (Array.isArray(orderRows)) {
             const mapped = orderRows.map(r => this.normalizeStorefrontOrder(r)).filter(Boolean);
             const orderMap = new Map();
+            const seenNumbers = new Set();
             mapped.forEach(o => {
-              if (o && o.orderId) {
-                const existing = currentOrders.find(co =>
-                  (co.orderId && co.orderId === o.orderId) ||
-                  (co.orderNumber && co.orderNumber === o.orderNumber) ||
-                  (co.id && co.id === o.id)
-                );
-                const mergedOrder = existing ? { ...existing, ...o } : o;
-                orderMap.set(o.orderId, mergedOrder);
+              const canonKey = o && (o.id || o.orderNumber || o.orderId);
+              if (canonKey) {
+                orderMap.set(canonKey, o);
+                if (o.orderNumber) seenNumbers.add(o.orderNumber);
               }
             });
+            // Keep only recently verified orders (<15s) not yet returned by a lagging read replica; never preserve stale/unverified/duplicate cache
+            const nowMs = Date.now();
             currentOrders.forEach(o => {
-              if (o && o.orderId && !orderMap.has(o.orderId)) {
-                orderMap.set(o.orderId, o);
+              if (!o || o.isOfflineBackup || o.orderStatus === 'pending_payment') return;
+              const canonKey = o.id || o.orderNumber || o.orderId;
+              if (!canonKey || orderMap.has(canonKey) || (o.orderNumber && seenNumbers.has(o.orderNumber))) return;
+              const ageMs = o.createdAt ? (nowMs - new Date(o.createdAt).getTime()) : Infinity;
+              if (ageMs >= 0 && ageMs < 15000 && (o.paymentStatus === 'paid' || o.payment_status === 'paid')) {
+                orderMap.set(canonKey, o);
               }
             });
             const merged = Array.from(orderMap.values());

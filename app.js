@@ -1056,6 +1056,9 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       AppState.pdpGalleryIdx = 0;
       AppState.pdpCustomNote = '';
       targetHash = '#/product/' + param;
+    } else if (route === 'order-confirmed' && param) {
+      AppState.confirmedOrderId = String(param).replace(/^#/, '').trim();
+      targetHash = `#/order-confirmed/${encodeURIComponent(AppState.confirmedOrderId)}`;
     } else if (route === 'catalog') {
       const normalizedCat = typeof normalizeCatalogCategory === 'function'
         ? normalizeCatalogCategory(param || 'all')
@@ -5715,27 +5718,16 @@ function renderWishlistItemCard(p) {
   function renderOrderConfirmedView() {
     const targetId = String(AppState.confirmedOrderId || '').replace(/^#/, '').trim();
     const orders = (Store && typeof Store.getOrders === 'function' ? Store.getOrders() : []) || [];
-    let order = orders.find(o => {
-      const oid = String(o.orderId || o.orderNumber || o.id || '').replace(/^#/, '').trim();
+    const order = targetId ? (orders.find(o => {
+      const num = String(o.orderNumber || o.orderId || '').replace(/^#/, '').trim();
+      const iid = String(o.id || '').trim();
       const rzpId = String(o.razorpayOrderId || o.razorpay_order_id || '').trim();
-      return (targetId && (oid === targetId || rzpId === targetId));
-    }) || null;
-
-    if (!order && typeof sessionStorage !== 'undefined') {
-      try {
-        const cached = JSON.parse(sessionStorage.getItem('vk_last_confirmed_order') || 'null');
-        if (cached) {
-          const cid = String(cached.orderId || cached.orderNumber || '').replace(/^#/, '').trim();
-          const crzp = String(cached.razorpayOrderId || '').trim();
-          if (!targetId || cid === targetId || crzp === targetId) {
-            order = cached;
-          }
-        }
-      } catch (_e) {}
-    }
+      return (num === targetId || iid === targetId || rzpId === targetId);
+    }) || null) : null;
 
     const st = String(order?.orderStatus || order?.status || '').toLowerCase().trim();
-    const isCancelledOrFailed = st === 'cancelled' || st === 'failed' || st === 'pending' || String(order?.paymentStatus || '').toLowerCase() === 'failed';
+    const paySt = String(order?.paymentStatus || order?.payment_status || '').toLowerCase().trim();
+    const isCancelledOrFailed = st === 'cancelled' || st === 'failed' || st === 'payment_failed' || st === 'pending_payment' || st === 'pending' || paySt === 'failed' || (paySt && paySt !== 'paid');
     const isVerifiedConfirmed = Boolean(order && !order.isOfflineBackup && !isCancelledOrFailed);
 
     if (!isVerifiedConfirmed) {
@@ -11934,9 +11926,7 @@ function renderWishlistItemCard(p) {
     try {
       const placeFn = (Store && typeof Store.placeOrderAsync === 'function')
         ? Store.placeOrderAsync.bind(Store)
-        : (Store && typeof Store.placeOrder === 'function')
-          ? async (p) => Store.placeOrder(p)
-          : async () => ({ success: false, message: 'Store unavailable' });
+        : async () => ({ success: false, message: 'Checkout service unavailable. Please refresh and try again.' });
 
       const res = await placeFn(payload);
 
@@ -11973,15 +11963,13 @@ function renderWishlistItemCard(p) {
         }
         updateGlobalBadges();
 
-        if (res.isOfflineBackup) {
+        if (res.isOfflineBackup || !res.order || !(res.order.orderNumber || res.order.orderId)) {
           AppState.justConfirmedOrderId = null;
           window.navigateTo('orders');
         } else {
-          try {
-            sessionStorage.setItem('vk_last_confirmed_order', JSON.stringify(res.order));
-          } catch (_e) {}
-          AppState.confirmedOrderId = res.order.orderId;
-          window.location.hash = `#/order-confirmed/${encodeURIComponent(res.order.orderId)}`;
+          const canonicalNum = res.order.orderNumber || res.order.orderId;
+          AppState.confirmedOrderId = canonicalNum;
+          window.location.hash = `#/order-confirmed/${encodeURIComponent(canonicalNum)}`;
           handleRouteChange(true);
         }
       } else if (res.paymentVerified && !res.orderCreated) {
@@ -13385,22 +13373,16 @@ function renderWishlistItemCard(p) {
               })
             }).then(r => r.json().catch(() => ({}))).then(vData => {
               if (vData && vData.success && vData.verified && vData.status === 'paid') {
-                const cid = vData.order_number || rzpOrdId || '';
+                const cid = vData.orderNumber || vData.order_number || vData.orderId || (vData.order && (vData.order.order_number || vData.order.orderNumber)) || '';
                 if (Store && typeof Store.clearCart === 'function') Store.clearCart();
                 if (Store && typeof Store.clearCheckoutDraft === 'function') Store.clearCheckoutDraft();
-                if (Store && typeof Store.syncOrdersFromSupabase === 'function') Store.syncOrdersFromSupabase();
-                if (vData.order || vData.order_number) {
-                  try {
-                    sessionStorage.setItem('vk_last_confirmed_order', JSON.stringify({
-                      orderId: cid,
-                      razorpayOrderId: rzpOrdId,
-                      total: vData.amount_paid || vData.total || 0,
-                      orderStatus: 'confirmed'
-                    }));
-                  } catch (_e) {}
+                if (Store && typeof Store.syncOrdersFromSupabase === 'function') Store.syncOrdersFromSupabase({ force: true });
+                if (cid) {
+                  AppState.confirmedOrderId = cid;
                   window.location.hash = `#/order-confirmed/${encodeURIComponent(cid)}`;
                 } else {
-                  window.location.hash = `#/order-confirmed/${encodeURIComponent(cid || 'pending')}?reconciling=1`;
+                  AppState.confirmedOrderId = rzpOrdId || '';
+                  window.location.hash = `#/order-confirmed/${encodeURIComponent(rzpOrdId || 'pending')}?reconciling=1`;
                 }
                 handleRouteChange(true);
               } else {

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { CONFIG } from './config.js';
 import { EmailService } from './email-service.js';
 import { PriceCalculator } from './price-calculator.js';
@@ -111,7 +112,8 @@ export class OrderService {
       couponCode = '',
       giftWrap = true,
       notes = '',
-      paymentMethod = 'UPI / Razorpay'
+      paymentMethod = 'UPI / Razorpay',
+      idempotencyKey = null
     } = payload;
 
     // 1. Validate customer input and sanitize (OWASP XSS & buffer cap)
@@ -167,30 +169,96 @@ export class OrderService {
       }
     }
 
-    // 3. Generate Canonical Identifiers
-    const year = new Date().getFullYear();
-    const entropy = `${Date.now().toString(36).slice(-4).toUpperCase()}${Math.floor(100 + Math.random() * 900)}`;
-    const orderNumber = `VK-${year}-${entropy}`;
-    const uniqueId = `ord_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+    // 3. Idempotency Reuse Check (prevent duplicate pending orders on retries/double-clicks)
+    const cleanIdempotencyKey = idempotencyKey ? String(idempotencyKey).trim().slice(0, 80) : null;
+    if (cleanIdempotencyKey) {
+      const memExisting = inMemoryOrders.get(`idem:${cleanIdempotencyKey}`);
+      if (memExisting && memExisting.payment_status !== 'paid' && Number(memExisting.total) === Number(calc.total) && memExisting.razorpay_order_id) {
+        return {
+          success: true,
+          idempotentReuse: true,
+          orderId: memExisting.order_number,
+          orderNumber: memExisting.order_number,
+          order_number: memExisting.order_number,
+          internalId: memExisting.id,
+          razorpayOrderId: memExisting.razorpay_order_id,
+          amount: calc.amountPaise,
+          amountFormatted: `₹${calc.total.toLocaleString('en-IN')}`,
+          currency: CONFIG.CURRENCY,
+          keyId: CONFIG.RAZORPAY_KEY_ID,
+          summary: {
+            subtotal: calc.subtotal,
+            discount: calc.couponDiscount,
+            couponCode: calc.couponCode,
+            shippingFee: calc.shippingFee,
+            gstAmount: calc.gstAmount,
+            total: calc.total,
+            itemsCount: calc.itemsCount,
+            items: calc.items
+          }
+        };
+      }
+      const dbExisting = await this.supabaseRequest(`orders?idempotency_key=eq.${encodeURIComponent(cleanIdempotencyKey)}&select=*`);
+      if (dbExisting && Array.isArray(dbExisting.data) && dbExisting.data.length > 0) {
+        const existingRow = dbExisting.data[0];
+        if (existingRow.payment_status !== 'paid' && Number(existingRow.total) === Number(calc.total) && existingRow.razorpay_order_id) {
+          inMemoryOrders.set(existingRow.order_number, existingRow);
+          inMemoryOrders.set(existingRow.id, existingRow);
+          inMemoryOrders.set(existingRow.razorpay_order_id, existingRow);
+          inMemoryOrders.set(`idem:${cleanIdempotencyKey}`, existingRow);
+          return {
+            success: true,
+            idempotentReuse: true,
+            orderId: existingRow.order_number,
+            orderNumber: existingRow.order_number,
+            order_number: existingRow.order_number,
+            internalId: existingRow.id,
+            razorpayOrderId: existingRow.razorpay_order_id,
+            amount: calc.amountPaise,
+            amountFormatted: `₹${calc.total.toLocaleString('en-IN')}`,
+            currency: CONFIG.CURRENCY,
+            keyId: CONFIG.RAZORPAY_KEY_ID,
+            summary: {
+              subtotal: calc.subtotal,
+              discount: calc.couponDiscount,
+              couponCode: calc.couponCode,
+              shippingFee: calc.shippingFee,
+              gstAmount: calc.gstAmount,
+              total: calc.total,
+              itemsCount: calc.itemsCount,
+              items: calc.items
+            }
+          };
+        }
+      }
+    }
 
-    // 4. Create Order on Razorpay
+    // 4. Generate Canonical Server-Side Identifiers (CSPRNG, collision-resistant)
+    const year = new Date().getFullYear();
+    const entropy = crypto.randomBytes(4).toString('hex').toUpperCase();
+    const orderNumber = `VK-${year}-${entropy}`;
+    const uniqueId = `ord_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
+    // 5. Create Order on Razorpay
     const rzpOrder = await (this.razorpayService || razorpayService).createOrder({
       amountPaise: calc.amountPaise,
       receipt: orderNumber,
       notes: {
         orderNumber,
+        internalId: uniqueId,
         customerName,
         phone: customerPhone,
         pincode: cleanPin
       }
     });
 
-    // 5. Construct Order Record (payment_status: 'pending' — never trusted from client!)
-    // Strictly contains columns matching public.orders table in Supabase
+    // 6. Construct Canonical Order Record (tracking_number kept strictly for courier AWB, never Razorpay ID)
     const isUUID = (str) => typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(str.trim());
+    const nowIso = new Date().toISOString();
     const orderRecord = {
       id: uniqueId,
       order_number: orderNumber,
+      idempotency_key: cleanIdempotencyKey,
       user_id: isUUID(userId) ? userId.trim() : null,
       customer_name: customerName,
       customer_email: customerEmail || 'patron@vistarakrafts.com',
@@ -206,34 +274,57 @@ export class OrderService {
       shipping_fee: calc.shippingFee,
       total: calc.total,
       payment_method: paymentMethod,
-      payment_status: 'pending', // Starts strictly pending
-      order_status: 'pending_payment', // Never 'new' or fulfillable until captured payment is verified
+      payment_status: 'pending',
+      order_status: 'pending_payment',
       stage_index: 1,
       gift_wrap: Boolean(giftWrap),
       mockup_approved: false,
       items: calc.items,
       courier: null,
-      tracking_number: rzpOrder.id,
-      notes: notes ? `${String(notes).substring(0, 400)} | RZP:${rzpOrder.id}` : `RZP:${rzpOrder.id}`,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      tracking_number: '',
+      razorpay_order_id: rzpOrder.id,
+      notes: cleanNotes ? `${cleanNotes} | RZP:${rzpOrder.id}` : `RZP:${rzpOrder.id}`,
+      created_at: nowIso,
+      updated_at: nowIso
     };
 
-    // Save to memory store
-    inMemoryOrders.set(orderNumber, orderRecord);
-    inMemoryOrders.set(uniqueId, orderRecord);
-    inMemoryOrders.set(rzpOrder.id, orderRecord);
-
-    // Persist to Supabase
-    const supaInsert = await this.supabaseRequest('orders', 'POST', orderRecord);
+    // Persist to Supabase FIRST (fail-closed: never return checkout success if DB insert fails)
+    let persistedRecord = orderRecord;
+    let supaInsert = await this.supabaseRequest('orders', 'POST', orderRecord);
     if (supaInsert && supaInsert.error) {
-      console.warn('[OrderService] Note: Pending order Supabase insert response:', supaInsert.error);
+      const errStr = String(supaInsert.error);
+      // Graceful fallback ONLY if schema migration adding razorpay_order_id/idempotency_key is not yet applied
+      if (errStr.includes('razorpay_order_id') || errStr.includes('idempotency_key') || errStr.includes('PGRST204') || errStr.includes('42703')) {
+        const legacyRecord = { ...orderRecord };
+        delete legacyRecord.razorpay_order_id;
+        delete legacyRecord.idempotency_key;
+        supaInsert = await this.supabaseRequest('orders', 'POST', legacyRecord);
+      }
+    }
+
+    if (supaInsert && supaInsert.error) {
+      console.error('[OrderService] Critical: Pending order Supabase insert failed:', supaInsert.error);
+      throw new Error('Unable to initialize your order in our database. Please try again in a moment.');
+    }
+
+    if (supaInsert && Array.isArray(supaInsert.data) && supaInsert.data[0]) {
+      persistedRecord = supaInsert.data[0];
+    }
+
+    // Save authoritative persisted record to memory cache
+    inMemoryOrders.set(persistedRecord.order_number, persistedRecord);
+    inMemoryOrders.set(persistedRecord.id, persistedRecord);
+    inMemoryOrders.set(rzpOrder.id, persistedRecord);
+    if (cleanIdempotencyKey) {
+      inMemoryOrders.set(`idem:${cleanIdempotencyKey}`, persistedRecord);
     }
 
     return {
       success: true,
-      orderId: orderNumber,
-      internalId: uniqueId,
+      orderId: persistedRecord.order_number,
+      orderNumber: persistedRecord.order_number,
+      order_number: persistedRecord.order_number,
+      internalId: persistedRecord.id,
       razorpayOrderId: rzpOrder.id,
       amount: rzpOrder.amount, // in paise
       amountFormatted: `₹${calc.total.toLocaleString('en-IN')}`,
@@ -303,19 +394,22 @@ export class OrderService {
       throw new Error(`Currency mismatch: Gateway (${gatewayPayment.currency}) vs Expected (${CONFIG.CURRENCY})`);
     }
 
-    // 4. Locate Internal Order (In-memory or Supabase RPC)
-    let order = inMemoryOrders.get(orderId) ||
-                inMemoryOrders.get(razorpay_order_id) ||
+    // 4. Locate Internal Order (Prefer razorpay_order_id as gateway truth, then orderId)
+    let order = inMemoryOrders.get(razorpay_order_id) ||
+                inMemoryOrders.get(orderId) ||
                 null;
 
     if (!order) {
       const rpcLookup = await this.supabaseRpc('get_order_by_identifier', {
-        p_identifier: orderId || razorpay_order_id
+        p_identifier: razorpay_order_id || orderId
       });
       if (rpcLookup.data) {
         order = rpcLookup.data;
       } else {
-        const lookup = await this.supabaseRequest(`orders?or=(order_number.eq.${encodeURIComponent(orderId || '')},tracking_number.eq.${encodeURIComponent(razorpay_order_id)})&select=*`);
+        let lookup = await this.supabaseRequest(`orders?or=(razorpay_order_id.eq.${encodeURIComponent(razorpay_order_id)},order_number.eq.${encodeURIComponent(orderId || '')},tracking_number.eq.${encodeURIComponent(razorpay_order_id)})&select=*`);
+        if (lookup && lookup.error && String(lookup.error).includes('razorpay_order_id')) {
+          lookup = await this.supabaseRequest(`orders?or=(order_number.eq.${encodeURIComponent(orderId || '')},tracking_number.eq.${encodeURIComponent(razorpay_order_id)})&select=*`);
+        }
         if (lookup.data && Array.isArray(lookup.data) && lookup.data.length > 0) {
           order = lookup.data[0];
         }
@@ -361,14 +455,24 @@ export class OrderService {
       throw new Error(`Reconciliation failure: ${reconData.error || reconData.code}`);
     }
 
-    // 7. Update in-memory cache
+    // 7. Build canonical verified order snapshot & update in-memory cache
+    const dbOrder = (reconData && reconData.order && typeof reconData.order === 'object') ? reconData.order : order;
+    const rawTrack = String(dbOrder.tracking_number || '').trim();
+    const cleanTracking = /^order_[A-Za-z0-9]+$/.test(rawTrack) ? '' : rawTrack;
     const updatedOrder = {
       ...order,
+      ...dbOrder,
       payment_status: 'paid',
-      order_status: 'processing',
-      tracking_number: order.tracking_number || razorpay_order_id,
-      notes: `${order.notes || ''} | PAID:${razorpay_payment_id}`.trim(),
-      updated_at: new Date().toISOString()
+      order_status: (dbOrder.order_status && !['pending_payment', 'payment_failed', 'pending'].includes(dbOrder.order_status))
+        ? dbOrder.order_status
+        : 'processing',
+      razorpay_order_id: dbOrder.razorpay_order_id || razorpay_order_id,
+      razorpay_payment_id: dbOrder.razorpay_payment_id || razorpay_payment_id,
+      tracking_number: cleanTracking,
+      notes: `${dbOrder.notes || order.notes || ''}`.includes(razorpay_payment_id)
+        ? (dbOrder.notes || order.notes || '')
+        : `${dbOrder.notes || order.notes || ''} | PAID:${razorpay_payment_id}`.trim(),
+      updated_at: dbOrder.updated_at || new Date().toISOString()
     };
     inMemoryOrders.set(updatedOrder.order_number, updatedOrder);
     inMemoryOrders.set(updatedOrder.id, updatedOrder);
@@ -389,17 +493,62 @@ export class OrderService {
       } catch (_emailErr) {}
     }
 
+    const canonicalNumber = updatedOrder.order_number;
     return {
       success: true,
       verified: true,
       status: 'paid',
       paymentStatus: 'paid',
-      orderStatus: 'confirmed',
+      orderStatus: updatedOrder.order_status || 'processing',
       alreadyProcessed: Boolean(reconData.already_paid),
-      orderId: updatedOrder.order_number,
-      total: updatedOrder.total,
+      id: updatedOrder.id,
+      internalId: updatedOrder.id,
+      orderId: canonicalNumber,
+      orderNumber: canonicalNumber,
+      order_number: canonicalNumber,
+      razorpayOrderId: razorpay_order_id,
+      razorpay_order_id: razorpay_order_id,
       paymentId: razorpay_payment_id,
-      items: updatedOrder.items
+      razorpayPaymentId: razorpay_payment_id,
+      razorpay_payment_id: razorpay_payment_id,
+      total: Number(updatedOrder.total || 0),
+      amount_paid: Number(updatedOrder.total || 0),
+      items: updatedOrder.items,
+      order: {
+        id: updatedOrder.id,
+        orderId: canonicalNumber,
+        orderNumber: canonicalNumber,
+        order_number: canonicalNumber,
+        user_id: updatedOrder.user_id || null,
+        customerName: updatedOrder.customer_name || '',
+        customerEmail: updatedOrder.customer_email || '',
+        phone: updatedOrder.phone || '',
+        address: updatedOrder.address || '',
+        city: updatedOrder.city || '',
+        state: updatedOrder.state || '',
+        pincode: updatedOrder.pincode || '',
+        subtotal: Number(updatedOrder.subtotal || 0),
+        discount: Number(updatedOrder.discount || 0),
+        couponCode: updatedOrder.coupon_code || '',
+        gstAmount: Number(updatedOrder.gst_amount || 0),
+        shippingFee: Number(updatedOrder.shipping_fee || 0),
+        total: Number(updatedOrder.total || 0),
+        paymentMethod: updatedOrder.payment_method || 'UPI / Razorpay',
+        paymentStatus: 'paid',
+        payment_status: 'paid',
+        orderStatus: updatedOrder.order_status || 'processing',
+        order_status: updatedOrder.order_status || 'processing',
+        stageIndex: Number(updatedOrder.stage_index || 2),
+        items: updatedOrder.items || [],
+        courier: updatedOrder.courier || '',
+        trackingNumber: cleanTracking,
+        razorpayOrderId: razorpay_order_id,
+        razorpay_order_id: razorpay_order_id,
+        razorpayPaymentId: razorpay_payment_id,
+        razorpay_payment_id: razorpay_payment_id,
+        createdAt: updatedOrder.created_at,
+        updatedAt: updatedOrder.updated_at
+      }
     };
   }
 
@@ -498,7 +647,10 @@ export class OrderService {
           if (rpcLookup.data) {
             order = rpcLookup.data;
           } else {
-            const lookup = await this.supabaseRequest(`orders?tracking_number=eq.${encodeURIComponent(rzpOrderId)}&select=*`);
+            let lookup = await this.supabaseRequest(`orders?or=(razorpay_order_id.eq.${encodeURIComponent(rzpOrderId)},tracking_number.eq.${encodeURIComponent(rzpOrderId)})&select=*`);
+            if (lookup && lookup.error && String(lookup.error).includes('razorpay_order_id')) {
+              lookup = await this.supabaseRequest(`orders?tracking_number=eq.${encodeURIComponent(rzpOrderId)}&select=*`);
+            }
             if (lookup.data && Array.isArray(lookup.data) && lookup.data.length > 0) {
               order = lookup.data[0];
             }
