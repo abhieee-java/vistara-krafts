@@ -256,11 +256,6 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       subEl.classList.toggle('hidden', !sub);
     }
 
-    // Strictly skip displaying toast on mobile screens (< 640px)
-    if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth < 640) {
-      return;
-    }
-
     // Set Icon & Accent Color
     const iconName = opts.icon || (
       opts.type === 'error' ? 'error' :
@@ -373,10 +368,6 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
   let miniCartToastTimer = null;
   window.showMiniCartToast = function (item) {
     if (!item) return;
-    // Strictly skip displaying toast on mobile screens (< 640px)
-    if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth < 640) {
-      return;
-    }
     const toast = document.getElementById('mini-cart-toast');
     if (!toast) return;
     const imgEl = document.getElementById('mini-cart-toast-img');
@@ -1004,7 +995,15 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
   };
 
   function parseHash() {
-    let raw = (window.location.hash || '#/home').replace(/^#\/?/, '');
+    let raw = (window.location.hash || '').replace(/^#\/?/, '');
+    if (!raw && typeof window !== 'undefined' && window.location && window.location.pathname) {
+      const pathClean = window.location.pathname.replace(/^\/+|\/+$/g, '');
+      const knownPrefixes = ['product/', 'catalog', 'cat', 'catalogue', 'cart', 'wishlist', 'orders', 'account', 'profile', 'social', 'custom-studio'];
+      if (pathClean && knownPrefixes.some(pref => pathClean === pref || pathClean.startsWith(pref))) {
+        raw = pathClean + (window.location.search || '');
+      }
+    }
+    if (!raw) raw = 'home';
     // Guard against OAuth callback tokens in hash (e.g., #access_token=... or #error_description=...)
     if (raw.startsWith('access_token=') || raw.includes('&access_token=') || raw.startsWith('error_description=') || raw.startsWith('error=')) {
       try {
@@ -1097,10 +1096,17 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       } else {
         const prod = Store.getProductById(param);
         if (!prod) {
-          AppState.currentRoute = '404';
+          const catalogSettled = typeof Store.hasCatalogSynced === 'function' ? Store.hasCatalogSynced() : false;
+          if (!catalogSettled && typeof Store.syncFromSupabase === 'function') {
+            AppState.currentRoute = 'product';
+            AppState.currentProductId = param;
+            Store.syncFromSupabase();
+          } else {
+            AppState.currentRoute = '404';
+          }
         } else {
           AppState.currentRoute = 'product';
-          AppState.currentProductId = param;
+          AppState.currentProductId = prod.id;
           if (prod.variants && AppState.selectedVariantIdx >= prod.variants.length) {
             AppState.selectedVariantIdx = 0;
           }
@@ -1168,7 +1174,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     }
     lastRenderedRouteKey = nextRouteKey;
 
-    renderActiveView({ resetScroll: routeChanged });
+    renderActiveView({ resetScroll: routeChanged && !pendingCatalogRestorePlace });
     updateNavHighlight();
     syncAdaptiveNavigation();
     updateGlobalBadges();
@@ -1343,6 +1349,61 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
   }
 
   // Reusable Product Card Renderer
+  function isCustomerVisibleProduct(p) {
+    if (!p) return false;
+    const id = String(p.id || '').toLowerCase();
+    const sku = String(p.sku || '').toLowerCase();
+    const name = String(p.name || '').toLowerCase();
+    const img = String(p.image || '').toLowerCase();
+    if (id === 'prod_test_compete_1unit' || id.startsWith('prod_test_')) return false;
+    if (sku.startsWith('sku-compete')) return false;
+    if (name.includes('competitor piece')) return false;
+    if (img.endsWith('/test.jpg') || img === 'test.jpg') return false;
+    return true;
+  }
+
+  function getCategoryCardSpecs(p) {
+    const cat = String(p.category || '').toLowerCase();
+    const id = String(p.id || '').toLowerCase();
+    const specs = (p.specs && typeof p.specs === 'object') ? p.specs : {};
+    const sizes = Array.isArray(p.sizes) ? p.sizes : [];
+    const firstSize = sizes[0] ? (typeof sizes[0] === 'string' ? sizes[0] : sizes[0].label) : '';
+    const isResin = id.startsWith('vk-cat-res-') || cat === 'casting' || cat === 'deep_pour' || cat === 'uv_resin';
+
+    if (isResin) {
+      if (id === 'vk-cat-res-uvcs' || cat === 'uv_resin') {
+        return ['UV Cure', specs.hardness ? String(specs.hardness).split(' ')[0] : 'Crystal Clear'];
+      }
+      const parts = [];
+      if (p.ratio) parts.push(`Mix ${p.ratio}`);
+      if (p.pourDepth) parts.push(`Pour ${p.pourDepth}`);
+      return parts.length ? parts : ['Clear Epoxy'];
+    }
+    if (cat === 'molds') {
+      const parts = [];
+      if (firstSize) parts.push(firstSize);
+      else if (specs.dimensions) parts.push(String(specs.dimensions));
+      parts.push('Reusable Silicone');
+      return parts;
+    }
+    if (cat === 'pigments') {
+      const parts = [];
+      if (p.unitPriceLabel) parts.push(p.unitPriceLabel);
+      else if (specs.weight) parts.push(String(specs.weight));
+      parts.push('Resin Colour');
+      return parts;
+    }
+    if (cat === 'keepsakes') {
+      return ['Made to Order', firstSize || 'Custom Keepsake'];
+    }
+    const parts = [];
+    if (p.unitPriceLabel) parts.push(p.unitPriceLabel);
+    else if (firstSize) parts.push(firstSize);
+    else if (specs.volume || specs.weight || specs.dimensions) parts.push(String(specs.volume || specs.weight || specs.dimensions));
+    if (parts.length === 0) parts.push('Studio Supply');
+    return parts;
+  }
+
   function renderProductCard(p, isListView = false, cardIndex = 0) {
     const isFav = Store.isWishlisted(p.id);
     const discountPct = p.regularPrice > p.price ? Math.round(((p.regularPrice - p.price) / p.regularPrice) * 100) : 0;
@@ -1411,9 +1472,7 @@ ${avgRating ? `
               <h2 class="font-headline-sm text-base text-primary font-semibold cursor-pointer hover:text-secondary transition-colors line-clamp-2" onclick="window.navigateTo('product', '${esc(p.id)}')">${esc(p.name)}</h2>
               <p class="text-xs text-on-surface-variant line-clamp-2 mt-0.5">${esc(p.subtitle)}</p>
               <div class="flex flex-wrap gap-1.5 mt-2">
-                <span class="px-2 py-0.5 rounded bg-surface-container-high text-primary font-spec-numeral text-[11px]">Ratio: ${esc(p.ratio)}</span>
-                <span class="px-2 py-0.5 rounded bg-secondary-container/40 text-on-secondary-container font-spec-numeral text-[11px]">Depth: ${esc(p.pourDepth)}</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-spec-numeral text-[11px]">${esc(p.unitPriceLabel)}</span>
+                ${getCategoryCardSpecs(p).map(lbl => `<span class="px-2 py-0.5 rounded bg-surface-container-high text-primary font-spec-numeral text-[11px]">${esc(lbl)}</span>`).join('')}
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-container">
@@ -1514,11 +1573,9 @@ ${avgRating ? `
             ${esc(p.shortName || p.name)}
           </h2>
 
-          <!-- Compact Attribute Specifications directly beneath title -->
+          <!-- Compact Attribute Specifications directly beneath title (category-relevant) -->
           <div class="flex items-center gap-1 text-[10px] text-on-surface-variant font-spec-numeral mt-0.5 truncate">
-            <span class="font-medium text-primary">${p.category === 'keepsakes' ? 'Made to Order' : 'Mix ' + esc(p.ratio)}</span>
-            <span class="text-outline/40">•</span>
-            <span>Pour ${esc(p.pourDepth)}</span>
+            ${getCategoryCardSpecs(p).map((lbl, idx) => `${idx > 0 ? '<span class="text-outline/40">•</span>' : ''}<span class="${idx === 0 ? 'font-medium text-primary' : ''}">${esc(lbl)}</span>`).join('')}
           </div>
         </div>
 
@@ -1604,7 +1661,7 @@ ${avgRating ? `
   // 1. HOME / DISCOVER VIEW (Bespoke Luxury Resin Atelier Architecture)
   // =========================================================================
   function renderHomeView() {
-    const products = Store.getProducts();
+    const products = Store.getProducts().filter(isCustomerVisibleProduct);
     const persona = AppState.feedPersona || 'all';
 
     let homeProducts = [...products];
@@ -1646,12 +1703,12 @@ ${avgRating ? `
     // Top Category Curation Circles
     const categoryCircles = [
       { id: 'casting', label: 'Resin Kits', image: Store.IMAGES.resin201, badge: 'From ₹599', route: 'catalog', param: 'casting' },
-      { id: 'keepsakes', label: 'Bridal Flowers', image: Store.IMAGES.floralCube, badge: 'Made to Order', route: 'custom-studio', param: null },
+      { id: 'keepsakes', label: 'Bridal Flowers', image: Store.IMAGES.smallFlowers, badge: 'Made to Order', route: 'custom-studio', param: null },
       { id: 'molds', label: 'Silicone Moulds', image: Store.IMAGES.agateMold, badge: '50+ Uses', route: 'catalog', param: 'molds' },
       { id: 'pigments', label: 'Colours & Foil', image: Store.IMAGES.foilFlakes, badge: 'Bright Shimmer', route: 'catalog', param: 'pigments' },
       { id: 'uv', label: 'UV Resin', image: Store.IMAGES.uvResin, badge: 'Quick Cure', route: 'catalog', param: 'uv_resin' },
       { id: 'care', label: 'Flower Drying Gel', image: Store.IMAGES.magicSilicaGel, badge: 'Reusable', route: 'catalog', param: 'accessories' },
-      { id: 'decor', label: 'Resin Home Decor', image: Store.IMAGES.oceanWave, badge: 'Ready Art', route: 'catalog', param: 'decor' },
+      { id: 'decor', label: 'Display & Stands', image: Store.IMAGES.metalStand, badge: 'Ready Craft', route: 'catalog', param: 'accessories' },
       { id: 'gifting', label: 'Gift Sets', image: Store.IMAGES.mould6CavityAgate, badge: 'Gift Ready', route: 'catalog', param: 'gifting' }
     ];
 
@@ -1674,133 +1731,28 @@ ${avgRating ? `
           </div>
         </section>
 
-        <!-- 2. Atelier Signature Hero Promotional Carousel (Visual-First, Zero Clutter) -->
+        <!-- 2. Atelier Single Strong Hero Banner (No Auto-Cycling, One Clear CTA) -->
         <section class="w-full px-3.5 sm:px-8 py-2.5 sm:py-4 bg-[#faf8f5] border-b border-[#e4e0d8]">
-          <div id="atelier-hero-carousel-container" class="atelier-hero-carousel-container relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-lg border border-[#e4e0d8] bg-[#0d0d12]">
-            <div id="atelier-hero-carousel-track" class="atelier-carousel-track">
-              <!-- Slide 1: Wedding Varmala Preservation -->
-              <div class="atelier-hero-slide h-full sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
-                <div class="absolute inset-0 z-0">
-                  <img src="${esc(Store.IMAGES.floralCube)}" alt="Wedding Flowers Preserved in Resin" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
-                  <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
-                </div>
-                <div class="relative z-10 px-3.5 min-[360px]:px-4 sm:px-10 lg:px-12 pt-3 pb-8 sm:py-6 max-w-2xl flex flex-col items-start gap-1.5 min-[360px]:gap-2 sm:gap-3 text-white">
-                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/75 border border-[#aa771c]/70 text-[#ffd79b] text-[9px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
-                    ✦ STUDIO SPECIAL • WEDDING SEASON 2026
-                  </span>
-                  <h1 class="font-headline-lg text-[17px] min-[360px]:text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-                    Save Your Wedding Flowers in Clear Resin Forever.
-                  </h1>
-                  <p class="text-[11px] min-[360px]:text-[11.5px] sm:text-sm text-[#f5f3ef] font-medium max-w-lg leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
-                    Turn your wedding varmala (garland) into a clear 50mm keepsake. Free 24h home flower pickup across India.
-                  </p>
-                  <div class="flex flex-wrap items-center gap-1.5 min-[360px]:gap-2 sm:gap-3 pt-0.5 sm:pt-1">
-                    <button type="button" onclick="window.navigateTo('custom-studio')" class="btn-shimmer min-h-[34px] sm:min-h-[42px] px-3.5 sm:px-6 rounded-lg sm:rounded-xl bg-white text-primary font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer">
-                      Save Your Flowers
-                    </button>
-                    <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/55 text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
-                      See All Products
-                    </button>
-                  </div>
+          <div id="atelier-hero-carousel-container" class="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-lg border border-[#e4e0d8] bg-[#0d0d12]">
+            <div class="min-h-[240px] sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
+              <div class="absolute inset-0 z-0">
+                <img src="${esc(Store.IMAGES.resin201)}" alt="Vistāra Krafts Clear Epoxy Resin and Silicone Moulds" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
+                <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
+              </div>
+              <div class="relative z-10 px-4 sm:px-10 lg:px-12 py-6 max-w-2xl flex flex-col items-start gap-2 sm:gap-3 text-white">
+                <h1 class="font-headline-lg text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
+                  Crystal-Clear Resin, Moulds &amp; Studio Supplies.
+                </h1>
+                <p class="text-xs sm:text-sm text-[#f5f3ef] font-medium max-w-lg leading-snug sm:leading-relaxed drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                  Small-batch epoxy systems, reusable silicone moulds, and craft pigments built for reliable results.
+                </p>
+                <div class="pt-1">
+                  <button type="button" onclick="window.navigateTo('catalog', 'all')" class="btn-shimmer min-h-[42px] px-5 sm:px-6 rounded-xl bg-white text-primary font-bold text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5">
+                    <span>Shop Catalogue</span>
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+                  </button>
                 </div>
               </div>
-
-              <!-- Slide 2: Clear Epoxy Resin Kits -->
-              <div class="atelier-hero-slide h-full sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
-                <div class="absolute inset-0 z-0">
-                  <img src="${esc(Store.IMAGES.resin201)}" alt="Clear Epoxy Resin Kits" loading="lazy" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
-                  <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
-                </div>
-                <div class="relative z-10 px-3.5 min-[360px]:px-4 sm:px-10 lg:px-12 pt-3 pb-8 sm:py-6 max-w-2xl flex flex-col items-start gap-1.5 min-[360px]:gap-2 sm:gap-3 text-white">
-                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/75 border border-[#9e3322]/70 text-[#ffb4a8] text-[9px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
-                    ✦ BESTSELLER • FLAT 15% OFF STARTER KITS
-                  </span>
-                  <h2 class="font-headline-lg text-[17px] min-[360px]:text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-                    Glass-Clear Resin. Zero Yellowing. No Bubbles.
-                  </h2>
-                  <p class="text-[11px] min-[360px]:text-[11.5px] sm:text-sm text-[#f5f3ef] font-medium max-w-lg leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
-                    Easy 3:1 Thick Pour resin for flower blocks and 2:1 Gloss resin for trays and coasters. Anti-yellow in heat.
-                  </p>
-                  <div class="flex flex-wrap items-center gap-1.5 min-[360px]:gap-2 sm:gap-3 pt-0.5 sm:pt-1">
-                    <button type="button" onclick="window.navigateTo('catalog', 'casting')" class="btn-shimmer min-h-[34px] sm:min-h-[42px] px-3.5 sm:px-6 rounded-lg sm:rounded-xl bg-white text-primary font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer">
-                      Shop Resin Kits
-                    </button>
-                    <button type="button" onclick="window.openTdsModal('301')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/55 text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
-                      See Mixing Guide
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Slide 3: Silicone Art Moulds & Colours -->
-              <div class="atelier-hero-slide h-full sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
-                <div class="absolute inset-0 z-0">
-                  <img src="${esc(Store.IMAGES.agateMold)}" alt="Silicone Moulds and Colours" loading="lazy" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
-                  <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
-                </div>
-                <div class="relative z-10 px-3.5 min-[360px]:px-4 sm:px-10 lg:px-12 pt-3 pb-8 sm:py-6 max-w-2xl flex flex-col items-start gap-1.5 min-[360px]:gap-2 sm:gap-3 text-white">
-                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/75 border border-[#266b4e]/70 text-[#a3e4c4] text-[9.5px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
-                    ✦ NEW IN • REUSE 50+ TIMES
-                  </span>
-                  <h2 class="font-headline-lg text-[17px] min-[360px]:text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-                    Smooth, Shiny Silicone Moulds.
-                  </h2>
-                  <p class="text-[11px] min-[360px]:text-[11.5px] sm:text-sm text-[#f5f3ef] font-medium max-w-lg leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
-                    Flexible moulds for agate coasters, clocks, trays, and pendants. Resin comes out clean with a mirror shine.
-                  </p>
-                  <div class="flex flex-wrap items-center gap-1.5 min-[360px]:gap-2 sm:gap-3 pt-0.5 sm:pt-1">
-                    <button type="button" onclick="window.navigateTo('catalog', 'molds')" class="btn-shimmer min-h-[34px] sm:min-h-[42px] px-3.5 sm:px-6 rounded-lg sm:rounded-xl bg-white text-primary font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer">
-                      Shop Moulds &amp; Tools
-                    </button>
-                    <button type="button" onclick="window.navigateTo('catalog', 'pigments')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/55 text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
-                      See Colours &amp; Foil
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Slide 4: Ready-to-Ship Resin Decor -->
-              <div class="atelier-hero-slide h-full sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
-                <div class="absolute inset-0 z-0">
-                  <img src="${esc(Store.IMAGES.oceanWave)}" alt="Handmade Ocean Wave Resin Decor" loading="lazy" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
-                  <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
-                </div>
-                <div class="relative z-10 px-3.5 min-[360px]:px-4 sm:px-10 lg:px-12 pt-3 pb-8 sm:py-6 max-w-2xl flex flex-col items-start gap-1.5 min-[360px]:gap-2 sm:gap-3 text-white">
-                  <span class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/75 border border-[#aa771c]/70 text-[#ffd79b] text-[9px] min-[360px]:text-[9.5px] sm:text-[11px] font-bold tracking-wider uppercase shadow-xs">
-                    ✦ READY TO SHIP • HOME DECOR
-                  </span>
-                  <h2 class="font-headline-lg text-[17px] min-[360px]:text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-                    Ocean Wave Trays &amp; Wall Art.
-                  </h2>
-                  <p class="text-[11px] min-[360px]:text-[11.5px] sm:text-sm text-[#f5f3ef] font-medium max-w-lg leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
-                    Real teak wood with layered ocean resin waves and brass handles. Handmade in our Guwahati studio.
-                  </p>
-                  <div class="flex flex-wrap items-center gap-1.5 min-[360px]:gap-2 sm:gap-3 pt-0.5 sm:pt-1">
-                    <button type="button" onclick="window.navigateTo('catalog', 'decor')" class="btn-shimmer min-h-[34px] sm:min-h-[42px] px-3.5 sm:px-6 rounded-lg sm:rounded-xl bg-white text-primary font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer">
-                      Shop Ready to Ship
-                    </button>
-                    <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 rounded-lg sm:rounded-xl border border-white/40 hover:border-white bg-black/55 text-white font-bold text-[10.5px] min-[360px]:text-[11px] sm:text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
-                      See All Products
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Prev / Next Controls -->
-            <button type="button" aria-label="Previous Slide" onclick="window.prevHomeBanner()" class="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/45 hover:bg-black/75 text-white backdrop-blur-md items-center justify-center transition-all z-20 border border-white/20 active:scale-95 cursor-pointer">
-              <span class="material-symbols-outlined text-xl" aria-hidden="true">chevron_left</span>
-            </button>
-            <button type="button" aria-label="Next Slide" onclick="window.nextHomeBanner()" class="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/45 hover:bg-black/75 text-white backdrop-blur-md items-center justify-center transition-all z-20 border border-white/20 active:scale-95 cursor-pointer">
-              <span class="material-symbols-outlined text-xl" aria-hidden="true">chevron_right</span>
-            </button>
-
-            <!-- Indicator Dots -->
-            <div class="absolute bottom-2 sm:bottom-3 inset-x-0 flex items-center justify-center gap-2 z-20">
-              <button type="button" aria-label="Slide 1" onclick="window.setHomeBanner(0)" class="atelier-carousel-dot w-7 h-2 rounded-full bg-[#aa771c] transition-all"></button>
-              <button type="button" aria-label="Slide 2" onclick="window.setHomeBanner(1)" class="atelier-carousel-dot w-2 h-2 rounded-full bg-white/40 transition-all"></button>
-              <button type="button" aria-label="Slide 3" onclick="window.setHomeBanner(2)" class="atelier-carousel-dot w-2 h-2 rounded-full bg-white/40 transition-all"></button>
-              <button type="button" aria-label="Slide 4" onclick="window.setHomeBanner(3)" class="atelier-carousel-dot w-2 h-2 rounded-full bg-white/40 transition-all"></button>
             </div>
           </div>
         </section>
@@ -2303,7 +2255,7 @@ ${avgRating ? `
   }
 
   function getFilteredCatalogProducts() {
-    let list = [...Store.getProducts()];
+    let list = Store.getProducts().filter(isCustomerVisibleProduct);
 
     if (AppState.catalogCategory && AppState.catalogCategory !== 'all') {
       list = list.filter(p => matchesCatalogCategory(p, AppState.catalogCategory));
@@ -2401,15 +2353,23 @@ ${avgRating ? `
     const visible = filtered;
     const allProducts = Store.getProducts();
     if (allProducts.length === 0) {
+      const catalogSettled = typeof Store.hasCatalogSynced === 'function' ? Store.hasCatalogSynced() : true;
+      if (!catalogSettled) {
+        return `
+          <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4" aria-label="Loading products">
+            ${[1, 2, 3, 4].map(() => renderProductSkeletonCard(false)).join('')}
+          </div>
+        `;
+      }
       return `
-        <div class="ram-card p-10 text-center flex flex-col items-center gap-3.5 my-4 bg-white">
-          <h2 class="font-headline-sm text-xl text-primary font-bold">Live Database Catalog Ready</h2>
+        <div class="ram-card p-8 sm:p-10 text-center flex flex-col items-center gap-3.5 my-4 bg-white border border-[#e4e0d8]">
+          <h2 class="font-headline-sm text-lg sm:text-xl text-primary font-bold">Could not load products</h2>
           <p class="text-xs text-on-surface-variant max-w-sm">
-            Products are loading or temporarily unavailable. Sync to refresh your catalogue.
+            Please check your connection and try again.
           </p>
-          <button type="button" onclick="if(window.Store && window.Store.syncFromSupabase){ window.Store.syncFromSupabase(); } window.renderApp();" class="min-h-[48px] px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-2">
-            <span class="material-symbols-outlined text-sm" aria-hidden="true">sync</span>
-            <span>Sync Live Database</span>
+          <button type="button" onclick="if(window.Store && window.Store.syncFromSupabase){ window.Store.syncFromSupabase({ force: true }); }" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">refresh</span>
+            <span>Retry</span>
           </button>
         </div>
       `;
@@ -2428,11 +2388,11 @@ ${avgRating ? `
               We couldn't find any products matching your current filters. Try adjusting your selections to discover more.
             </p>
           </div>
-          <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <button id="empty-clear-filters-btn" type="button" onclick="window.resetCatalogFilters()" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95">
+          <div class="flex flex-col items-center gap-2 pt-1">
+            <button id="empty-clear-filters-btn" type="button" onclick="window.resetCatalogFilters()" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95">
               Clear All Filters
             </button>
-            <button id="empty-adjust-filters-btn" type="button" onclick="window.toggleCatalogFilterDrawer(true)" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-secondary hover:bg-surface-container-low text-primary text-xs sm:text-sm font-bold shadow-2xs cursor-pointer transition-all active:scale-95">
+            <button id="empty-adjust-filters-btn" type="button" onclick="window.toggleCatalogFilterDrawer(true)" class="text-xs font-semibold text-secondary hover:underline cursor-pointer">
               Adjust Filters
             </button>
           </div>
@@ -2650,6 +2610,23 @@ ${avgRating ? `
   function renderPdpView() {
     const product = Store.getProductById(AppState.currentProductId);
     if (!product) {
+      const catalogSettled = typeof Store.hasCatalogSynced === 'function' ? Store.hasCatalogSynced() : true;
+      if (!catalogSettled) {
+        return `
+          <div class="route-view-enter w-full max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-8">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 animate-pulse">
+              <div class="lg:col-span-6 aspect-square w-full rounded-2xl bg-[#efeae1]"></div>
+              <div class="lg:col-span-6 flex flex-col gap-4 py-2">
+                <div class="h-4 w-28 rounded bg-[#efeae1]"></div>
+                <div class="h-8 w-3/4 rounded bg-[#efeae1]"></div>
+                <div class="h-7 w-32 rounded bg-[#efeae1]"></div>
+                <div class="h-24 w-full rounded-xl bg-[#efeae1]"></div>
+                <div class="h-12 w-full rounded-xl bg-[#efeae1]"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
       return render404View();
     }
     const variants = product.variants || [];
@@ -2791,12 +2768,13 @@ ${avgRating ? `
               </div>
 
               <div class="absolute top-3.5 left-3.5 flex flex-col gap-1.5 items-start">
-                <span class="bg-secondary text-on-secondary px-3 py-1 rounded-full font-label-sm text-[11px] tracking-wider uppercase font-bold shadow-xs">${esc(product.badge || 'Artisan Edition')}</span>
-                <span class="bg-primary/90 text-on-primary px-3 py-1 rounded-full font-label-sm text-[11px] flex items-center gap-1 shadow-xs">
-                  <span class="material-symbols-outlined text-xs text-secondary-fixed" aria-hidden="true">verified</span>
-                  Optical Grade
-                </span>
+                ${product.badge ? `<span class="bg-secondary text-on-secondary px-3 py-1 rounded-full font-label-sm text-[11px] tracking-wider uppercase font-bold shadow-xs">${esc(product.badge)}</span>` : ''}
               </div>
+              ${gallery.length > 1 ? `
+                <div id="pdp-gallery-counter" class="absolute bottom-3 right-3 z-10 px-2.5 py-1 rounded-full bg-black/65 text-white font-spec-numeral text-[11px] font-semibold tracking-wide backdrop-blur-sm pointer-events-none">
+                  ${Math.min(AppState.pdpGalleryIdx + 1, gallery.length)} / ${gallery.length}
+                </div>
+              ` : ''}
               <!-- Floating Wishlist Heart Button (Minimal Floating Heart SVG, Zero Circular Background) -->
               <button type="button" aria-label="Save to Wishlist" data-wishlist-btn="${esc(product.id)}" onclick="window.handleWishlistToggle(event, '${esc(product.id)}')" class="absolute top-3.5 right-3.5 z-10 min-w-[44px] min-h-[44px] p-2 bg-transparent border-0 flex items-center justify-center ${isFav ? 'text-[#9e3322]' : 'text-white'} hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Save to Wishlist">
                 <svg class="w-6 h-6 ${isFav ? 'fill-[#9e3322]' : 'fill-none'} filter drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] transition-colors" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2821,7 +2799,7 @@ ${avgRating ? `
             <div class="flex flex-col gap-1.5">
               <span class="font-label-sm text-secondary uppercase tracking-widest text-[11px] font-bold">Vistāra Krafts</span>
               <h1 class="font-headline-lg text-2xl sm:text-3xl lg:text-4xl text-primary font-bold tracking-tight">${esc(product.name)}</h1>
-              <p class="text-xs sm:text-sm text-on-surface-variant italic">${esc(product.subtitle || 'Museum-Grade Optical Epoxy & Handcrafted Keepsake Edition')}</p>
+              ${product.subtitle ? `<p class="text-xs sm:text-sm text-on-surface-variant">${esc(product.subtitle)}</p>` : ''}
 
               <!-- Compact Rating & Stock Line -->
               <div class="flex items-center gap-2 pt-1 flex-wrap">
@@ -3003,7 +2981,23 @@ ${avgRating ? `
               </form>
               <div id="pdp-pincode-result" class="p-2.5 rounded-lg bg-white border border-[#e4e0d8]/60 text-xs text-primary flex items-start gap-2">
                 <span class="material-symbols-outlined text-[#266b4e] text-base shrink-0 mt-0.5" aria-hidden="true">verified_user</span>
-                <span><strong>${esc(pinInfo.pin)} (${esc(pinInfo.city)})</strong> — Delivery in <strong>${esc(pinInfo.days)}</strong> via ${esc(pinInfo.courier)}. Instant UPI &amp; Cards supported.</span>
+                <span><strong>PIN ${esc(pinInfo.pin)} (${esc(pinInfo.city)})</strong> — Serviceable via ${esc(pinInfo.courier)}. Delivery charge &amp; dispatch details confirmed at checkout.</span>
+              </div>
+            </div>
+
+            <!-- Key Details Near Purchase Action (Dimensions, Package Contents, Availability) -->
+            <div id="pdp-key-details-card" class="p-3.5 rounded-xl bg-white border border-[#e4e0d8] grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <div class="flex flex-col gap-0.5">
+                <span class="text-[10.5px] font-semibold text-on-surface-variant uppercase tracking-wider">Dimensions / Size</span>
+                <span class="font-bold text-primary">${esc(activeSize?.label || product.specs?.dimensions || product.unitPriceLabel || 'Standard')}</span>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <span class="text-[10.5px] font-semibold text-on-surface-variant uppercase tracking-wider">Package Contents</span>
+                <span class="font-bold text-primary">${esc(product.specs?.packageContents || product.unitPriceLabel || '1 Unit')}</span>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <span class="text-[10.5px] font-semibold text-on-surface-variant uppercase tracking-wider">Availability</span>
+                <span class="font-bold ${product.inStock === false ? 'text-[#9e3322]' : 'text-[#266b4e]'}">${product.inStock === false ? 'Out of Stock' : 'In Stock'}</span>
               </div>
             </div>
           </div>
@@ -3049,48 +3043,66 @@ ${avgRating ? `
           </div>
         </div>
 
-        <!-- Technical Formulation & Material Specs (Progressive Disclosure Section Below Hero) -->
+        <!-- Product Description, Care & Category-Specific Specifications (Below Purchase Fold) -->
         <section class="px-4 sm:px-8 pt-10 flex flex-col gap-4">
-          <div class="border-t border-[#e4e0d8] pt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <span class="font-label-sm text-xs uppercase tracking-wider text-secondary font-bold">Laboratory Data &amp; Chemistry</span>
-              <h2 class="font-headline-sm text-xl text-primary font-bold">Technical Formulation &amp; Material Specs</h2>
+          ${product.description ? `
+            <div class="p-4 sm:p-5 rounded-2xl bg-white border border-[#e4e0d8] flex flex-col gap-2">
+              <h2 class="font-headline-sm text-lg text-primary font-bold">About This Product</h2>
+              <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed">${esc(product.description)}</p>
             </div>
-            <span class="font-label-sm text-[11px] uppercase tracking-wider text-outline px-3 py-1 rounded-full bg-surface-container-high border border-[#e4e0d8] self-start sm:self-auto">Lab Tested 25°C • ISO 11014 Zero-VOC</span>
+          ` : ''}
+          <div class="border-t border-[#e4e0d8] pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span class="font-label-sm text-xs uppercase tracking-wider text-secondary font-bold">Product Specifications</span>
+              <h2 class="font-headline-sm text-xl text-primary font-bold">Specifications &amp; Care</h2>
+            </div>
           </div>
 
           <div class="rounded-2xl overflow-hidden border border-[#e4e0d8] bg-white text-xs shadow-xs">
             <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#e4e0d8]">
-              <!-- Left 5 specs -->
-              <div class="divide-y divide-[#e4e0d8]">
-                ${[
-                  ['Manufacturer SKU', product.sku || 'VK-EPX-DIRECT'],
-                  ['Mix Ratio / Structure', (product.specs && product.specs.mixRatioWeight) || `${product.ratio || '3:1'} by Weight`],
-                  ['Volume Ratio', (product.specs && product.specs.mixRatioVolume) || '2.6 : 1'],
+              ${(() => {
+                const isResinCat = String(product.id || '').startsWith('vk-cat-res-') || ['casting', 'deep_pour', 'uv_resin'].includes(String(product.category || '').toLowerCase());
+                const leftRows = isResinCat ? [
+                  ['SKU', product.sku || product.id],
+                  ['Mix Ratio', (product.specs && product.specs.mixRatioWeight) || `${product.ratio || '3:1'} by Weight`],
                   ['Working Pot Life', (product.specs && product.specs.workingPotLife) || product.potLife || '45 Minutes'],
-                  ['Demold Duration', (product.specs && product.specs.demoldDuration) || '24 Hours']
-                ].map(([k, v], i) => `
-                  <div class="flex items-center justify-between gap-3 p-3.5 ${i % 2 === 0 ? 'bg-surface-container-low/50' : 'bg-white'} min-w-0">
-                    <span class="font-medium text-on-surface-variant">${esc(k)}</span>
-                    <span class="font-spec-numeral font-bold text-primary text-right ${k.includes('SKU') ? 'sku-badge' : ''}">${esc(v)}</span>
+                  ['Demold Time', (product.specs && product.specs.demoldDuration) || '24 Hours']
+                ] : [
+                  ['SKU', product.sku || product.id],
+                  ['Category', String(product.category || 'craft').replace(/_/g, ' ')],
+                  ['Dimensions / Size', activeSize?.label || product.specs?.dimensions || product.unitPriceLabel || 'Standard'],
+                  ['Package Contents', product.specs?.packageContents || product.unitPriceLabel || '1 Unit']
+                ];
+                const rightRows = isResinCat ? [
+                  ['Full Cure', (product.specs && product.specs.fullGlassCure) || product.cureTime || '48 – 72 Hours'],
+                  ['Max Pour Depth', (product.specs && product.specs.maxDepth) || product.pourDepth || '20mm'],
+                  ['Hardness', (product.specs && product.specs.hardness) || '83D'],
+                  ['Care & Storage', 'Store tightly sealed in a cool, dry place away from direct sunlight.']
+                ] : [
+                  ['Material', product.specs?.material || (product.category === 'molds' ? 'Flexible Silicone' : 'Studio Grade')],
+                  ['Brand', product.brand || 'Vistāra Krafts'],
+                  ['Usage', product.specs?.usage || 'Clean after use and store flat away from dust and heat.'],
+                  ['Availability', product.inStock === false ? 'Out of Stock' : 'In Stock']
+                ];
+                return `
+                  <div class="divide-y divide-[#e4e0d8]">
+                    ${leftRows.map(([k, v], i) => `
+                      <div class="flex items-center justify-between gap-3 p-3.5 ${i % 2 === 0 ? 'bg-surface-container-low/50' : 'bg-white'} min-w-0">
+                        <span class="font-medium text-on-surface-variant">${esc(k)}</span>
+                        <span class="font-spec-numeral font-bold text-primary text-right ${k === 'SKU' ? 'sku-badge' : ''}">${esc(v)}</span>
+                      </div>
+                    `).join('')}
                   </div>
-                `).join('')}
-              </div>
-              <!-- Right 5 specs -->
-              <div class="divide-y divide-[#e4e0d8]">
-                ${[
-                  ['Full Glass Cure', (product.specs && product.specs.fullGlassCure) || product.cureTime || '48 – 72 Hours'],
-                  ['Dynamic Viscosity', (product.specs && product.specs.dynamicViscosity) || '650 mPa·s (Optical Grade)'],
-                  ['Max Single Pour Depth', (product.specs && product.specs.maxDepth) || product.pourDepth || '20mm'],
-                  ['Shore D Hardness', (product.specs && product.specs.hardness) || '83D Scratch-Shield'],
-                  ['UV Stability Rating', (product.specs && product.specs.uvStability) || 'HALS + UV400 Stabilized']
-                ].map(([k, v], i) => `
-                  <div class="flex items-center justify-between gap-3 p-3.5 ${i % 2 === 0 ? 'bg-surface-container-low/50' : 'bg-white'} min-w-0">
-                    <span class="font-medium text-on-surface-variant">${esc(k)}</span>
-                    <span class="font-spec-numeral font-bold text-primary text-right">${esc(v)}</span>
+                  <div class="divide-y divide-[#e4e0d8]">
+                    ${rightRows.map(([k, v], i) => `
+                      <div class="flex items-center justify-between gap-3 p-3.5 ${i % 2 === 0 ? 'bg-surface-container-low/50' : 'bg-white'} min-w-0">
+                        <span class="font-medium text-on-surface-variant">${esc(k)}</span>
+                        <span class="font-spec-numeral font-bold text-primary text-right">${esc(v)}</span>
+                      </div>
+                    `).join('')}
                   </div>
-                `).join('')}
-              </div>
+                `;
+              })()}
             </div>
           </div>
 
@@ -4273,7 +4285,7 @@ function renderWishlistItemCard(p) {
             </div>
             <h2 class="font-headline-sm text-xl text-primary font-bold">Your Wishlist is Empty</h2>
             <p class="text-xs text-on-surface-variant max-w-sm">Tap the heart icon on any resin formulation or floral keepsake to bookmark it for your next pour.</p>
-            <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xs cursor-pointer">Explore Catalogue</button>
+            <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xs cursor-pointer">Browse products</button>
           </div>
         ` : `
           <!-- Compact Luxury Wishlist Grid (2-col Mobile, 3-col Tablet, 4-col Desktop) -->
@@ -4341,7 +4353,7 @@ function renderWishlistItemCard(p) {
               <span>Free Pan-India <span id="cart-empty-courier-name">${esc(Store.getSettings()?.defaultCourier || 'DTDC Express')}</span> on orders over ₹<span id="cart-empty-threshold">${summary.freeShippingThreshold}</span></span>
             </div>
             <button type="button" onclick="window.navigateTo('catalog', 'all')" class="btn-shimmer inline-flex items-center justify-center min-h-[44px] h-11 w-full max-w-[260px] sm:w-auto sm:min-w-[220px] px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-[13px] font-bold tracking-wide shadow-sm active:scale-[0.97] transition-all cursor-pointer">
-              Browse Catalogue
+              Browse products
             </button>
           </div>
 
@@ -4423,7 +4435,10 @@ function renderWishlistItemCard(p) {
                             <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
                           </button>
                         </div>
-                        ${specLine ? `<p class="text-[11px] text-on-surface-variant truncate font-normal mt-0.5 leading-tight">${esc(specLine)}</p>` : ''}
+                        <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                          ${rawSize ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#faf8f5] border border-[#e4e0d8] text-[10.5px] font-semibold text-primary">Size: ${esc(rawSize)}</span>` : ''}
+                          ${rawVariant && rawVariant.toLowerCase() !== rawSize.toLowerCase() ? `<span class="text-[11px] text-on-surface-variant font-normal break-words">${esc(rawVariant)}</span>` : ''}
+                        </div>
                         ${item.customNote ? `<p class="text-[10px] text-[#9e3322] font-medium mt-0.5 truncate"><span class="font-semibold">Custom Note:</span> “${esc(item.customNote)}”</p>` : ''}
                         ${item.isOutOfStock ? `
                           <div class="mt-1.5 p-2 rounded-lg bg-[#ffe4de] text-[#9e3322] border border-[#f5c2b7] text-xs font-semibold flex items-center justify-between gap-2">
@@ -4439,9 +4454,9 @@ function renderWishlistItemCard(p) {
                       <!-- Compact Integrated Price & Stepper Row ("Apple, Elevated" Clean Stack) -->
                       <div class="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t border-[#f2eee7]">
                         <div class="flex flex-col min-w-0 justify-center">
-                          <div class="flex items-baseline gap-1.5 min-w-0">
+                          <div class="flex items-baseline flex-wrap gap-x-1.5 gap-y-0.5 min-w-0">
                             <span class="js-cart-item-total font-spec-numeral text-xs sm:text-sm font-bold text-primary" data-line-total="${effectiveUnit * item.qty}">${formatINR(effectiveUnit * item.qty)}</span>
-                            <span class="js-cart-item-unit font-spec-numeral text-[10px] text-outline">(${formatINR(effectiveUnit)}/unit)</span>
+                            <span class="js-cart-item-unit font-spec-numeral text-[10.5px] text-on-surface-variant">${formatINR(effectiveUnit)} × ${item.qty}</span>
                           </div>
                           <span class="js-cart-item-tier-badge text-[9.5px] font-semibold text-emerald-800 items-center gap-1 whitespace-nowrap mt-0.5 leading-none ${isTierDiscounted ? 'inline-flex' : 'hidden'}">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0"></span>
@@ -4615,9 +4630,9 @@ function renderWishlistItemCard(p) {
                   <span id="cart-voucher-discount-val" class="font-spec-numeral font-bold">-${formatINR(summary.couponDiscount)}</span>
                 </div>
                 <div class="flex justify-between items-center text-xs sm:text-sm text-on-surface-variant">
-                  <span>Express Ground Logistics</span>
+                  <span>Delivery Charge</span>
                   <span id="cart-shipping-fee-val" class="font-spec-numeral font-bold ${summary.isFreeShipping ? 'text-[#266b4e]' : 'text-primary'}">
-                    ${summary.isFreeShipping ? 'FREE' : formatINR(summary.shippingFee)}
+                    ${summary.isFreeShipping ? 'FREE' : (summary.shippingUnknown ? 'Calculated at checkout' : formatINR(summary.shippingFee))}
                   </span>
                 </div>
                 <div class="pt-2.5 mt-0.5 border-t border-surface-container flex justify-between items-baseline bg-surface-container-low p-3 rounded-xl">
@@ -4760,13 +4775,40 @@ function renderWishlistItemCard(p) {
             </div>
             ${allOrders.length === 0 ? `
               <button type="button" onclick="window.navigateTo('catalog', 'all')" class="btn-shimmer inline-flex items-center justify-center min-h-[44px] h-11 w-full max-w-[260px] sm:w-auto sm:min-w-[220px] px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-[13px] font-bold tracking-wide shadow-sm active:scale-[0.97] transition-all cursor-pointer">
-                Browse Catalogue
+                Browse products
               </button>
             ` : `
               <button type="button" onclick="window.setAccountOrderSearch('')" class="btn-shimmer inline-flex items-center justify-center min-h-[44px] h-11 w-full max-w-[260px] sm:w-auto sm:min-w-[220px] px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-[13px] font-bold tracking-wide shadow-sm active:scale-[0.97] transition-all cursor-pointer">Show All Orders</button>
             `}
           </div>
         ` : `
+          ${(() => {
+            const confirmedId = AppState.justConfirmedOrderId;
+            if (!confirmedId) return '';
+            const confirmedOrder = filteredOrders.find(o => String(o.orderId || o.orderNumber || o.id || '').replace(/^#/, '') === String(confirmedId).replace(/^#/, ''));
+            const confirmedSt = String(confirmedOrder?.orderStatus || '').toLowerCase().trim();
+            const isVerifiedConfirmed = Boolean(confirmedOrder && confirmedSt !== 'pending' && confirmedSt !== 'failed' && confirmedSt !== 'cancelled');
+            AppState.justConfirmedOrderId = null;
+            if (!isVerifiedConfirmed) return '';
+            return `
+              <div id="order-confirmed-hero-banner" class="vk-parcel-seal-once rounded-2xl border border-[#266b4e]/30 bg-[#f0f7f3] p-4 sm:p-5 flex items-center gap-3.5 shadow-2xs">
+                <svg class="w-14 h-14 shrink-0" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                  <rect x="12" y="24" width="40" height="28" rx="4" fill="#ffffff" stroke="#081d32" stroke-width="2"/>
+                  <path class="vk-parcel-flap" d="M12 24 L32 14 L52 24 Z" fill="#f7eedf" stroke="#081d32" stroke-width="2" stroke-linejoin="round"/>
+                  <path class="vk-tape-seal" d="M18 32 H46" stroke="#266b4e" stroke-width="3" stroke-linecap="round"/>
+                  <circle cx="48" cy="46" r="8" fill="#266b4e"/>
+                  <path d="M44.5 46 L47 48.5 L51.5 43.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-sm sm:text-base font-bold text-primary">Order #${esc(String(confirmedId).replace(/^#/, ''))}</span>
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#266b4e] text-white text-[10.5px] font-bold">Order Confirmed</span>
+                  </div>
+                  <p class="text-xs text-primary/85 mt-1 leading-snug">Payment verified. We are preparing your parcel at our Guwahati studio.</p>
+                </div>
+              </div>
+            `;
+          })()}
           <div class="flex flex-col gap-4 w-full">
             ${filteredOrders.map(ord => {
               const cleanOrderId = String(ord.orderId || ord.orderNumber || ord.id || '').replace(/^#/, '');
@@ -6874,39 +6916,6 @@ function renderWishlistItemCard(p) {
       clearInterval(homeBannerTimer);
       homeBannerTimer = null;
     }
-    const container = document.getElementById('atelier-hero-carousel-container');
-    if (!container) return;
-
-    window.setHomeBanner(AppState.homeBannerIdx || 0);
-
-    homeBannerTimer = setInterval(() => {
-      window.nextHomeBanner();
-    }, 5500);
-
-    container.addEventListener('mouseenter', () => {
-      if (homeBannerTimer) clearInterval(homeBannerTimer);
-    });
-    container.addEventListener('mouseleave', () => {
-      if (homeBannerTimer) clearInterval(homeBannerTimer);
-      homeBannerTimer = setInterval(() => {
-        window.nextHomeBanner();
-      }, 5500);
-    });
-
-    let touchStartX = 0;
-    container.addEventListener('touchstart', (e) => {
-      if (e.touches && e.touches[0]) touchStartX = e.touches[0].clientX;
-    }, { passive: true });
-    container.addEventListener('touchend', (e) => {
-      if (e.changedTouches && e.changedTouches[0]) {
-        const touchEndX = e.changedTouches[0].clientX;
-        const diff = touchStartX - touchEndX;
-        if (Math.abs(diff) > 40) {
-          if (diff > 0) window.nextHomeBanner();
-          else window.prevHomeBanner();
-        }
-      }
-    }, { passive: true });
   };
 
   // Atelier Bestsellers Category Filter Tabs
@@ -7744,16 +7753,22 @@ function renderWishlistItemCard(p) {
     if (loupeImg && newImgUrl) loupeImg.src = newImgUrl;
     if (slideImgs && slideImgs.length) {
       slideImgs.forEach((imgEl, sIdx) => {
-        if (sIdx === clampedIdx) {
+        if (Math.abs(sIdx - clampedIdx) <= 1) {
           if (imgEl.dataset && imgEl.dataset.src && !imgEl.getAttribute('src')) {
             imgEl.setAttribute('src', imgEl.dataset.src);
             imgEl.removeAttribute('data-src');
           }
+        }
+        if (sIdx === clampedIdx) {
           imgEl.id = 'pdp-main-img';
         } else if (imgEl.id === 'pdp-main-img') {
           imgEl.removeAttribute('id');
         }
       });
+    }
+    const counterEl = document.getElementById('pdp-gallery-counter');
+    if (counterEl && gallery.length > 1) {
+      counterEl.textContent = `${clampedIdx + 1} / ${gallery.length}`;
     }
     if (thumbs && thumbs.length) {
       thumbs.forEach((btn, thumbIdx) => {
@@ -7932,6 +7947,7 @@ function renderWishlistItemCard(p) {
     return {
       productId: prod.id,
       sku: prod.sku,
+      variantId: v.id || '',
       name: prod.name,
       variantLabel: varietyParts.join(' • '),
       color: activeColor ? activeColor.label : '',
@@ -7993,6 +8009,18 @@ function renderWishlistItemCard(p) {
           image: prod.image,
           variantLabel: item.variantLabel
         });
+      }
+      const addBtn = document.getElementById('pdp-add-to-cart-btn');
+      if (addBtn) {
+        const prevHtml = addBtn.dataset.origHtml || addBtn.innerHTML;
+        addBtn.dataset.origHtml = prevHtml;
+        addBtn.innerHTML = '<span class="material-symbols-outlined text-base" aria-hidden="true">check_circle</span><span>Added to Bag</span>';
+        clearTimeout(addBtn._vkAddedTimer);
+        addBtn._vkAddedTimer = setTimeout(() => {
+          if (document.body.contains(addBtn) && addBtn.dataset.origHtml) {
+            addBtn.innerHTML = addBtn.dataset.origHtml;
+          }
+        }, 1600);
       }
     }
   };
@@ -9102,7 +9130,7 @@ function renderWishlistItemCard(p) {
 
       const unitEl = card.querySelector('.js-cart-item-unit');
       if (unitEl) {
-        unitEl.textContent = `(${formatINR(effectiveUnit)}/unit)`;
+        unitEl.textContent = `${formatINR(effectiveUnit)} × ${updatedItem.qty}`;
       }
 
       const tierBadge = card.querySelector('.js-cart-item-tier-badge');
@@ -9202,7 +9230,9 @@ function renderWishlistItemCard(p) {
     const shippingFee = document.getElementById('cart-shipping-fee-val');
     if (shippingFee) {
       shippingFee.className = `font-spec-numeral font-bold ${summary.isFreeShipping ? 'text-[#266b4e]' : 'text-primary'}`;
-      shippingFee.textContent = summary.isFreeShipping ? 'FREE' : formatINR(summary.shippingFee);
+      shippingFee.textContent = summary.isFreeShipping
+        ? 'FREE'
+        : (summary.shippingUnknown ? 'Calculated at checkout' : formatINR(summary.shippingFee));
     }
 
     const totalPayable = document.getElementById('total-payable');
@@ -9516,6 +9546,19 @@ function renderWishlistItemCard(p) {
     }
     const modal = document.getElementById('global-pincode-modal');
     if (modal) modal.classList.remove('hidden');
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      const formEl = document.getElementById('checkout-form');
+      const syncViewportHeight = () => {
+        if (!formEl || !modal || modal.classList.contains('hidden')) return;
+        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
+        formEl.style.maxHeight = `${h}px`;
+      };
+      syncViewportHeight();
+      if (!window.__vkCheckoutViewportBound) {
+        window.__vkCheckoutViewportBound = true;
+        window.visualViewport.addEventListener('resize', syncViewportHeight);
+      }
+    }
     syncBodyModalLock();
   };
 
@@ -9743,6 +9786,19 @@ function renderWishlistItemCard(p) {
     updateGlobalBadges();
     const modal = document.getElementById('account-bar-modal');
     if (modal) modal.classList.remove('hidden');
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      const formEl = document.getElementById('checkout-form');
+      const syncViewportHeight = () => {
+        if (!formEl || !modal || modal.classList.contains('hidden')) return;
+        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
+        formEl.style.maxHeight = `${h}px`;
+      };
+      syncViewportHeight();
+      if (!window.__vkCheckoutViewportBound) {
+        window.__vkCheckoutViewportBound = true;
+        window.visualViewport.addEventListener('resize', syncViewportHeight);
+      }
+    }
     syncBodyModalLock();
   };
 
@@ -10015,8 +10071,12 @@ function renderWishlistItemCard(p) {
     }
 
     if (cleanMode === 'signin') {
-      if (titleEl) titleEl.textContent = 'Welcome Back!';
-      if (subtitleEl) subtitleEl.textContent = 'Sign in to view your orders, saved items, and personalized picks.';
+      if (titleEl) titleEl.textContent = AppState.pendingCheckoutAfterAuth ? 'Sign in to continue checkout' : 'Welcome Back!';
+      if (subtitleEl) {
+        subtitleEl.textContent = AppState.pendingCheckoutAfterAuth
+          ? 'Your bag items and quantities are saved. Sign in to complete delivery & payment.'
+          : 'Sign in to view your orders, saved items, and personalized picks.';
+      }
       if (submitBtn) submitBtn.textContent = 'Sign In';
       if (rememberRow) rememberRow.classList.remove('hidden');
       if (footerText) footerText.textContent = "Don't have an account?";
@@ -10322,6 +10382,19 @@ function renderWishlistItemCard(p) {
     }
     const modal = document.getElementById('cloudflare-auth-modal');
     if (modal) modal.classList.remove('hidden');
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      const formEl = document.getElementById('checkout-form');
+      const syncViewportHeight = () => {
+        if (!formEl || !modal || modal.classList.contains('hidden')) return;
+        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
+        formEl.style.maxHeight = `${h}px`;
+      };
+      syncViewportHeight();
+      if (!window.__vkCheckoutViewportBound) {
+        window.__vkCheckoutViewportBound = true;
+        window.visualViewport.addEventListener('resize', syncViewportHeight);
+      }
+    }
     syncBodyModalLock();
   };
 
@@ -11541,6 +11614,19 @@ function renderWishlistItemCard(p) {
         : `${summary.itemsCount} ${summary.itemsCount === 1 ? 'item' : 'items'} • ${shipLabel}`;
     }
     if (modal) modal.classList.remove('hidden');
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      const formEl = document.getElementById('checkout-form');
+      const syncViewportHeight = () => {
+        if (!formEl || !modal || modal.classList.contains('hidden')) return;
+        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
+        formEl.style.maxHeight = `${h}px`;
+      };
+      syncViewportHeight();
+      if (!window.__vkCheckoutViewportBound) {
+        window.__vkCheckoutViewportBound = true;
+        window.visualViewport.addEventListener('resize', syncViewportHeight);
+      }
+    }
     if (typeof window !== 'undefined' && window.VistaraAnalytics && typeof window.VistaraAnalytics.trackInitiateCheckout === 'function') {
       window.VistaraAnalytics.trackInitiateCheckout(summary);
     }
@@ -11735,19 +11821,34 @@ function renderWishlistItemCard(p) {
         updateGlobalBadges();
 
         if (res.isOfflineBackup) {
+          AppState.justConfirmedOrderId = null;
           window.showToast(
             `Order #${res.order.orderId} Saved Locally (Offline Mode)`,
             `Payment recorded locally via ${paymentMethod}. Will sync to Supabase once reconnected.`
           );
         } else {
+          AppState.justConfirmedOrderId = res.order.orderId;
           window.showToast(
-            `Order #${res.order.orderId} Confirmed! 🎉`,
+            `Order #${res.order.orderId} Confirmed!`,
             `Total Paid: ${formatINR(res.order.total)} via ${paymentMethod}`
           );
         }
         window.navigateTo('orders');
       } else if (res.paymentFailed) {
         if (modal) modal.classList.remove('hidden');
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      const formEl = document.getElementById('checkout-form');
+      const syncViewportHeight = () => {
+        if (!formEl || !modal || modal.classList.contains('hidden')) return;
+        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
+        formEl.style.maxHeight = `${h}px`;
+      };
+      syncViewportHeight();
+      if (!window.__vkCheckoutViewportBound) {
+        window.__vkCheckoutViewportBound = true;
+        window.visualViewport.addEventListener('resize', syncViewportHeight);
+      }
+    }
         syncBodyModalLock();
         const form = document.getElementById('checkout-form');
         if (form) {
@@ -11770,16 +11871,55 @@ function renderWishlistItemCard(p) {
         window.showToast('Payment Failed', res.message || 'Your payment was not completed. No order was placed and your cart is preserved.');
       } else if (res.cancelled) {
         if (modal) modal.classList.remove('hidden');
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      const formEl = document.getElementById('checkout-form');
+      const syncViewportHeight = () => {
+        if (!formEl || !modal || modal.classList.contains('hidden')) return;
+        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
+        formEl.style.maxHeight = `${h}px`;
+      };
+      syncViewportHeight();
+      if (!window.__vkCheckoutViewportBound) {
+        window.__vkCheckoutViewportBound = true;
+        window.visualViewport.addEventListener('resize', syncViewportHeight);
+      }
+    }
         syncBodyModalLock();
         window.showToast('Payment Cancelled', 'Payment window was closed. Your cart and draft address have been preserved.');
       } else if (res.requiresAuth) {
         if (modal) modal.classList.remove('hidden');
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      const formEl = document.getElementById('checkout-form');
+      const syncViewportHeight = () => {
+        if (!formEl || !modal || modal.classList.contains('hidden')) return;
+        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
+        formEl.style.maxHeight = `${h}px`;
+      };
+      syncViewportHeight();
+      if (!window.__vkCheckoutViewportBound) {
+        window.__vkCheckoutViewportBound = true;
+        window.visualViewport.addEventListener('resize', syncViewportHeight);
+      }
+    }
         syncBodyModalLock();
         window.openCloudflareAuthModal(true);
         window.showToast('Sign In Required', res.message || 'Please sign in to place your order.');
       } else {
         // Recoverable error: preserve inputs and keep checkout modal open
         if (modal) modal.classList.remove('hidden');
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      const formEl = document.getElementById('checkout-form');
+      const syncViewportHeight = () => {
+        if (!formEl || !modal || modal.classList.contains('hidden')) return;
+        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
+        formEl.style.maxHeight = `${h}px`;
+      };
+      syncViewportHeight();
+      if (!window.__vkCheckoutViewportBound) {
+        window.__vkCheckoutViewportBound = true;
+        window.visualViewport.addEventListener('resize', syncViewportHeight);
+      }
+    }
         syncBodyModalLock();
         window.showToast('Payment Processing Notice', res.message || 'Unable to finalize order. Your draft has been preserved.');
       }
@@ -11791,6 +11931,19 @@ function renderWishlistItemCard(p) {
       isPaymentSubmissionPending = false;
       if (procModal) procModal.classList.add('hidden');
       if (modal) modal.classList.remove('hidden');
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      const formEl = document.getElementById('checkout-form');
+      const syncViewportHeight = () => {
+        if (!formEl || !modal || modal.classList.contains('hidden')) return;
+        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
+        formEl.style.maxHeight = `${h}px`;
+      };
+      syncViewportHeight();
+      if (!window.__vkCheckoutViewportBound) {
+        window.__vkCheckoutViewportBound = true;
+        window.visualViewport.addEventListener('resize', syncViewportHeight);
+      }
+    }
       syncBodyModalLock();
       if (submitBtn) {
         submitBtn.disabled = false;
@@ -13123,6 +13276,7 @@ function renderWishlistItemCard(p) {
               })
             }).then(r => r.json().catch(() => ({}))).then(vData => {
               if (vData && vData.success && vData.verified && vData.status === 'paid') {
+                AppState.justConfirmedOrderId = vData.order_number || rzpOrdId || null;
                 if (Store && typeof Store.clearCart === 'function') Store.clearCart();
                 if (Store && typeof Store.clearCheckoutDraft === 'function') Store.clearCheckoutDraft();
                 if (Store && typeof Store.syncOrdersFromSupabase === 'function') Store.syncOrdersFromSupabase();
@@ -13197,8 +13351,11 @@ function renderWishlistItemCard(p) {
           updateGlobalBadges();
         }
       }
-      if (event === 'products_updated') {
-        if (!['404', '500', 'account', 'profile'].includes(AppState.currentRoute)) {
+      if (event === 'products_updated' || event === 'catalog_sync_settled') {
+        if (AppState.currentRoute === 'product') {
+          lastRenderedRouteKey = '';
+          handleRouteChange(false);
+        } else if (!['404', '500', 'account', 'profile'].includes(AppState.currentRoute)) {
           renderActiveView({ preserveScroll: true });
         }
       } else if (event === 'orders_updated' || event === 'order_updated' || event === 'order_status_changed') {

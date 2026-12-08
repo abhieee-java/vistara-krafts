@@ -59,10 +59,10 @@
     leafMold: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/leaf_mould_1.webp',
     smallFlowers: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/small_flowers_03.webp',
     // Backwards-compatible aliases pointing to official Cloudinary photography
-    floralCube: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/magic_silica_gel.webp',
+    floralCube: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/small_flowers_03.webp',
     jewelryBezel: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/uv_resin_25g_box.webp',
     coasterSet: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/agate_mould_single.webp',
-    oceanWave: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/ink_pearl_pigments.webp',
+    oceanWave: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/agate_mould_single.webp',
     geodeCanvas: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/foil_flakes.webp',
     riverTable: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/resin_bottles_set.webp',
     ultraclearMain: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/resin_bottles_set.webp',
@@ -542,6 +542,11 @@
       if (!id) return fallbackToFirst ? (this.getProducts()[0] || null) : null;
       const isTestEnv = (typeof global !== 'undefined' && (global.__VK_TEST_ENV__ || global.__VK_TEST_FIXTURES__ || global.__VK_DISABLE_SUPABASE_AUTO_SYNC__)) ||
                         (typeof window !== 'undefined' && (window.__VK_TEST_ENV__ || window.__VK_TEST_FIXTURES__ || window.__VK_DISABLE_SUPABASE_AUTO_SYNC__));
+      const slugifyName = (str) => String(str || '')
+        .toLowerCase()
+        .replace(/mould/g, 'mold')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
       const aliasMap = {
         'potry-sienna-pitcher': 'vk-cat-acc-stnd',
         'potry-sienna-01': 'vk-cat-acc-stnd',
@@ -551,15 +556,38 @@
         'ram-keep-003': 'vk-cat-pig-foil',
         'ram-keep-004': 'vk-cat-mld-agat',
         'vk-mld-geo': 'vk-cat-mld-agat',
+        'vk-mld-agt-sng': 'vk-cat-mld-agat',
+        'agate-coaster-mould': 'vk-cat-mld-agat',
+        'agate-coaster-mold': 'vk-cat-mld-agat',
+        'agate-geode-coaster-mould': 'vk-cat-mld-agat',
+        'fluted-edge-agate-geode-coaster-silicone-mold': 'vk-cat-mld-agat',
         'vk-uv-hard': 'vk-cat-res-uvcs',
         'vk-epx-201': 'vk-cat-res-201',
         'vk-res-003': 'vk-cat-res-201',
         'vk-dom-101': 'vk-cat-res-201',
         'vk-pig-cham': 'vk-cat-pig-foil'
       };
-      const resolvedId = aliasMap[id] || id;
+      let rawId = String(id).trim();
+      try { rawId = decodeURIComponent(rawId); } catch (_e) {}
+      const normId = rawId.toLowerCase();
+      const normSlug = slugifyName(rawId);
+      const resolvedId = aliasMap[rawId] || aliasMap[normId] || aliasMap[normSlug] || rawId;
       const list = this.getProducts();
-      let p = list.find(item => item.id === resolvedId) || (fallbackToFirst ? list[0] : null);
+      let p = list.find(item => item.id === resolvedId) ||
+              list.find(item => String(item.id || '').toLowerCase() === String(resolvedId).toLowerCase()) ||
+              list.find(item => String(item.sku || '').toLowerCase() === normId) ||
+              list.find(item => slugifyName(item.name) === normSlug) ||
+              null;
+      if (!p && normSlug) {
+        const queryTokens = normSlug.split('-').filter(Boolean);
+        if (queryTokens.length >= 2) {
+          p = list.find(item => {
+            const nameSlug = slugifyName(item.name);
+            return queryTokens.every(tok => nameSlug.includes(tok));
+          }) || null;
+        }
+      }
+      if (!p && fallbackToFirst) p = list[0] || null;
       if (!p && isTestEnv && typeof DEFAULT_PRODUCTS !== 'undefined') {
         p = cloneFallback(DEFAULT_PRODUCTS.find(item => item.id === resolvedId) || null);
       }
@@ -711,7 +739,12 @@
         if (product.variants && product.variants.length > 0) {
           matchedVar = product.variants.find(v =>
             (item.variantId && (v.id === item.variantId || v.sku === item.variantId)) ||
-            (item.variantLabel && (v.label === item.variantLabel || v.title === item.variantLabel || v.name === item.variantLabel)) ||
+            (item.variantLabel && (
+              v.label === item.variantLabel ||
+              v.title === item.variantLabel ||
+              v.name === item.variantLabel ||
+              String(item.variantLabel).startsWith(String(v.label) + ' • ')
+            )) ||
             (item.sku && v.sku === item.sku)
           ) || product.variants[0];
         }
@@ -833,6 +866,7 @@
           itemKey,
           productId: productId || 'vk-cat-res-301',
           sku: sku || (product ? product.sku : 'VK-STD-01'),
+          variantId: opts.variantId || '',
           name: targetName,
           variantLabel: targetVariant,
           color: chosenColor,
@@ -999,10 +1033,10 @@
         ? Number(storeSettings.freeShippingThreshold)
         : 999;
       const isFreeShipping = subtotal >= freeShippingThreshold || subtotal === 0;
-      const standardFee = (storeSettings && storeSettings.standardShippingFee != null && !isNaN(Number(storeSettings.standardShippingFee)))
-        ? Number(storeSettings.standardShippingFee)
-        : 99;
+      const hasRawStandardFee = storeSettings && storeSettings.standardShippingFee != null && !isNaN(Number(storeSettings.standardShippingFee));
+      const standardFee = hasRawStandardFee ? Number(storeSettings.standardShippingFee) : 99;
       const shippingFee = isFreeShipping ? 0 : standardFee;
+      const shippingUnknown = subtotal > 0 && !isFreeShipping && (shippingFee <= 0 || !hasRawStandardFee && !this.hasVerifiedPincode());
       const payable = Math.max(0, subtotal - couponDiscount + shippingFee);
       const taxableAmount = 0;
       const gstAmount = 0;
@@ -1028,6 +1062,7 @@
         freeShippingThreshold,
         isFreeShipping,
         shippingFee,
+        shippingUnknown,
         shippingProgress,
         amountToFreeShipping,
         taxableAmount,
@@ -1141,7 +1176,8 @@
         return {
           ...stored,
           city: fixedCity,
-          courier: configuredCourier
+          courier: configuredCourier,
+          isUserVerified: true
         };
       }
       return {
@@ -1149,8 +1185,14 @@
         city: 'Guwahati, AS',
         days: '1–2 business days',
         courier: configuredCourier,
-        floralPickup: true
+        floralPickup: true,
+        isUserVerified: false
       };
+    },
+
+    hasVerifiedPincode() {
+      const stored = safeRead(STORAGE_KEYS.PINCODE, null);
+      return Boolean(stored && stored.pin);
     },
 
     verifyPincode(pinInput) {
@@ -2087,6 +2129,7 @@
               email: (authSession && authSession.email) || checkoutDetails.email,
               items: summary.cart.map(i => ({
                 productId: i.productId,
+                variantId: i.variantId || '',
                 variantLabel: i.variantLabel,
                 qty: i.qty,
                 color: i.color,
@@ -3806,12 +3849,16 @@
       } catch (e) {
         // Graceful offline fallback
       } finally {
+        catalogSyncedOnce = true;
         inFlightCatalogPromise = null;
+        Store.notify('catalog_sync_settled', { synced: true });
       }
     })();
     return inFlightCatalogPromise;
   }
 
+  let catalogSyncedOnce = false;
+  Store.hasCatalogSynced = () => catalogSyncedOnce;
   Store.syncFromSupabase = syncFromSupabase;
 
   const IMAGE_CACHE_NAME = 'vk-product-images-v1';
@@ -3928,9 +3975,9 @@
   if (typeof document !== 'undefined') {
     const barEl = document.getElementById('top-announcement-bar');
     if (barEl) {
-      barEl.setAttribute('data-announcement-state', 'unknown');
-      barEl.classList.add('hidden');
-      barEl.style.display = 'none';
+      if (typeof barEl.setAttribute === 'function') barEl.setAttribute('data-announcement-state', 'unknown');
+      if (barEl.classList && typeof barEl.classList.add === 'function') barEl.classList.add('hidden');
+      if (barEl.style) barEl.style.display = 'none';
     }
   }
 
@@ -3942,9 +3989,15 @@
     if (typeof Store.syncSettingsFromSupabase === 'function') {
       Store.syncSettingsFromSupabase();
     }
+    const isDirectProductEntry =
+      (window.location.hash && window.location.hash.includes('product')) ||
+      (window.location.pathname && window.location.pathname.startsWith('/product/'));
+    if (isDirectProductEntry) {
+      syncFromSupabase();
+    }
     if (typeof setTimeout === 'function') {
       setTimeout(() => {
-        syncFromSupabase();
+        if (!isDirectProductEntry) syncFromSupabase();
         if (typeof Store.syncCouponsFromSupabase === 'function') Store.syncCouponsFromSupabase();
         if (typeof Store.syncOrdersFromSupabase === 'function') Store.syncOrdersFromSupabase();
       }, 300);
@@ -4240,6 +4293,7 @@
   try {
     if (typeof BroadcastChannel !== 'undefined') {
       const channel = new BroadcastChannel('RAM_STUDIO_LIVE_DROP_CHANNEL');
+      if (typeof channel.unref === 'function') channel.unref();
       channel.onmessage = (ev) => {
         if (!ev || !ev.data) return;
         if (ev.data.type === 'STORE_PUBLISHED') {

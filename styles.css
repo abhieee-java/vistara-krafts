@@ -59,6 +59,33 @@ html {
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
+@keyframes vkParcelFlap {
+  0% { transform: scaleY(0.25); opacity: 0.7; }
+  65% { transform: scaleY(1.04); opacity: 1; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+@keyframes vkTapeSeal {
+  0% { stroke-dashoffset: 48; opacity: 0.2; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+.vk-parcel-seal-once .vk-parcel-flap {
+  transform-origin: center top;
+  animation: vkParcelFlap 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+.vk-parcel-seal-once .vk-tape-seal {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: vkTapeSeal 0.75s ease-out 0.2s 1 forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vk-parcel-seal-once .vk-parcel-flap,
+  .vk-parcel-seal-once .vk-tape-seal {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -428,15 +455,25 @@ body.has-mini-cart-toast #global-toast {
   bottom: 6rem;
 }
 
-/* Strictly Hide Toasts on Mobile Screens (< 640px) */
+/* Compact Mobile Toast Positioning Above Bottom Nav / PDP Purchase Dock (< 640px) */
 @media (max-width: 640px) {
-  #global-toast,
-  #mini-cart-toast {
-    display: none !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-    visibility: hidden !important;
-    transform: translateY(200%) !important;
+  #mini-cart-toast,
+  #global-toast {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 6.25rem;
+    margin-inline: auto;
+    max-width: calc(100vw - 1.5rem);
+  }
+  body.has-mini-cart-toast #global-toast {
+    bottom: 10.75rem;
+  }
+  body.route-product #mini-cart-toast,
+  body.route-product #global-toast {
+    bottom: 9.75rem;
+  }
+  body.route-product.has-mini-cart-toast #global-toast {
+    bottom: 14.25rem;
   }
 }
 
