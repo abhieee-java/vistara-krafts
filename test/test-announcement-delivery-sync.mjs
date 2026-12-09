@@ -25,7 +25,7 @@ async function run() {
     const classes = new Set(classesList);
     const el = {
       id,
-      innerHTML: '',
+      setAttribute() {},
       textContent: '',
       style: {},
       classList: {
@@ -94,55 +94,26 @@ async function run() {
   const Store = sandbox.StorefrontBridge;
   assert(Store, 'StorefrontBridge must be initialized');
 
-  console.log('Test 1: applyAnnouncementBar with raw text containing ₹1,999 and threshold 2500');
-  Store.applyAnnouncementBar('✨ Festive Atelier Drop: Free Pan-India Express Delivery on Orders Over ₹1,999', true, 2500);
-  console.log('Announcement HTML:', annText.innerHTML);
-  assert(annText.innerHTML.includes('₹2,500'), 'Announcement must contain ₹2,500');
-  console.log('✅ PASS: Custom promotion announcement synced to ₹2,500');
+  const cases = [
+    ['✨ Festive Atelier Drop: Free Pan-India Express Delivery on Orders Over ₹1,999', 2500, '₹2,500'],
+    ['✨ Festive Atelier Drop: Free Pan-India Express Delivery on Orders Over ₹1,999', 999, '₹999'],
+    ['Vistāra Krafts • Bridal Varmala Pickup • Free Express Shipping > ₹999 • 18% GST ITC', 3500, '₹3,500']
+  ];
 
-  console.log('Test 2: applyAnnouncementBar with threshold 999');
-  Store.applyAnnouncementBar('✨ Festive Atelier Drop: Free Pan-India Express Delivery on Orders Over ₹1,999', true, 999);
-  console.log('Announcement HTML:', annText.innerHTML);
-  assert(annText.innerHTML.includes('₹999'), 'Announcement must contain ₹999');
-  console.log('✅ PASS: Custom promotion announcement synced to ₹999');
+  for (const [text, threshold, expected] of cases) {
+    sandbox.fetch = async (url) => ({
+      ok: true,
+      json: async () => url.includes('/rest/v1/settings') ? [
+        { key: 'shipping', value: { free_shipping_threshold: threshold } },
+        { key: 'announcement_bar', value: { text, enabled: true } }
+      ] : []
+    });
 
-  console.log('Test 3: applyAnnouncementBar with marquee format and threshold 3500');
-  Store.applyAnnouncementBar('Vistāra Krafts • 24h Bridal Varmala Pickup • Free Express Shipping > ₹999 • 18% GST ITC', true, 3500);
-  console.log('Announcement HTML:', annText.innerHTML);
-  assert(annText.innerHTML.includes('₹3,500'), 'Announcement must contain ₹3,500');
-  console.log('✅ PASS: Marquee announcement synced to ₹3,500');
-
-  console.log('Test 4: Supabase syncSettingsFromSupabase syncs threshold to announcement bar');
-  sandbox.fetch = async (url) => {
-    if (url.includes('/rest/v1/settings')) {
-      return {
-        ok: true,
-        json: async () => [
-          {
-            key: 'shipping',
-            value: { free_shipping_threshold: 2500, default_courier: 'Delhivery Express' }
-          },
-          {
-            key: 'announcement_bar',
-            value: { text: '✨ Festive Atelier Drop: Free Pan-India Express Delivery on Orders Over ₹1,999', enabled: true }
-          },
-          {
-            key: 'store_info',
-            value: { name: 'Vistāra Krafts' }
-          }
-        ]
-      };
-    }
-    return { ok: true, json: async () => [] };
-  };
-
-  await Store.syncSettingsFromSupabase();
-  console.log('Announcement HTML after Supabase sync:', annText.innerHTML);
-  assert(annText.innerHTML.includes('₹2,500'), 'Announcement must contain ₹2,500 after Supabase sync');
-  console.log('✅ PASS: Supabase syncSettingsFromSupabase strictly updated announcement bar with ₹2,500');
-
-  console.log('\n========================================================================');
-  console.log('ALL ANNOUNCEMENT BAR DELIVERY PRICE TESTS PASSED! (4/4 Passed)');
+    await Store.syncSettingsFromSupabase();
+    assert(annText.textContent.includes(expected), `Announcement must contain ${expected}`);
+    assert.equal(annDup.textContent, annText.textContent);
+  }
+  console.log('All announcement delivery price checks passed.');
   console.log('========================================================================');
 }
 

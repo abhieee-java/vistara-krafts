@@ -339,6 +339,15 @@
   let inFlightCatalogPromise = null;
   let lastCatalogSyncAt = 0;
   let catalogRealtimeDebounceTimer = null;
+  let announcementState = 'unknown';
+  let announcementText = '';
+  let announcementRealtimeRevision = 0;
+
+  function acceptAnnouncement(value, settingsAvailable = true) {
+    announcementText = typeof value?.text === 'string' ? value.text.trim() : '';
+    announcementState = !settingsAvailable ? 'unknown'
+      : value?.enabled === true && announcementText ? 'enabled' : 'disabled';
+  }
 
   function cloneFallback(val) {
     if (val && typeof val === 'object') {
@@ -2806,8 +2815,8 @@
         freeShippingThreshold: 999,
         defaultCourier: 'DTDC Express',
         standardShippingFee: 99,
-        announcementBarActive: true,
-        announcementBarText: 'Vistāra Krafts • 24h Bridal Varmala Pickup • Free Express Shipping > ₹999 • Handcrafted Guwahati Atelier • Insured Express Dispatch',
+        announcementBarActive: false,
+        announcementBarText: '',
         enableFloralTransformationSection: false
       };
       const v2 = safeRead(STORAGE_KEYS.SETTINGS, null);
@@ -2830,15 +2839,7 @@
     },
 
     getAnnouncementState() {
-      return typeof global.__VK_ANNOUNCEMENT_STATE === 'string'
-        ? global.__VK_ANNOUNCEMENT_STATE
-        : 'unknown';
-    },
-
-    setAnnouncementState(state) {
-      const normalized = (state === 'enabled' || state === 'disabled') ? state : 'unknown';
-      global.__VK_ANNOUNCEMENT_STATE = normalized;
-      return normalized;
+      return announcementState;
     },
 
     async syncSettingsFromSupabase() {
@@ -2848,13 +2849,14 @@
       const url = (backendConfig && backendConfig.supabase && backendConfig.supabase.url) || global.SUPABASE_URL || 'https://niamxrskqhjvzwxomxrx.supabase.co';
       const key = (backendConfig && backendConfig.supabase && backendConfig.supabase.anonKey) || global.SUPABASE_ANON_KEY || 'sb_publishable_gK22Lr7xNqKI7VFAfnsQTA_7UD0S2iu';
       if (!url || !key || url.includes('xyzcompany')) {
-        this.setAnnouncementState('unknown');
-        this.applyAnnouncementBar(null, 'unknown');
+        acceptAnnouncement(null, false);
+        this.applyAnnouncementBar();
         return;
       }
 
       const headers = { 'apikey': key, 'Authorization': 'Bearer ' + key };
 
+      const announcementRevision = announcementRealtimeRevision;
       global.__VK_SETTINGS_SYNC_PROMISE = (async () => {
         try {
           const [catRes, setRes] = await Promise.allSettled([
@@ -2872,14 +2874,19 @@
 
           if (!settingsOk && !catPayload) {
             // Retrieval failed: keep state unknown and bar hidden
-            this.setAnnouncementState('unknown');
-            this.applyAnnouncementBar(null, 'unknown');
+            if (announcementRevision === announcementRealtimeRevision) {
+              acceptAnnouncement(null, false);
+              this.applyAnnouncementBar();
+            }
             return;
           }
 
         const infoRow = settingsRows.find(r => r.key === 'store_info');
         const shipRow = settingsRows.find(r => r.key === 'shipping');
         const barRow = settingsRows.find(r => r.key === 'announcement_bar');
+        if (announcementRevision === announcementRealtimeRevision) {
+          acceptAnnouncement(barRow?.value, settingsOk);
+        }
         const sectionsRow = settingsRows.find(r => r.key === 'storefront_sections');
         const versionRow = settingsRows.find(r => r.key === 'store_published_version');
 
@@ -2928,13 +2935,8 @@
           contactPhone: resolvedPhone,
           supportPhone: resolvedPhone,
           instagramHandle: resolvedInstagram,
-          ...(barRow && barRow.value ? {
-            announcementBarText: barRow.value.text !== undefined ? barRow.value.text : currentSettings.announcementBarText,
-            announcementBarActive: barRow.value.enabled !== undefined ? barRow.value.enabled : currentSettings.announcementBarActive
-          } : (catPayload?.announcementBarText ? {
-            announcementBarText: catPayload.announcementBarText,
-            announcementBarActive: catPayload.announcementBarActive !== false
-          } : {})),
+          announcementBarText: announcementText,
+          announcementBarActive: announcementState === 'enabled',
           freeShippingThreshold: (shipRow && shipRow.value && shipRow.value.free_shipping_threshold !== undefined && !isNaN(Number(shipRow.value.free_shipping_threshold)))
             ? Number(shipRow.value.free_shipping_threshold)
             : (versionRow && versionRow.value && versionRow.value.freeShippingThreshold !== undefined && !isNaN(Number(versionRow.value.freeShippingThreshold)))
@@ -2962,16 +2964,7 @@
         ];
         const isChanged = keysToCompare.some(k => currentSettings[k] !== nextSettings[k]);
 
-        // Determine authoritative announcement state strictly from verified server data
-        let nextAnnState = 'disabled';
-        if (barRow && barRow.value && barRow.value.enabled !== undefined) {
-          nextAnnState = barRow.value.enabled === true ? 'enabled' : 'disabled';
-        } else if (catPayload && catPayload.announcementBarActive !== undefined) {
-          nextAnnState = catPayload.announcementBarActive === true ? 'enabled' : 'disabled';
-        }
-        this.setAnnouncementState(nextAnnState);
-
-        this.applyAnnouncementBar(nextSettings.announcementBarText, nextAnnState, nextSettings.freeShippingThreshold);
+        this.applyAnnouncementBar(nextSettings.freeShippingThreshold);
 
         if (isChanged) {
           safeWrite(STORAGE_KEYS.SETTINGS, nextSettings);
@@ -2984,8 +2977,10 @@
           this.notify('settings_updated', nextSettings);
         }
       } catch (e) {
-        this.setAnnouncementState('unknown');
-        this.applyAnnouncementBar(null, 'unknown');
+        if (announcementRevision === announcementRealtimeRevision) {
+          acceptAnnouncement(null, false);
+          this.applyAnnouncementBar();
+        }
       } finally {
         global.__VK_SETTINGS_SYNC_PROMISE = null;
       }
@@ -2993,78 +2988,31 @@
       return global.__VK_SETTINGS_SYNC_PROMISE;
     },
 
-    applyAnnouncementBar(text, stateOrEnabled, customThreshold) {
-      let targetState = this.getAnnouncementState();
-      if (stateOrEnabled === 'unknown' || stateOrEnabled === 'enabled' || stateOrEnabled === 'disabled') {
-        targetState = this.setAnnouncementState(stateOrEnabled);
-      } else if (stateOrEnabled === true) {
-        targetState = this.setAnnouncementState('enabled');
-      } else if (stateOrEnabled === false) {
-        targetState = this.setAnnouncementState('disabled');
-      }
-
+    applyAnnouncementBar(customThreshold) {
       if (typeof document === 'undefined') return;
       const barEl = document.getElementById('top-announcement-bar');
+      if (!barEl) return;
 
-      const rawHash = (typeof window !== 'undefined' && window.location && window.location.hash) ? window.location.hash : '';
-      const isHomeRoute = !rawHash || rawHash === '#' || rawHash === '#/' || rawHash.startsWith('#/home');
-
-      if (targetState !== 'enabled' || !isHomeRoute) {
-        if (barEl) {
-          barEl.setAttribute('data-announcement-state', targetState);
-          barEl.classList.add('hidden');
-          barEl.style.display = 'none';
-        }
-        return;
-      }
-
-      if (text) {
-
-      const settings = (this.getSettings && this.getSettings()) || {};
-      const storeName = settings.storeName || 'Vistāra Krafts';
-      const cleanStoreName = storeName.replace(/\s+Studio$/i, '');
-      const threshold = customThreshold != null ? Number(customThreshold) : (settings.freeShippingThreshold != null ? Number(settings.freeShippingThreshold) : 999);
-      const thresholdStr = Number(threshold).toLocaleString('en-IN');
-
-      // Strictly sync the delivery price / free shipping threshold into the announcement text
-      const dynamicText = syncDeliveryPriceInAnnouncement(text, threshold);
-
-      let markup = dynamicText;
-      if (!/<[a-z][\s\S]*>/i.test(dynamicText)) {
-        // If the custom text already contains the brand name, don't prepend duplicate brand name
-        if (dynamicText.toLowerCase().includes(cleanStoreName.toLowerCase())) {
-          if (dynamicText.includes(' • ')) {
-            const parts = dynamicText.split(' • ');
-            const firstPart = parts[0];
-            const remaining = parts.slice(1);
-            const mainSlice = remaining.slice(0, 2).join(' • ');
-            const desktopExtra = remaining.slice(2).join(' • ');
-            markup = `<strong>${firstPart}</strong>${mainSlice ? ' • ' + mainSlice : ''}${desktopExtra ? `<span class="hidden sm:inline"> • ${desktopExtra}</span>` : ''}`;
-          } else {
-            markup = dynamicText;
-          }
-        } else if (dynamicText.includes(' • ')) {
-          const parts = dynamicText.split(' • ');
-          const firstPart = parts[0];
-          const remaining = parts.slice(1);
-          const mainSlice = remaining.slice(0, 2).join(' • ');
-          const desktopExtra = remaining.slice(2).join(' • ');
-          markup = `<strong>${firstPart}</strong>${mainSlice ? ' • ' + mainSlice : ''}${desktopExtra ? `<span class="hidden sm:inline"> • ${desktopExtra}</span>` : ''}`;
-        } else {
-          markup = `<strong>${cleanStoreName}</strong> • ${dynamicText}`;
-        }
-      }
-
-      const elements = document.querySelectorAll('.js-announcement-headline, #announcement-text, #announcement-text-dup');
+      const location = typeof window !== 'undefined' ? window.location : null;
+      const hashRoute = location?.hash?.replace(/^#\/?/, '').split(/[/?]/)[0];
+      const pathRoute = location?.pathname?.replace(/^\/+/, '').split('/')[0];
+      const route = hashRoute || pathRoute || 'home';
+      const visible = announcementState === 'enabled' && route === 'home';
+      const headline = visible
+        ? syncDeliveryPriceInAnnouncement(announcementText, customThreshold ?? this.getSettings().freeShippingThreshold)
+        : '';
+      const elements = document.querySelectorAll('.js-announcement-headline');
       elements.forEach(el => {
-        el.innerHTML = markup;
+        el.textContent = headline;
       });
-      }
 
-      if (barEl && targetState === 'enabled' && isHomeRoute) {
-        barEl.setAttribute('data-announcement-state', 'enabled');
+      barEl.setAttribute('data-announcement-state', announcementState);
+      if (visible) {
         barEl.classList.remove('hidden');
         barEl.style.display = '';
+      } else {
+        barEl.classList.add('hidden');
+        barEl.style.display = 'none';
       }
     },
 
@@ -3372,9 +3320,6 @@
         safeWrite(STORAGE_KEYS.SETTINGS, merged);
         safeWrite('vk_settings_v1', merged);
         safeWrite('ram_vk_settings_v2', merged);
-        if (merged.announcementBarText !== undefined) {
-          this.applyAnnouncementBar(merged.announcementBarText, merged.announcementBarActive, merged.freeShippingThreshold);
-        }
         if (typeof global.applyStorefrontSettings === 'function') {
           global.applyStorefrontSettings(merged);
         }
@@ -3982,7 +3927,6 @@
   Store.syncProductImageCacheDelta = syncProductImageCacheDelta;
 
   // Start with announcement state strictly 'unknown' until verified from Supabase
-  Store.setAnnouncementState('unknown');
   if (typeof document !== 'undefined') {
     const barEl = document.getElementById('top-announcement-bar');
     if (barEl) {
@@ -4047,19 +3991,12 @@
               safeWrite('vk_store_published_version', incomingVersion);
               if (val && typeof val === 'object') {
                 const curr = Store.getSettings();
-                if (val.announcementBarText) curr.announcementBarText = val.announcementBarText;
-                if (val.announcementBarActive !== undefined) curr.announcementBarActive = Boolean(val.announcementBarActive);
                 if (val.freeShippingThreshold !== undefined && !isNaN(Number(val.freeShippingThreshold))) {
                   curr.freeShippingThreshold = Number(val.freeShippingThreshold);
                 }
                 safeWrite(STORAGE_KEYS.SETTINGS, curr);
                 safeWrite('vk_settings_v1', curr);
                 safeWrite('ram_vk_settings_v2', curr);
-                if (val.announcementBarActive !== undefined) {
-                  Store.applyAnnouncementBar(curr.announcementBarText, curr.announcementBarActive ? 'enabled' : 'disabled', curr.freeShippingThreshold);
-                } else if (typeof Store.syncSettingsFromSupabase === 'function') {
-                  Store.syncSettingsFromSupabase();
-                }
               }
               if (typeof Store.refreshCatalog === 'function') {
                 Store.refreshCatalog({ smooth: true });
@@ -4077,11 +4014,7 @@
             safeWrite('vk_settings_v1', curr);
             safeWrite('ram_vk_settings_v2', curr);
             if (options.applyBar) {
-              Store.applyAnnouncementBar(
-                curr.announcementBarText,
-                options.barState !== undefined ? options.barState : Store.getAnnouncementState(),
-                curr.freeShippingThreshold
-              );
+              Store.applyAnnouncementBar(curr.freeShippingThreshold);
             }
             if (typeof global.applyStorefrontSettings === 'function') {
               global.applyStorefrontSettings(curr);
@@ -4099,19 +4032,17 @@
               return;
             }
             const val = parseJsonValue(record.value);
-            if (!val || typeof val !== 'object') return;
+            if (record.key !== 'announcement_bar' && (!val || typeof val !== 'object')) return;
 
             const curr = Store.getSettings();
             curr.updated_at = record.updated_at || new Date().toISOString();
 
             if (record.key === 'announcement_bar') {
-              if (val.text !== undefined) curr.announcementBarText = val.text;
-              const nextActive = val.enabled === true;
-              curr.announcementBarActive = nextActive;
-              persistAndApplySettings(curr, {
-                applyBar: true,
-                barState: nextActive ? 'enabled' : 'disabled'
-              });
+              announcementRealtimeRevision += 1;
+              acceptAnnouncement(val);
+              curr.announcementBarText = announcementText;
+              curr.announcementBarActive = announcementState === 'enabled';
+              persistAndApplySettings(curr, { applyBar: true });
               return;
             }
 
@@ -4135,7 +4066,6 @@
               }
               persistAndApplySettings(curr, {
                 applyBar: true,
-                barState: Store.getAnnouncementState(),
                 updateCart: true
               });
               return;
@@ -4283,6 +4213,10 @@
           sbClient
             .channel('public:store_published_version:realtime')
             .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, (payload) => {
+              if (payload?.eventType === 'DELETE' && payload.old?.key === 'announcement_bar') {
+                applyRealtimeSetting({ key: 'announcement_bar' });
+                return;
+              }
               applyRealtimeSetting(payload?.new || {});
             })
             .on('postgres_changes', { event: '*', schema: 'public', table: 'coupons' }, handleRealtimeCoupon)
@@ -4313,22 +4247,13 @@
           if (incomingVersion > cachedVersion) {
             safeWrite('vk_store_published_version', incomingVersion);
             const curr = Store.getSettings();
-            const pubText = ev.data.settings?.announcementBarText || ev.data.announcementBarText;
-            const pubActive = ev.data.settings?.announcementBarActive !== undefined ? ev.data.settings.announcementBarActive : ev.data.announcementBarActive;
             const pubThreshold = ev.data.settings?.freeShippingThreshold || ev.data.freeShippingThreshold;
-            if (pubText) curr.announcementBarText = pubText;
-            if (pubActive !== undefined) curr.announcementBarActive = Boolean(pubActive);
             if (pubThreshold !== undefined && !isNaN(Number(pubThreshold))) {
               curr.freeShippingThreshold = Number(pubThreshold);
             }
             safeWrite(STORAGE_KEYS.SETTINGS, curr);
             safeWrite('vk_settings_v1', curr);
             safeWrite('ram_vk_settings_v2', curr);
-            if (pubActive !== undefined) {
-              Store.applyAnnouncementBar(curr.announcementBarText, curr.announcementBarActive ? 'enabled' : 'disabled', curr.freeShippingThreshold);
-            } else if (typeof Store.syncSettingsFromSupabase === 'function') {
-              Store.syncSettingsFromSupabase();
-            }
             if (typeof Store.refreshCatalog === 'function') {
               Store.refreshCatalog({ smooth: true });
             }

@@ -16,13 +16,14 @@ test('Announcement Bar Three-State Initial Rendering & Realtime Sync Suite', asy
   await t.test('1. Initial HTML starts strictly hidden with unknown state (zero flash on disabled/slow load)', () => {
     assert.ok(indexHtml.includes('id="top-announcement-bar" data-announcement-state="unknown"'), 'Header aside must declare data-announcement-state="unknown"');
     assert.ok(indexHtml.includes('style="display: none;" class="hidden'), 'Header aside must start hidden before JS/server sync');
+    const headlines = [...indexHtml.matchAll(/<span[^>]*class="js-announcement-headline[^"]*"[^>]*>(.*?)<\/span>/g)];
+    assert.equal(headlines.length, 4);
+    assert.ok(headlines.every(([, text]) => text === ''));
+    assert.ok(!indexHtml.includes('24h Wedding Varmala Pickup • Free Delivery Over ₹999'));
   });
 
   await t.test('2. Storefront navigation & settings guard require strictly enabled state', () => {
-    assert.ok(appJs.includes("isHome && annState === 'enabled'"), 'syncAdaptiveNavigation must only show bar when state is enabled');
-    assert.ok(storeBridgeJs.includes('getAnnouncementState()'), 'Store must expose getAnnouncementState()');
-    assert.ok(storeBridgeJs.includes("if (targetState !== 'enabled' || !isHomeRoute)"), 'applyAnnouncementBar must hide bar when unknown or disabled');
-    assert.ok(!storeBridgeJs.includes('Store.applyAnnouncementBar(cachedSettings.announcementBarText, cachedSettings.announcementBarActive)'), 'Must not apply unverified cached localStorage state on startup');
+    assert.match(appJs, /function syncAdaptiveNavigation\(\)[\s\S]*?Store\.applyAnnouncementBar\(\);/);
   });
 
   await t.test('3. Immediate deduped server sync & Supabase Realtime announcement_bar listener', () => {
@@ -47,7 +48,7 @@ test('Announcement Bar Three-State Initial Rendering & Realtime Sync Suite', asy
       setAttribute(k, v) { attrs[k] = v; },
       getAttribute(k) { return attrs[k]; }
     };
-    const headlineEls = [{ innerHTML: '' }, { innerHTML: '' }];
+    const headlineEls = [{ textContent: '' }, { textContent: '' }];
     global.document = {
       getElementById: (id) => (id === 'top-announcement-bar' ? barEl : null),
       querySelectorAll: () => headlineEls
@@ -105,6 +106,42 @@ test('Announcement Bar Three-State Initial Rendering & Realtime Sync Suite', asy
     assert.strictEqual(Store.getAnnouncementState(), 'enabled');
     assert.strictEqual(barEl.style.display, '');
     assert.ok(!barEl.classList.contains('hidden'));
-    assert.ok(headlineEls[0].innerHTML.includes('Live Announcement'));
+    assert.ok(headlineEls.every(el => el.textContent === 'Vistāra Krafts • Live Announcement'));
+
+    window.location.hash = '#/catalog';
+    Store.applyAnnouncementBar();
+    assert.strictEqual(barEl.style.display, 'none');
+    window.location.hash = '';
+    window.location.pathname = '/product/shared-item';
+    Store.applyAnnouncementBar();
+    assert.strictEqual(barEl.style.display, 'none');
+    window.location.pathname = '/';
+    Store.applyAnnouncementBar();
+    assert.strictEqual(barEl.style.display, '');
+
+    const legacyRow = {
+      description: JSON.stringify({ announcementBarActive: true, announcementBarText: 'Legacy fallback' })
+    };
+    for (const value of [undefined, { enabled: true }, { enabled: true, text: '' },
+      { enabled: true, text: '  	 ' }, { enabled: 'true', text: 'Unconfirmed' }]) {
+      global.fetch = async (url) => ({
+        ok: true,
+        json: async () => String(url).includes('/settings')
+          ? (value === undefined ? [] : [{ key: 'announcement_bar', value }])
+          : [legacyRow]
+      });
+      await Store.syncSettingsFromSupabase();
+      assert.strictEqual(Store.getAnnouncementState(), 'disabled');
+      assert.strictEqual(barEl.style.display, 'none');
+      assert.ok(headlineEls.every(el => el.textContent === ''));
+    }
+
+    global.fetch = async (url) => ({
+      ok: String(url).includes('/categories'),
+      json: async () => [legacyRow]
+    });
+    await Store.syncSettingsFromSupabase();
+    assert.strictEqual(Store.getAnnouncementState(), 'unknown');
+    assert.strictEqual(barEl.style.display, 'none');
   });
 });

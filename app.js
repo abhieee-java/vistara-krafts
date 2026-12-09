@@ -1370,22 +1370,8 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       headerSearchBtn.style.display = '';
     }
 
-    // 4. NEWS Announcement System:
-    // Three-state guard ('unknown' | 'enabled' | 'disabled'): never show unless verified enabled on Home route.
-    const topAnnouncementBar = document.getElementById('top-announcement-bar');
-    if (topAnnouncementBar) {
-      const isHome = (active === 'home');
-      const annState = (typeof Store !== 'undefined' && typeof Store.getAnnouncementState === 'function')
-        ? Store.getAnnouncementState()
-        : 'unknown';
-      topAnnouncementBar.setAttribute('data-announcement-state', annState);
-      if (isHome && annState === 'enabled') {
-        topAnnouncementBar.classList.remove('hidden');
-        topAnnouncementBar.style.display = '';
-      } else {
-        topAnnouncementBar.classList.add('hidden');
-        topAnnouncementBar.style.display = 'none';
-      }
+    if (typeof Store !== 'undefined' && typeof Store.applyAnnouncementBar === 'function') {
+      Store.applyAnnouncementBar();
     }
   }
   window.syncAdaptiveNavigation = syncAdaptiveNavigation;
@@ -12689,12 +12675,9 @@ function renderWishlistItemCard(p) {
       drawerPhone.innerHTML = `Phone: <a href="tel:${esc(cleanPhone)}" class="text-primary font-semibold hover:underline">${esc(resolvedPhone)}</a>`;
     }
 
-    // Top Announcement Bar: Check if custom announcementBarText is published/configured
-    const rawAnnouncement = settings.announcementBarText || (typeof Store !== 'undefined' && typeof Store.getSettings === 'function' ? Store.getSettings()?.announcementBarText : null);
     const threshold = settings.freeShippingThreshold != null ? Number(settings.freeShippingThreshold) : (typeof Store !== 'undefined' && typeof Store.getSettings === 'function' ? Number(Store.getSettings()?.freeShippingThreshold || 999) : 999);
-    const annState = (typeof Store !== 'undefined' && typeof Store.getAnnouncementState === 'function') ? Store.getAnnouncementState() : 'unknown';
     if (typeof Store !== 'undefined' && typeof Store.applyAnnouncementBar === 'function') {
-      Store.applyAnnouncementBar(rawAnnouncement, annState, threshold);
+      Store.applyAnnouncementBar(threshold);
     }
 
     const defaultCourier = settings.defaultCourier || (typeof Store !== 'undefined' && typeof Store.getSettings === 'function' ? Store.getSettings()?.defaultCourier : null) || 'DTDC Express';

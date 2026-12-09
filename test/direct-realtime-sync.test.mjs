@@ -12,6 +12,7 @@ function createHarness() {
   const listeners = [];
   const events = [];
   const appliedSettingsCalls = [];
+  const headline = { textContent: '' };
 
   const barEl = {
     id: 'top-announcement-bar',
@@ -63,7 +64,7 @@ function createHarness() {
         if (id === 'top-announcement-bar') return barEl;
         return null;
       },
-      querySelectorAll() { return []; },
+      querySelectorAll(selector) { return selector === '.js-announcement-headline' ? [headline] : []; },
       addEventListener() {}
     },
     location: { hash: '#/home', pathname: '/' },
@@ -115,7 +116,7 @@ function createHarness() {
     matches.forEach(l => l.cb(payload));
   };
 
-  return { sandbox, Store, barEl, events, appliedSettingsCalls, listeners, emitDbChange };
+  return { sandbox, Store, barEl, headline, events, appliedSettingsCalls, listeners, emitDbChange };
 }
 
 test('Direct Realtime subscriptions handle settings, coupons, and orders without publish reload', () => {
@@ -288,4 +289,39 @@ test('Direct Realtime subscriptions handle settings, coupons, and orders without
     }
   });
   assert.equal(Store.getOrders().length, 1);
+});
+
+
+test('Realtime clears a visible announcement and prevents an older settings read from restoring it', async () => {
+  const { sandbox, Store, barEl, headline, emitDbChange } = createHarness();
+  const announcement = { key: 'announcement_bar', value: { enabled: true, text: 'Live message' } };
+
+  emitDbChange('settings', { eventType: 'UPDATE', new: announcement });
+  assert.equal(headline.textContent, 'Live message');
+  assert.equal(barEl.style.display, '');
+
+  let resolveSettings;
+  sandbox.fetch = async (url) => ({
+    ok: true,
+    json: () => url.includes('/settings') ? new Promise(resolve => { resolveSettings = resolve; }) : []
+  });
+
+  await Store.syncSettingsFromSupabase(); // Finish the initial settings sync from the harness.
+  emitDbChange('settings', { eventType: 'UPDATE', new: announcement });
+  const pending = Store.syncSettingsFromSupabase();
+  await Promise.resolve();
+  emitDbChange('settings', {
+    eventType: 'UPDATE', new: { key: 'announcement_bar', value: { enabled: true, text: '   ' } }
+  });
+  resolveSettings([announcement]);
+  await pending;
+
+  Store.applyAnnouncementBar();
+  assert.equal(headline.textContent, '');
+  assert.equal(barEl.style.display, 'none');
+
+  emitDbChange('settings', { eventType: 'UPDATE', new: announcement });
+  emitDbChange('settings', { eventType: 'DELETE', old: { key: 'announcement_bar' } });
+  assert.equal(headline.textContent, '');
+  assert.equal(barEl.style.display, 'none');
 });
