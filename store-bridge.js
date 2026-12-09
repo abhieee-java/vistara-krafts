@@ -3707,6 +3707,7 @@
         const key = backendConfig.supabase.anonKey;
         if (!url || !key || url.includes('xyzcompany')) return;
 
+        catalogSyncError = null;
         const endpoint = `${url}/rest/v1/products?select=id,sku,name,short_name,subtitle,brand,category,subcategory,badge,price,compare_at_price,discount,stock,in_stock,featured,is_customizable,rating,reviews_count,image,gallery,variants,specs,colors,shapes,sizes,gender,gender_affinity,gifting_tags,description,is_active,created_at,updated_at&is_active=eq.true&order=created_at.desc`;
         const res = await fetch(endpoint, {
           headers: {
@@ -3714,7 +3715,10 @@
             'Authorization': `Bearer ${key}`
           }
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          catalogSyncError = `Unable to load catalogue (${res.status})`;
+          return;
+        }
 
         lastCatalogSyncAt = Date.now();
         const liveProducts = await res.json();
@@ -3803,18 +3807,26 @@
         }
       }
       } catch (e) {
-        // Graceful offline fallback
+        catalogSyncError = (e && e.message) ? String(e.message) : 'Network error loading catalogue';
       } finally {
         catalogSyncedOnce = true;
         inFlightCatalogPromise = null;
-        Store.notify('catalog_sync_settled', { synced: true });
+        Store.notify('catalog_sync_settled', { synced: !catalogSyncError, error: catalogSyncError });
       }
     })();
     return inFlightCatalogPromise;
   }
 
   let catalogSyncedOnce = false;
+  let catalogSyncError = null;
   Store.hasCatalogSynced = () => catalogSyncedOnce;
+  Store.getCatalogSyncError = () => catalogSyncError;
+  Store.retryCatalogSync = () => {
+    catalogSyncedOnce = false;
+    catalogSyncError = null;
+    Store.notify('catalog_sync_started', {});
+    return syncFromSupabase({ force: true });
+  };
   Store.syncFromSupabase = syncFromSupabase;
 
   const IMAGE_CACHE_NAME = 'vk-product-images-v1';

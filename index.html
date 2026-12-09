@@ -2455,14 +2455,63 @@
 
   <!-- Dynamic Route Container -->
   <main id="app-view-root" class="flex-1 w-full pb-28 lg:pb-12 min-h-screen">
-    <!-- Static SEO Prerender for Bingbot & Search Indexers (Hydrated dynamically on app boot) -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-      <h1 class="font-headline-lg text-2xl min-[360px]:text-3xl sm:text-5xl text-primary font-bold tracking-tight leading-[1.14] break-words">
-        Handmade Resin Art &amp; <span class="italic text-[#9e3322] font-serif">Wedding Keepsakes</span> in Guwahati.
-      </h1>
-      <p class="font-body-lg text-xs min-[360px]:text-sm sm:text-base text-on-surface-variant max-w-xl leading-relaxed mt-3">
-        Welcome to <strong>Vistāra Krafts</strong> (@resin.art.memories). We save your wedding flowers inside clear resin keepsakes, and offer easy-to-use resin kits, silicone moulds, and colours for your craft projects.
-      </p>
+    <!-- Initial Slow-Network Storefront Loading State (Zero Full-Screen Spinner, Usable Navigation Cards) -->
+    <div id="home-loading-shell" class="w-full max-w-7xl mx-auto px-4 sm:px-8 pt-5 pb-8 sm:py-8">
+      <div class="max-w-2xl">
+        <h1 class="font-serif text-2xl min-[360px]:text-3xl sm:text-4xl text-primary font-bold tracking-tight leading-[1.15] break-words">
+          Resin Art &amp; Wedding Keepsakes
+        </h1>
+        <p class="text-xs sm:text-sm text-on-surface-variant font-medium mt-1.5">
+          Made in Guwahati, Assam
+        </p>
+      </div>
+
+      <!-- Two Side-by-Side Ivory Action Cards (Always Visible & Usable While Images/Catalogue Load) -->
+      <div class="grid grid-cols-2 gap-3 sm:gap-5 mt-5">
+        <a href="#/custom-studio" onclick="if(window.navigateTo){event.preventDefault();window.navigateTo('custom-studio');}" class="group rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] hover:border-primary/40 overflow-hidden flex flex-col shadow-2xs transition-colors">
+          <div class="w-full aspect-[4/3] bg-[#f3efe7] overflow-hidden shrink-0">
+            <img src="https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/small_flowers_03.webp" alt="Preserve Wedding Flowers" width="320" height="240" loading="eager" decoding="async" onerror="this.style.opacity='0'" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+          </div>
+          <div class="p-3 sm:p-4 flex items-center justify-between gap-1.5">
+            <span class="font-serif text-[13px] min-[360px]:text-sm sm:text-base font-bold text-primary leading-snug">Preserve Wedding Flowers</span>
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-primary/70 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </div>
+        </a>
+
+        <a href="#/catalog" onclick="if(window.navigateTo){event.preventDefault();window.navigateTo('catalog','all');}" class="group rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] hover:border-primary/40 overflow-hidden flex flex-col shadow-2xs transition-colors">
+          <div class="w-full aspect-[4/3] bg-[#f3efe7] overflow-hidden shrink-0">
+            <img src="https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/resin_bottles_set.webp" alt="Shop Resin Supplies" width="320" height="240" loading="eager" decoding="async" onerror="this.style.opacity='0'" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+          </div>
+          <div class="p-3 sm:p-4 flex items-center justify-between gap-1.5">
+            <span class="font-serif text-[13px] min-[360px]:text-sm sm:text-base font-bold text-primary leading-snug">Shop Resin Supplies</span>
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-primary/70 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </div>
+        </a>
+      </div>
+
+      <!-- Shop the Catalogue Section with Two Small Product Skeletons -->
+      <section aria-label="Shop the catalogue" class="mt-7 pt-6 border-t border-[#e4e0d8]">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="font-serif text-lg sm:text-xl font-bold text-primary tracking-tight">Shop the catalogue</h2>
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-on-surface-variant" role="status" aria-live="polite">
+            <span class="w-2 h-2 rounded-full bg-secondary animate-pulse" aria-hidden="true"></span>
+            <span>Loading products…</span>
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 sm:gap-5 mt-3.5" aria-hidden="true">
+          <div class="rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] p-2.5 sm:p-3.5 flex flex-col gap-2.5">
+            <div class="w-full aspect-square rounded-xl bg-[#f0ece3] animate-pulse"></div>
+            <div class="h-3.5 w-4/5 rounded bg-[#ebe6dc] animate-pulse"></div>
+            <div class="h-3 w-2/5 rounded bg-[#f0ece3] animate-pulse"></div>
+          </div>
+          <div class="rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] p-2.5 sm:p-3.5 flex flex-col gap-2.5">
+            <div class="w-full aspect-square rounded-xl bg-[#f0ece3] animate-pulse"></div>
+            <div class="h-3.5 w-3/4 rounded bg-[#ebe6dc] animate-pulse"></div>
+            <div class="h-3 w-1/2 rounded bg-[#f0ece3] animate-pulse"></div>
+          </div>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -3998,8 +4047,8 @@
   <script src="./cloudinary-config.js" defer></script>
   <script src="./content-moderation.js" defer></script>
   <script src="./analytics.js?v=20261106_01" defer></script>
-  <script src="./store-bridge.js?v=20261209_announcement1" defer></script>
-  <script src="./app.js?v=20261209_announcement1" defer></script>
+  <script src="./store-bridge.js?v=20261209_home1" defer></script>
+  <script src="./app.js?v=20261209_home1" defer></script>
   <script type="module" src="./src/mobile-nav-mount.tsx"></script>
 </body>
 </html>
