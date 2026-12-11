@@ -1933,7 +1933,7 @@ ${avgRating ? `
         <!-- 2. Atelier Single Strong Hero Banner (No Auto-Cycling, One Clear CTA) -->
         <section class="w-full px-3.5 sm:px-8 py-2.5 sm:py-4 bg-[#faf8f5] border-b border-[#e4e0d8]">
           <div id="atelier-hero-carousel-container" class="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-lg border border-[#e4e0d8] bg-[#0d0d12]">
-            <div class="min-h-[240px] sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
+            <div class="aspect-square sm:aspect-auto sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
               <div class="absolute inset-0 z-0">
                 <img src="${esc(Store.IMAGES.resin201)}" alt="Vistāra Krafts Clear Epoxy Resin and Silicone Moulds" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
                 <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
