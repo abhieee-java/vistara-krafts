@@ -67,6 +67,8 @@ export function normalizeStudioPiece(raw) {
     shortDescription: sanitizeText(raw.shortDescription ?? raw.short_description ?? '', 300),
     photos: sanitizePhotoList(raw.photos),
     status: raw.status === 'published' ? 'published' : 'draft',
+    basePrice: Math.max(0, Number(raw.basePrice ?? raw.base_price ?? 0) || 0),
+    priceLabel: sanitizeText(raw.priceLabel ?? raw.price_label ?? 'Quote on review', 60) || 'Quote on review',
     specFields: normalizeSpecFields(raw.specFields ?? raw.spec_fields),
     sortOrder: Number(raw.sortOrder ?? raw.sort_order ?? 0) || 0,
     createdAt: raw.createdAt || raw.created_at || new Date().toISOString(),
@@ -178,6 +180,8 @@ export class CustomStudioService {
       shortDescription: payload.shortDescription ?? payload.short_description,
       photos: payload.photos,
       status: payload.status === 'published' ? 'published' : 'draft',
+      basePrice: Math.max(0, Number(payload.basePrice ?? payload.base_price ?? 0) || 0),
+      priceLabel: sanitizeText(payload.priceLabel ?? payload.price_label ?? 'Quote on review', 60) || 'Quote on review',
       specFields: payload.specFields ?? payload.spec_fields,
       sortOrder: payload.sortOrder ?? payload.sort_order ?? 0,
       createdAt: payload.createdAt || nowIso,
@@ -197,6 +201,8 @@ export class CustomStudioService {
           shortDescription: normalized.shortDescription,
           photos: normalized.photos,
           status: normalized.status,
+          basePrice: normalized.basePrice,
+          priceLabel: normalized.priceLabel,
           specFields: normalized.specFields,
           sortOrder: normalized.sortOrder
         },
@@ -264,11 +270,33 @@ export class CustomStudioService {
     });
   }
 
-  static async submitRequest(payload = {}) {
+  static async verifySupabaseUserJwt(jwt) {
+    const token = String(jwt || '').trim();
+    if (!token) return null;
+    try {
+      const res = await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/user`, {
+        method: 'GET',
+        headers: {
+          apikey: CONFIG.SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${token}`
+        }
+      });
+      if (!res.ok) return null;
+      const user = await res.json();
+      if (!user || !user.id) return null;
+      return { id: String(user.id), email: String(user.email || '').toLowerCase() };
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  static async submitRequest(payload = {}, userJwt = '') {
     const requestType = payload.requestType === 'general' ? 'general' : 'piece';
     const customerName = sanitizeText(payload.customerName || payload.name, 80);
     const phone = String(payload.phone || '').replace(/\D/g, '').slice(-10);
     const customerEmail = sanitizeText(payload.customerEmail || payload.email || '', 120).toLowerCase();
+    const shippingAddress = sanitizeText(payload.shippingAddress || payload.address || '', 220);
+    const pincode = String(payload.pincode || '').replace(/\D/g, '').slice(0, 6);
     const notes = sanitizeText(payload.notes || payload.details || '', 1000);
     const idempotencyKey = sanitizeText(payload.idempotencyKey || '', 80) || null;
     const referencePhotos = sanitizePhotoList(payload.referencePhotos);
@@ -281,6 +309,9 @@ export class CustomStudioService {
     }
     if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
       throw new Error('Please enter a valid email address.');
+    }
+    if (pincode && !/^[1-9][0-9]{5}$/.test(pincode)) {
+      throw new Error('Please enter a valid 6-digit Indian PIN code.');
     }
 
     let pieceSnapshot = {};
@@ -318,6 +349,8 @@ export class CustomStudioService {
         category: piece.category,
         shortDescription: piece.shortDescription,
         photo: piece.photos[0] || '',
+        basePrice: Number(piece.basePrice || 0),
+        priceLabel: piece.priceLabel || 'Quote on review',
         specFields: piece.specFields
       };
     } else {
@@ -330,13 +363,23 @@ export class CustomStudioService {
         category: sanitizeText(payload.category || 'General Enquiry', 60),
         shortDescription: 'Bespoke studio commission enquiry',
         photo: '',
+        basePrice: 0,
+        priceLabel: 'Quote on review',
         specFields: []
       };
     }
 
+    const authUser = userJwt ? await this.verifySupabaseUserJwt(userJwt) : null;
     const requestId = `csr_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
     const requestNumber = `REQ-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const nowIso = new Date().toISOString();
+    const snapWithMeta = {
+      ...pieceSnapshot,
+      _customerMeta: {
+        shippingAddress,
+        pincode
+      }
+    };
 
     const record = {
       id: requestId,
@@ -344,15 +387,17 @@ export class CustomStudioService {
       idempotency_key: idempotencyKey,
       request_type: requestType,
       piece_id: requestType === 'piece' ? pieceSnapshot.id : null,
-      piece_snapshot: pieceSnapshot,
+      piece_snapshot: snapWithMeta,
       customer_name: customerName,
-      customer_email: customerEmail,
+      customer_email: customerEmail || (authUser ? authUser.email : ''),
       phone,
+      shipping_address: shippingAddress,
+      pincode,
       configured_values: configuredValues,
       notes,
       reference_photos: referencePhotos,
       status: 'new',
-      user_id: null,
+      user_id: authUser ? authUser.id : null,
       created_at: nowIso,
       updated_at: nowIso
     };
@@ -365,7 +410,13 @@ export class CustomStudioService {
       }
     }
 
-    const insertRes = await this.supaRest('custom_studio_requests', 'POST', record);
+    let insertRes = await this.supaRest('custom_studio_requests', 'POST', record);
+    if (insertRes.error && (String(insertRes.error).includes('PGRST204') || String(insertRes.error).includes('42703'))) {
+      const v1Record = { ...record };
+      delete v1Record.shipping_address;
+      delete v1Record.pincode;
+      insertRes = await this.supaRest('custom_studio_requests', 'POST', v1Record);
+    }
     if (!insertRes.error && Array.isArray(insertRes.data) && insertRes.data[0]) {
       return { request: this.normalizeRequest(insertRes.data[0]), idempotentReuse: false };
     }
@@ -439,21 +490,90 @@ export class CustomStudioService {
       } catch (_e) {}
     }
 
+    const rawSnap = row.piece_snapshot || row.pieceSnapshot || {};
+    const custMeta = rawSnap && typeof rawSnap === 'object' ? (rawSnap._customerMeta || {}) : {};
+    const quoteMeta = rawSnap && typeof rawSnap === 'object' ? (rawSnap._quoteMeta || {}) : {};
+    const rawQuotedPrice = row.quoted_price ?? row.quotedPrice ?? quoteMeta.quotedPrice ?? null;
+    const quotedPriceNum = (rawQuotedPrice !== null && rawQuotedPrice !== undefined && rawQuotedPrice !== '')
+      ? Math.max(0, Number(rawQuotedPrice) || 0)
+      : null;
+
     return {
       id: row.id,
       requestNumber: row.request_number || row.requestNumber || String(row.id || ''),
       dbRowId: row.id,
       requestType: row.request_type || row.requestType || 'piece',
-      pieceSnapshot: row.piece_snapshot || row.pieceSnapshot || {},
+      pieceId: row.piece_id || row.pieceId || rawSnap.id || null,
+      pieceSnapshot: rawSnap,
       configuredValues: row.configured_values || row.configuredValues || {},
       customerName: row.customer_name || row.customerName || '',
       customerEmail: row.customer_email || row.customerEmail || '',
       phone: row.phone || '',
+      shippingAddress: row.shipping_address ?? row.shippingAddress ?? custMeta.shippingAddress ?? '',
+      pincode: row.pincode ?? custMeta.pincode ?? '',
       notes: row.notes || '',
       referencePhotos: sanitizePhotoList(row.reference_photos ?? row.photos),
-      status: row.status || 'new',
+      quotedPrice: quotedPriceNum,
+      quoteNote: row.quote_note ?? row.quoteNote ?? quoteMeta.quoteNote ?? '',
+      quotedAt: row.quoted_at || row.quotedAt || quoteMeta.quotedAt || null,
+      orderId: row.order_id || row.orderId || quoteMeta.orderId || null,
+      orderNumber: row.order_number || row.orderNumber || quoteMeta.orderNumber || null,
+      status: quoteMeta.statusOverride || row.status || 'new',
+      userId: row.user_id || row.userId || null,
       createdAt: row.created_at || row.createdAt || new Date().toISOString()
     };
+  }
+
+  static async listCustomerRequests(userJwt = '') {
+    const authUser = await this.verifySupabaseUserJwt(userJwt);
+    if (!authUser) {
+      const err = new Error('Please sign in to view your Studio enquiries.');
+      err.statusCode = 401;
+      throw err;
+    }
+    const tableRes = await this.supaRest(
+      `custom_studio_requests?or=(user_id.eq.${encodeURIComponent(authUser.id)}${authUser.email ? `,customer_email.eq.${encodeURIComponent(authUser.email)}` : ''})&select=*&order=created_at.desc`
+    );
+    if (!tableRes.error && Array.isArray(tableRes.data)) {
+      return tableRes.data.map((r) => this.normalizeRequest(r)).filter(Boolean);
+    }
+    return [];
+  }
+
+  static async getRequestById(requestId) {
+    const cleanId = sanitizeText(requestId, 64);
+    if (!cleanId) return null;
+    const tableRes = await this.supaRest(
+      `custom_studio_requests?or=(id.eq.${encodeURIComponent(cleanId)},request_number.eq.${encodeURIComponent(cleanId)})&select=*`
+    );
+    if (!tableRes.error && Array.isArray(tableRes.data) && tableRes.data[0]) {
+      return this.normalizeRequest(tableRes.data[0]);
+    }
+    return null;
+  }
+
+  static async markRequestBooked(requestId, orderId, orderNumber) {
+    const cleanId = sanitizeText(requestId, 64);
+    if (!cleanId) return null;
+    const res = await this.supaRest(
+      `custom_studio_requests?id=eq.${encodeURIComponent(cleanId)}`,
+      'PATCH',
+      { status: 'booked', order_id: orderId, order_number: orderNumber }
+    );
+    if (res.error && (String(res.error).includes('PGRST204') || String(res.error).includes('42703') || String(res.error).includes('23514'))) {
+      const cur = await this.supaRest(`custom_studio_requests?id=eq.${encodeURIComponent(cleanId)}&select=*`);
+      const row = Array.isArray(cur.data) ? cur.data[0] : null;
+      if (row) {
+        const snap = (row.piece_snapshot && typeof row.piece_snapshot === 'object') ? { ...row.piece_snapshot } : {};
+        snap._quoteMeta = { ...(snap._quoteMeta || {}), statusOverride: 'booked', orderId, orderNumber };
+        await this.supaRest(
+          `custom_studio_requests?id=eq.${encodeURIComponent(cleanId)}`,
+          'PATCH',
+          { status: 'quoted', piece_snapshot: snap }
+        );
+      }
+    }
+    return { id: cleanId, status: 'booked', orderId, orderNumber };
   }
 
   static async listRequests(adminToken = '') {
@@ -480,19 +600,56 @@ export class CustomStudioService {
       .filter(Boolean);
   }
 
-  static async updateRequestStatus(requestId, status, adminToken = '') {
+  static async updateRequestStatus(requestId, statusOrUpdates, adminToken = '') {
     const isAdmin = await this.verifyAdminToken(adminToken);
     if (!isAdmin) {
       const err = new Error('Administrator authorization required.');
       err.statusCode = 401;
       throw err;
     }
-    const cleanStatus = ['new', 'reviewed', 'quoted', 'archived'].includes(status) ? status : 'reviewed';
-    const tableRes = await this.supaRest(
+    const updates = (statusOrUpdates && typeof statusOrUpdates === 'object')
+      ? statusOrUpdates
+      : { status: statusOrUpdates };
+
+    const cleanStatus = ['new', 'reviewed', 'quoted', 'booked', 'archived'].includes(updates.status)
+      ? updates.status
+      : (updates.quotedPrice !== undefined && Number(updates.quotedPrice) > 0 ? 'quoted' : 'reviewed');
+    const hasQuotePrice = updates.quotedPrice !== undefined && updates.quotedPrice !== null && updates.quotedPrice !== '';
+    const cleanQuotedPrice = hasQuotePrice ? Math.max(0, Number(updates.quotedPrice) || 0) : undefined;
+    const cleanQuoteNote = updates.quoteNote !== undefined ? sanitizeText(updates.quoteNote, 500) : undefined;
+
+    const patchBody = { status: cleanStatus };
+    if (cleanQuotedPrice !== undefined) {
+      patchBody.quoted_price = cleanQuotedPrice;
+      patchBody.quoted_at = new Date().toISOString();
+    }
+    if (cleanQuoteNote !== undefined) {
+      patchBody.quote_note = cleanQuoteNote;
+    }
+
+    let tableRes = await this.supaRest(
       `custom_studio_requests?id=eq.${encodeURIComponent(requestId)}`,
       'PATCH',
-      { status: cleanStatus }
+      patchBody
     );
+    if (tableRes.error && (String(tableRes.error).includes('PGRST204') || String(tableRes.error).includes('42703') || String(tableRes.error).includes('23514'))) {
+      const cur = await this.supaRest(`custom_studio_requests?id=eq.${encodeURIComponent(requestId)}&select=*`);
+      const row = Array.isArray(cur.data) ? cur.data[0] : null;
+      if (row) {
+        const snap = (row.piece_snapshot && typeof row.piece_snapshot === 'object') ? { ...row.piece_snapshot } : {};
+        snap._quoteMeta = {
+          ...(snap._quoteMeta || {}),
+          ...(cleanQuotedPrice !== undefined ? { quotedPrice: cleanQuotedPrice, quotedAt: new Date().toISOString() } : {}),
+          ...(cleanQuoteNote !== undefined ? { quoteNote: cleanQuoteNote } : {}),
+          ...(cleanStatus === 'booked' ? { statusOverride: 'booked' } : {})
+        };
+        tableRes = await this.supaRest(
+          `custom_studio_requests?id=eq.${encodeURIComponent(requestId)}`,
+          'PATCH',
+          { status: cleanStatus === 'booked' ? 'quoted' : cleanStatus, piece_snapshot: snap }
+        );
+      }
+    }
     if (!tableRes.error && Array.isArray(tableRes.data) && tableRes.data[0]) {
       return this.normalizeRequest(tableRes.data[0]);
     }

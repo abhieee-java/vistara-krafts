@@ -58,6 +58,10 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     studioRequestSubmitting: false,
     studioRequestSubmitted: null,
     studioRequestError: '',
+    studioRequestPhotos: [],
+    studioPhotoUploading: false,
+    myStudioRequests: [],
+    checkoutStudioRequest: null,
     customBuilder: {
       step: 1,
       productType: 'block',
@@ -3656,6 +3660,16 @@ ${avgRating ? `
           AppState.selectedStudioPieceId = AppState.studioPieces[0].id;
         }
       }
+      if (Store && typeof Store.fetchMyStudioRequests === 'function') {
+        Store.fetchMyStudioRequests().then((reqs) => {
+          if (Array.isArray(reqs)) {
+            AppState.myStudioRequests = reqs;
+            if (AppState.currentRoute === 'custom-studio') {
+              renderActiveView({ preserveScroll: true });
+            }
+          }
+        }).catch(() => {});
+      }
     } catch (err) {
       AppState.studioError = (err && err.message) ? String(err.message) : 'Unable to load Custom Studio pieces.';
     } finally {
@@ -3699,12 +3713,120 @@ ${avgRating ? `
     AppState.studioRequestModalOpen = true;
     AppState.studioRequestError = '';
     AppState.studioRequestSubmitted = null;
+    AppState.studioRequestPhotos = [];
+    AppState.studioPhotoUploading = false;
     AppState.studioRequestIdemKey = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
       ? `sreq_${crypto.randomUUID()}`
       : `sreq_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
     if (AppState.currentRoute === 'custom-studio') {
       renderActiveView({ preserveScroll: true });
     }
+  };
+
+  function getStudioPrefillUser() {
+    const auth = (Store && typeof Store.getAuthSession === 'function' && Store.getAuthSession()) || {};
+    const profile = (Store && typeof Store.getPatronProfile === 'function' && Store.getPatronProfile()) || {};
+    const draft = (Store && typeof Store.getCheckoutDraft === 'function' && Store.getCheckoutDraft()) || {};
+    const addr = (auth.address || profile.defaultAddress || profile.address || draft.address || '').trim();
+    const pinMatch = addr.match(/\b([1-9][0-9]{5})\b/);
+    const pin = (auth.pincode || profile.pincode || draft.pincode || (pinMatch ? pinMatch[1] : '') || '').trim();
+    const rawName = (auth.name && auth.name !== 'Vistāra Studio Guest' ? auth.name : '') ||
+                    (profile.name && profile.name !== 'Vistāra Studio Guest' ? profile.name : '') ||
+                    draft.name || '';
+    const phone = (auth.phone || profile.phone || draft.phone || '').replace(/\D/g, '').slice(-10);
+    const email = (auth.email || profile.email || '').trim();
+    const isSignedIn = Boolean(Store && typeof Store.isAuthenticated === 'function' && Store.isAuthenticated());
+    return { name: rawName, phone, email, address: addr, pincode: pin, isSignedIn };
+  }
+
+  function compressStudioFileToWebp(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read selected file.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Unsupported image format.'));
+        img.onload = () => {
+          const maxDim = 1080;
+          let w = img.width || 800;
+          let h = img.height || 800;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/webp', 0.82);
+          resolve(dataUrl);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  window.handleStudioPhotoFiles = async function (ev) {
+    const files = Array.from(ev?.target?.files || []).slice(0, 4 - (AppState.studioRequestPhotos?.length || 0));
+    if (!files.length) return;
+    AppState.studioPhotoUploading = true;
+    const statusEl = document.getElementById('studio-upload-status');
+    if (statusEl) statusEl.textContent = 'Uploading photo(s)...';
+    try {
+      for (const f of files) {
+        const webpData = await compressStudioFileToWebp(f);
+        if (Store && typeof Store.uploadStudioReferencePhoto === 'function') {
+          const url = await Store.uploadStudioReferencePhoto(webpData);
+          AppState.studioRequestPhotos = [...(AppState.studioRequestPhotos || []), url].slice(0, 4);
+        }
+      }
+    } catch (err) {
+      showStudioFormError((err && err.message) ? String(err.message) : 'Photo upload failed.');
+    } finally {
+      AppState.studioPhotoUploading = false;
+      const strip = document.getElementById('studio-photo-preview-strip');
+      if (strip) {
+        strip.innerHTML = (AppState.studioRequestPhotos || []).map((u, idx) => `
+          <div class="relative w-12 h-12 rounded-lg overflow-hidden border border-[#e4e0d8] shrink-0">
+            <img src="${esc(u)}" alt="Ref ${idx + 1}" class="w-full h-full object-cover">
+            <button type="button" onclick="window.removeStudioRequestPhoto(${idx})" aria-label="Remove photo" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-black/75 text-white text-[10px] flex items-center justify-center cursor-pointer">×</button>
+          </div>
+        `).join('');
+      }
+      if (statusEl) statusEl.textContent = (AppState.studioRequestPhotos?.length || 0) >= 4 ? 'Max 4 photos attached' : 'Add reference photos (optional)';
+      if (ev?.target) ev.target.value = '';
+    }
+  };
+
+  window.removeStudioRequestPhoto = function (idx) {
+    AppState.studioRequestPhotos = (AppState.studioRequestPhotos || []).filter((_, i) => i !== idx);
+    const strip = document.getElementById('studio-photo-preview-strip');
+    if (strip) {
+      strip.innerHTML = AppState.studioRequestPhotos.map((u, i) => `
+        <div class="relative w-12 h-12 rounded-lg overflow-hidden border border-[#e4e0d8] shrink-0">
+          <img src="${esc(u)}" alt="Ref ${i + 1}" class="w-full h-full object-cover">
+          <button type="button" onclick="window.removeStudioRequestPhoto(${i})" aria-label="Remove photo" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-black/75 text-white text-[10px] flex items-center justify-center cursor-pointer">×</button>
+        </div>
+      `).join('');
+    }
+  };
+
+  window.openStudioCheckout = function (requestIdOrObj) {
+    const req = (requestIdOrObj && typeof requestIdOrObj === 'object')
+      ? requestIdOrObj
+      : (AppState.studioRequestSubmitted && AppState.studioRequestSubmitted.id === requestIdOrObj
+          ? AppState.studioRequestSubmitted
+          : (AppState.myStudioRequests || []).find(r => r.id === requestIdOrObj || r.requestNumber === requestIdOrObj));
+    if (!req) {
+      window.showToast('Enquiry Not Found', 'Please refresh Custom Studio and try again.');
+      return;
+    }
+    AppState.studioRequestModalOpen = false;
+    AppState.checkoutMode = 'custom_studio';
+    AppState.checkoutStudioRequest = req;
+    window.openCheckoutModal({ mode: 'custom_studio', studioRequest: req });
   };
 
   window.closeStudioRequestModal = function () {
@@ -3730,12 +3852,18 @@ ${avgRating ? `
   window.submitStudioEnquiryForm = async function (ev) {
     if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
     if (AppState.studioRequestSubmitting) return;
+    if (AppState.studioPhotoUploading) {
+      showStudioFormError('Uploading reference photo(s)... please wait a second and submit.');
+      return;
+    }
 
     const form = document.getElementById('studio-request-form');
     if (!form) return;
     const customerName = String(form.querySelector('#studio-req-name')?.value || '').trim();
     const phone = String(form.querySelector('#studio-req-phone')?.value || '').replace(/\D/g, '').slice(-10);
     const customerEmail = String(form.querySelector('#studio-req-email')?.value || '').trim();
+    const shippingAddress = String(form.querySelector('#studio-req-address')?.value || '').trim();
+    const pincode = String(form.querySelector('#studio-req-pincode')?.value || '').replace(/\D/g, '').slice(0, 6);
     const notes = String(form.querySelector('#studio-req-notes')?.value || '').trim();
     const mode = AppState.studioRequestMode === 'general' ? 'general' : 'piece';
 
@@ -3745,6 +3873,10 @@ ${avgRating ? `
     }
     if (!phone || phone.length !== 10) {
       showStudioFormError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (pincode && !/^[1-9][0-9]{5}$/.test(pincode)) {
+      showStudioFormError('Please enter a valid 6-digit Indian PIN code.');
       return;
     }
 
@@ -3785,13 +3917,21 @@ ${avgRating ? `
         customerName,
         phone,
         customerEmail,
+        shippingAddress,
+        pincode,
         configuredValues,
         notes,
+        referencePhotos: Array.isArray(AppState.studioRequestPhotos) ? AppState.studioRequestPhotos : [],
         category: mode === 'general' ? (form.querySelector('#studio-req-category')?.value || 'General Enquiry') : (piece?.category || ''),
         idempotencyKey: AppState.studioRequestIdemKey
       };
       const res = await Store.submitStudioRequest(payload);
-      AppState.studioRequestSubmitted = res.request || { requestNumber: 'REQ-SUBMITTED', pieceSnapshot: piece || {} };
+      const savedReq = res.request || { requestNumber: 'REQ-SUBMITTED', pieceSnapshot: piece || {} };
+      AppState.studioRequestSubmitted = savedReq;
+      AppState.myStudioRequests = [savedReq, ...(AppState.myStudioRequests || []).filter(r => r.id !== savedReq.id)];
+      if (Store && typeof Store.saveCheckoutDraft === 'function') {
+        Store.saveCheckoutDraft({ name: customerName, phone, address: shippingAddress, pincode });
+      }
       AppState.studioRequestIdemKey = '';
     } catch (err) {
       AppState.studioRequestError = (err && err.message) ? String(err.message) : 'Failed to submit enquiry. Please retry.';
@@ -3808,122 +3948,205 @@ ${avgRating ? `
     const mode = AppState.studioRequestMode === 'general' ? 'general' : 'piece';
     const submitted = AppState.studioRequestSubmitted;
     const piece = selectedPiece || null;
+    const prefill = getStudioPrefillUser();
+    const submittedPrice = submitted
+      ? (Number(submitted.quotedPrice || 0) > 0 ? Number(submitted.quotedPrice) : Number(submitted.pieceSnapshot?.basePrice || 0))
+      : 0;
+    const modalTitle = submitted
+      ? 'Enquiry Saved'
+      : mode === 'general'
+      ? 'Send a General Enquiry'
+      : (piece ? `Request: ${piece.title}` : 'Request Custom Piece');
 
     return `
-      <div id="custom-studio-request-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4" onclick="if(event.target===this)window.closeStudioRequestModal()">
-        <div class="bg-[#faf8f5] border border-[#e4e0d8] rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-          <div class="px-5 py-4 bg-white border-b border-[#e4e0d8] flex items-center justify-between gap-2">
-            <div>
+      <div id="custom-studio-request-modal" class="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4" onclick="if(event.target===this)window.closeStudioRequestModal()">
+        <div class="bg-[#faf8f5] border border-[#e4e0d8] rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+          <div class="px-4 py-3 bg-white border-b border-[#e4e0d8] flex items-center justify-between gap-2 shrink-0">
+            <div class="min-w-0">
               <span class="text-[10px] font-bold uppercase tracking-wider text-[#9e3322] block">Custom Studio Enquiry</span>
-              <h2 class="font-serif text-lg font-bold text-primary leading-tight">
-                ${submitted
-                  ? 'Request Received'
-                  : mode === 'general'
-                  ? 'Send a General Enquiry'
-                  : esc(piece ? `Request: ${piece.title}` : 'Request Custom Piece')}
-              </h2>
+              <h2 class="font-serif text-base sm:text-lg font-bold text-primary leading-tight truncate">${esc(modalTitle)}</h2>
             </div>
-            <button type="button" onclick="window.closeStudioRequestModal()" aria-label="Close request form" class="w-9 h-9 rounded-xl bg-surface-container-low hover:bg-surface-container text-primary flex items-center justify-center cursor-pointer">
+            <button type="button" onclick="window.closeStudioRequestModal()" aria-label="Close request form" class="w-8 h-8 rounded-xl bg-surface-container-low hover:bg-surface-container text-primary flex items-center justify-center cursor-pointer shrink-0">
               <span class="material-symbols-outlined text-lg" aria-hidden="true">close</span>
             </button>
           </div>
 
           ${submitted ? `
-            <div class="p-5 sm:p-6 space-y-4 text-center overflow-y-auto">
-              <div class="w-12 h-12 rounded-2xl bg-[#f0f7f3] border border-[#266b4e]/25 text-[#266b4e] flex items-center justify-center mx-auto">
-                <span class="material-symbols-outlined text-2xl" aria-hidden="true">check_circle</span>
+            <div class="p-4 space-y-3 overflow-y-auto flex-1">
+              <div class="flex items-center gap-3 p-3 rounded-2xl bg-[#f0f7f3] border border-[#266b4e]/25">
+                <span class="material-symbols-outlined text-2xl text-[#266b4e] shrink-0" aria-hidden="true">check_circle</span>
+                <div class="min-w-0">
+                  <p class="font-mono text-xs font-bold text-[#9e3322]">#${esc(submitted.requestNumber || '')}</p>
+                  <h3 class="font-serif text-base font-bold text-primary leading-snug">Thank you! Your details are saved.</h3>
+                </div>
               </div>
-              <div class="space-y-1">
-                <p class="font-mono text-xs font-bold text-[#9e3322]">#${esc(submitted.requestNumber || '')}</p>
-                <h3 class="font-serif text-xl font-bold text-primary">Thank you! Our studio will review your request.</h3>
-                <p class="text-xs text-on-surface-variant leading-relaxed">
-                  We have saved your specifications and will reach out with timeline &amp; custom pricing before booking your slot.
-                </p>
+
+              <!-- Uploaded Customer & Specification Summary -->
+              <div class="p-3 rounded-2xl bg-white border border-[#e4e0d8] space-y-2 text-xs">
+                <div class="flex items-center justify-between border-b border-[#f0ece3] pb-1.5">
+                  <span class="font-bold text-primary">${esc(submitted.customerName || '')}</span>
+                  <span class="font-mono text-on-surface-variant">${esc(submitted.phone || '')}</span>
+                </div>
+                ${submitted.customerEmail ? `<p class="text-[11px] text-on-surface-variant">${esc(submitted.customerEmail)}</p>` : ''}
+                ${submitted.shippingAddress ? `<p class="text-[11px] text-primary/90">${esc(submitted.shippingAddress)}${submitted.pincode ? ` - ${esc(submitted.pincode)}` : ''}</p>` : ''}
+                ${Object.keys(submitted.configuredValues || {}).length > 0 ? `
+                  <div class="flex flex-wrap gap-1.5 pt-1">
+                    ${Object.entries(submitted.configuredValues).map(([k, v]) => `
+                      <span class="px-2 py-0.5 rounded-lg bg-[#faf8f5] border border-[#e4e0d8] text-[11px]">
+                        <strong class="text-on-surface-variant font-medium">${esc(k)}:</strong> ${esc(v)}
+                      </span>
+                    `).join('')}
+                  </div>
+                ` : ''}
+                ${submitted.notes ? `<p class="text-[11px] text-on-surface-variant bg-[#faf8f5] p-2 rounded-xl">${esc(submitted.notes)}</p>` : ''}
+                ${Array.isArray(submitted.referencePhotos) && submitted.referencePhotos.length > 0 ? `
+                  <div class="flex items-center gap-1.5 pt-1 overflow-x-auto">
+                    ${submitted.referencePhotos.map((u, idx) => `<img src="${esc(u)}" alt="Uploaded ${idx + 1}" class="w-12 h-12 rounded-lg object-cover border border-[#e4e0d8] shrink-0">`).join('')}
+                  </div>
+                ` : ''}
               </div>
-              <button type="button" onclick="window.closeStudioRequestModal()" class="w-full min-h-[44px] rounded-xl bg-primary text-white text-xs font-bold cursor-pointer">
+
+              ${submittedPrice > 0 ? `
+                <div class="p-3 rounded-2xl bg-white border border-[#cda851]/45 flex items-center justify-between gap-3">
+                  <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#9e3322] block">Studio Price</span>
+                    <span class="font-spec-numeral text-lg font-bold text-primary">${formatINR(submittedPrice)}</span>
+                    <span class="text-[10px] text-on-surface-variant block">${submittedPrice >= 999 ? 'Free delivery included' : '+ ₹99 shipping at checkout'}</span>
+                  </div>
+                  <button type="button" id="studio-proceed-checkout-btn" onclick="window.openStudioCheckout('${esc(submitted.id)}')" class="min-h-[42px] px-4 rounded-xl bg-[#9e3322] hover:opacity-95 text-white text-xs font-bold shadow-sm cursor-pointer shrink-0">
+                    Proceed to Checkout • ${formatINR(submittedPrice)}
+                  </button>
+                </div>
+              ` : `
+                <div class="p-3 rounded-xl bg-white border border-[#e4e0d8] text-[11px] text-on-surface-variant">
+                  Our Guwahati studio team will review your request and set your custom quote price — once quoted, Checkout appears here &amp; under <strong>Custom Studio</strong>.
+                </div>
+              `}
+            </div>
+            <div class="px-4 py-3 bg-white border-t border-[#e4e0d8] shrink-0">
+              <button type="button" onclick="window.closeStudioRequestModal()" class="w-full min-h-[42px] rounded-xl bg-primary text-white text-xs font-bold cursor-pointer">
                 Back to Custom Studio
               </button>
             </div>
           ` : `
-            <form id="studio-request-form" novalidate onsubmit="window.submitStudioEnquiryForm(event)" class="p-4 sm:p-5 space-y-3.5 overflow-y-auto">
-              ${mode === 'piece' && piece ? `
-                <div class="flex items-center gap-3 p-3 rounded-2xl bg-white border border-[#e4e0d8]">
-                  ${piece.photos && piece.photos[0]
-                    ? `<img src="${esc(piece.photos[0])}" alt="${esc(piece.title)}" class="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#e4e0d8]">`
-                    : `<div class="w-14 h-14 rounded-xl bg-[#f3efe7] shrink-0"></div>`}
-                  <div class="min-w-0">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#9e3322]">${esc(piece.category)}</span>
-                    <p class="font-serif font-bold text-sm text-primary truncate">${esc(piece.title)}</p>
-                    ${piece.shortDescription ? `<p class="text-[11px] text-on-surface-variant line-clamp-1">${esc(piece.shortDescription)}</p>` : ''}
+            <form id="studio-request-form" novalidate onsubmit="window.submitStudioEnquiryForm(event)" class="flex-1 flex flex-col min-h-0">
+              <div class="p-3.5 space-y-2.5 overflow-y-auto flex-1">
+                ${mode === 'piece' && piece ? `
+                  <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-white border border-[#e4e0d8]">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      ${piece.photos && piece.photos[0]
+                        ? `<img src="${esc(piece.photos[0])}" alt="${esc(piece.title)}" class="w-11 h-11 rounded-lg object-cover shrink-0 border border-[#e4e0d8]">`
+                        : `<div class="w-11 h-11 rounded-lg bg-[#f3efe7] shrink-0"></div>`}
+                      <div class="min-w-0">
+                        <p class="font-serif font-bold text-sm text-primary truncate">${esc(piece.title)}</p>
+                        <p class="text-[10.5px] text-on-surface-variant truncate">${esc(piece.category)}</p>
+                      </div>
+                    </div>
+                    ${Number(piece.basePrice || 0) > 0
+                      ? `<span class="font-spec-numeral text-xs font-bold text-[#9e3322] shrink-0">${formatINR(piece.basePrice)}</span>`
+                      : `<span class="text-[10px] font-semibold text-on-surface-variant shrink-0">Quote</span>`}
+                  </div>
+                ` : ''}
+
+                <div id="studio-req-error" class="${AppState.studioRequestError ? '' : 'hidden '}p-2.5 rounded-xl bg-[#fff1f2] border border-[#fecdd3] text-xs font-semibold text-[#9e3322]">
+                  ${esc(AppState.studioRequestError || '')}
+                </div>
+
+                ${mode === 'piece' && piece && Array.isArray(piece.specFields) && piece.specFields.length > 0 ? `
+                  <div class="space-y-2 p-2.5 rounded-xl bg-white border border-[#e4e0d8]">
+                    ${piece.specFields.map(f => `
+                      <div>
+                        <label for="studio-spec-${esc(f.id)}" class="block text-[11px] font-semibold text-primary mb-0.5">
+                          ${esc(f.label)}${f.required ? ' <span class="text-[#9e3322]">*</span>' : ''}
+                        </label>
+                        ${f.type === 'select' && Array.isArray(f.options) && f.options.length > 0 ? `
+                          <select id="studio-spec-${esc(f.id)}" data-studio-spec-id="${esc(f.id)}" class="w-full h-9 px-2.5 rounded-lg bg-[#faf8f5] border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                            <option value="">Select ${esc(f.label)}</option>
+                            ${f.options.map(opt => `<option value="${esc(opt)}">${esc(opt)}</option>`).join('')}
+                          </select>
+                        ` : f.type === 'textarea' ? `
+                          <textarea id="studio-spec-${esc(f.id)}" data-studio-spec-id="${esc(f.id)}" rows="2" placeholder="${esc((f.placeholder || f.label).slice(0, 38))}" class="w-full p-2 rounded-lg bg-[#faf8f5] border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary"></textarea>
+                        ` : `
+                          <input id="studio-spec-${esc(f.id)}" data-studio-spec-id="${esc(f.id)}" type="text" placeholder="${esc((f.placeholder || f.label).slice(0, 38))}" class="w-full h-9 px-2.5 rounded-lg bg-[#faf8f5] border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                        `}
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+
+                ${mode === 'general' ? `
+                  <div>
+                    <label for="studio-req-category" class="block text-[11px] font-semibold text-primary mb-0.5">Category</label>
+                    <select id="studio-req-category" class="w-full h-9 px-2.5 rounded-lg bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                      <option value="Varmala Frames">Wedding Garland / Varmala Preservation</option>
+                      <option value="Baby Keepsakes">Baby Keepsakes</option>
+                      <option value="Custom Commissions">Bespoke Resin Gift / Decor</option>
+                      <option value="General Enquiry">General Consultation</option>
+                    </select>
+                  </div>
+                ` : ''}
+
+                <!-- Prefilled Customer Contact & Address (matches Checkout) -->
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label for="studio-req-name" class="block text-[11px] font-semibold text-primary mb-0.5">Name <span class="text-[#9e3322]">*</span></label>
+                    <input id="studio-req-name" type="text" value="${esc(prefill.name)}" placeholder="Full name" class="w-full h-9 px-2.5 rounded-lg bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                  </div>
+                  <div>
+                    <label for="studio-req-phone" class="block text-[11px] font-semibold text-primary mb-0.5">WhatsApp / Phone <span class="text-[#9e3322]">*</span></label>
+                    <input id="studio-req-phone" type="tel" inputmode="numeric" value="${esc(prefill.phone)}" placeholder="10-digit mobile" class="w-full h-9 px-2.5 rounded-lg bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
                   </div>
                 </div>
-              ` : ''}
 
-              <div id="studio-req-error" class="${AppState.studioRequestError ? '' : 'hidden '}p-3 rounded-xl bg-[#fff1f2] border border-[#fecdd3] text-xs font-semibold text-[#9e3322]">
-                ${esc(AppState.studioRequestError || '')}
-              </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div class="col-span-2">
+                    <label for="studio-req-address" class="block text-[11px] font-semibold text-primary mb-0.5">Delivery Address</label>
+                    <input id="studio-req-address" type="text" value="${esc(prefill.address)}" placeholder="House, street, city" class="w-full h-9 px-2.5 rounded-lg bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                  </div>
+                  <div>
+                    <label for="studio-req-pincode" class="block text-[11px] font-semibold text-primary mb-0.5">PIN Code</label>
+                    <input id="studio-req-pincode" type="text" inputmode="numeric" maxlength="6" value="${esc(prefill.pincode)}" placeholder="6-digit PIN" class="w-full h-9 px-2.5 rounded-lg bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                  </div>
+                </div>
 
-              ${mode === 'piece' && piece && Array.isArray(piece.specFields) && piece.specFields.length > 0 ? `
-                <div class="space-y-3 p-3.5 rounded-2xl bg-white border border-[#e4e0d8]">
-                  <p class="text-[11px] font-bold uppercase tracking-wider text-primary">Piece Specifications</p>
-                  ${piece.specFields.map(f => `
-                    <div>
-                      <label for="studio-spec-${esc(f.id)}" class="block text-xs font-semibold text-primary mb-1">
-                        ${esc(f.label)}${f.required ? ' <span class="text-[#9e3322]">*</span>' : ''}
-                      </label>
-                      ${f.type === 'select' && Array.isArray(f.options) && f.options.length > 0 ? `
-                        <select id="studio-spec-${esc(f.id)}" data-studio-spec-id="${esc(f.id)}" ${f.required ? 'required' : ''} class="w-full h-11 px-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
-                          <option value="">Select ${esc(f.label)}</option>
-                          ${f.options.map(opt => `<option value="${esc(opt)}">${esc(opt)}</option>`).join('')}
-                        </select>
-                      ` : f.type === 'textarea' ? `
-                        <textarea id="studio-spec-${esc(f.id)}" data-studio-spec-id="${esc(f.id)}" rows="2" ${f.required ? 'required' : ''} placeholder="${esc(f.placeholder || '')}" class="w-full p-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary"></textarea>
-                      ` : `
-                        <input id="studio-spec-${esc(f.id)}" data-studio-spec-id="${esc(f.id)}" type="text" ${f.required ? 'required' : ''} placeholder="${esc(f.placeholder || '')}" class="w-full h-11 px-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
-                      `}
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label for="studio-req-email" class="block text-[11px] font-semibold text-primary mb-0.5">Email</label>
+                    <input id="studio-req-email" type="email" value="${esc(prefill.email)}" placeholder="you@email.com" class="w-full h-9 px-2.5 rounded-lg bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-primary mb-0.5">Reference Photos</label>
+                    <label class="w-full h-9 px-2.5 rounded-lg bg-white border border-dashed border-[#cda851] text-[11px] font-semibold text-primary flex items-center justify-center gap-1 cursor-pointer hover:bg-[#faf8f5]">
+                      <span class="material-symbols-outlined text-sm text-[#9e3322]" aria-hidden="true">add_photo_alternate</span>
+                      <span id="studio-upload-status" class="truncate">Upload images</span>
+                      <input id="studio-req-photos-input" type="file" accept="image/*" multiple class="hidden" onchange="window.handleStudioPhotoFiles(event)">
+                    </label>
+                  </div>
+                </div>
+
+                <div id="studio-photo-preview-strip" class="flex items-center gap-2 overflow-x-auto empty:hidden">
+                  ${(AppState.studioRequestPhotos || []).map((u, idx) => `
+                    <div class="relative w-12 h-12 rounded-lg overflow-hidden border border-[#e4e0d8] shrink-0">
+                      <img src="${esc(u)}" alt="Ref ${idx + 1}" class="w-full h-full object-cover">
+                      <button type="button" onclick="window.removeStudioRequestPhoto(${idx})" aria-label="Remove photo" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-black/75 text-white text-[10px] flex items-center justify-center cursor-pointer">×</button>
                     </div>
                   `).join('')}
                 </div>
-              ` : ''}
 
-              ${mode === 'general' ? `
                 <div>
-                  <label for="studio-req-category" class="block text-xs font-semibold text-primary mb-1">What are you interested in?</label>
-                  <select id="studio-req-category" class="w-full h-11 px-3 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
-                    <option value="Varmala Frames">Wedding Garland / Varmala Preservation</option>
-                    <option value="Baby Keepsakes">Baby Keepsakes</option>
-                    <option value="Custom Commissions">Bespoke Resin Gift / Decor</option>
-                    <option value="General Enquiry">Other / General Consultation</option>
-                  </select>
-                </div>
-              ` : ''}
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label for="studio-req-name" class="block text-xs font-semibold text-primary mb-1">Your Name <span class="text-[#9e3322]">*</span></label>
-                  <input id="studio-req-name" type="text" required placeholder="e.g. Ananya Das" class="w-full h-11 px-3 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
-                </div>
-                <div>
-                  <label for="studio-req-phone" class="block text-xs font-semibold text-primary mb-1">WhatsApp / Phone <span class="text-[#9e3322]">*</span></label>
-                  <input id="studio-req-phone" type="tel" required inputmode="numeric" placeholder="10-digit mobile number" class="w-full h-11 px-3 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                  <label for="studio-req-notes" class="block text-[11px] font-semibold text-primary mb-0.5">
+                    ${mode === 'general' ? 'Describe your custom keepsake <span class="text-[#9e3322]">*</span>' : 'Notes (optional)'}
+                  </label>
+                  <textarea id="studio-req-notes" rows="2" placeholder="Event date, colours or special notes..." class="w-full p-2 rounded-lg bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary"></textarea>
                 </div>
               </div>
 
-              <div>
-                <label for="studio-req-email" class="block text-xs font-semibold text-primary mb-1">Email (optional)</label>
-                <input id="studio-req-email" type="email" placeholder="you@example.com" class="w-full h-11 px-3 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+              <!-- Sticky Always-Visible Submit Footer -->
+              <div class="px-4 py-3 bg-white border-t border-[#e4e0d8] shrink-0">
+                <button id="studio-req-submit-btn" type="submit" ${AppState.studioRequestSubmitting ? 'disabled' : ''} class="w-full min-h-[44px] rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95 disabled:opacity-60">
+                  ${AppState.studioRequestSubmitting ? 'Submitting Enquiry...' : 'Submit Studio Enquiry'}
+                </button>
               </div>
-
-              <div>
-                <label for="studio-req-notes" class="block text-xs font-semibold text-primary mb-1">
-                  ${mode === 'general' ? 'Describe your custom keepsake <span class="text-[#9e3322]">*</span>' : 'Additional notes (dates, colours, flower condition)'}
-                </label>
-                <textarea id="studio-req-notes" rows="2" ${mode === 'general' ? 'required' : ''} placeholder="Tell us your preferred size, event date, or any special instructions..." class="w-full p-3 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary"></textarea>
-              </div>
-
-              <button id="studio-req-submit-btn" type="submit" ${AppState.studioRequestSubmitting ? 'disabled' : ''} class="w-full min-h-[46px] rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95 disabled:opacity-60">
-                ${AppState.studioRequestSubmitting ? 'Submitting Enquiry...' : 'Submit Studio Enquiry'}
-              </button>
             </form>
           `}
         </div>
@@ -4010,13 +4233,13 @@ ${avgRating ? `
                       ${photo
                         ? `<img src="${esc(photo)}" alt="${esc(piece.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">`
                         : `<div class="w-full h-full flex items-center justify-center text-[11px] font-medium text-on-surface-variant">Vistāra Studio</div>`}
-                      <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-xs border border-[#e4e0d8] text-[9.5px] font-bold text-primary">
-                        ${esc(piece.category)}
-                      </span>
                     </div>
                     <div class="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-2 bg-white">
                       <div>
                         <h2 class="font-serif font-bold text-sm sm:text-base text-primary leading-snug line-clamp-2">${esc(piece.title)}</h2>
+                        ${Number(piece.basePrice || 0) > 0
+                          ? `<p class="font-spec-numeral text-xs font-bold text-[#9e3322] mt-0.5">${formatINR(piece.basePrice)} <span class="font-sans font-normal text-[10px] text-on-surface-variant">${esc(piece.priceLabel || '')}</span></p>`
+                          : ''}
                         ${piece.shortDescription ? `<p class="text-[11px] text-on-surface-variant line-clamp-2 mt-1 leading-snug">${esc(piece.shortDescription)}</p>` : ''}
                       </div>
                       <button type="button" onclick="event.stopPropagation(); window.selectStudioPiece('${esc(piece.id)}', true)" class="w-full min-h-[36px] px-3 py-1.5 rounded-xl bg-[#faf8f5] hover:bg-primary hover:text-white border border-[#e4e0d8] text-primary text-[11px] font-bold transition-colors cursor-pointer">
@@ -4051,6 +4274,39 @@ ${avgRating ? `
             </div>
           </div>
         </section>
+
+        ${Array.isArray(AppState.myStudioRequests) && AppState.myStudioRequests.length > 0 ? `
+          <section aria-label="Your studio enquiries" class="rounded-2xl bg-white border border-[#e4e0d8] p-4 space-y-2.5 shadow-2xs">
+            <h2 class="font-serif text-base font-bold text-primary">Your Studio Enquiries &amp; Quotes</h2>
+            <div class="space-y-2">
+              ${AppState.myStudioRequests.slice(0, 5).map(r => {
+                const effPrice = Number(r.quotedPrice || 0) > 0 ? Number(r.quotedPrice) : Number(r.pieceSnapshot?.basePrice || 0);
+                const isBooked = r.status === 'booked' && r.orderNumber;
+                return `
+                  <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0 space-y-0.5">
+                      <div class="flex items-center gap-2">
+                        <span class="font-mono font-bold text-[#9e3322]">#${esc(r.requestNumber || '')}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white border border-[#e4e0d8] text-primary">${esc(r.status || 'new')}</span>
+                      </div>
+                      <p class="font-serif font-bold text-sm text-primary truncate">${esc(r.pieceSnapshot?.title || 'Custom Studio Enquiry')}</p>
+                      ${r.quoteNote ? `<p class="text-[11px] text-on-surface-variant">${esc(r.quoteNote)}</p>` : ''}
+                    </div>
+                    ${isBooked ? `
+                      <button type="button" onclick="window.navigateTo('orders')" class="min-h-[38px] px-3.5 rounded-xl bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer">
+                        View Order #${esc(r.orderNumber)}
+                      </button>
+                    ` : effPrice > 0 ? `
+                      <button type="button" onclick="window.openStudioCheckout('${esc(r.id)}')" class="min-h-[38px] px-3.5 rounded-xl bg-[#9e3322] text-white text-xs font-bold shrink-0 cursor-pointer">
+                        Checkout • ${formatINR(effPrice)}
+                      </button>
+                    ` : `<span class="text-[11px] font-medium text-on-surface-variant shrink-0">Awaiting Studio Quote</span>`}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        ` : ''}
 
         <!-- Bottom Request Actions Bar -->
         <div class="sticky bottom-24 lg:bottom-6 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-[#e4e0d8] p-3 shadow-lg flex items-center gap-2.5">
@@ -12148,15 +12404,42 @@ function renderWishlistItemCard(p) {
       Store.verifyCheckoutProducts().catch(() => {});
     }
 
-    const isBuyNow = (opts && opts.mode === 'buy_now') || (AppState.checkoutMode === 'buy_now' && Boolean(AppState.buyNowItem));
-    if (!isBuyNow) {
+    const isStudioCheckout = (opts && opts.mode === 'custom_studio') || (AppState.checkoutMode === 'custom_studio' && Boolean(AppState.checkoutStudioRequest));
+    const studioReq = isStudioCheckout ? ((opts && opts.studioRequest) || AppState.checkoutStudioRequest) : null;
+    const isBuyNow = !isStudioCheckout && ((opts && opts.mode === 'buy_now') || (AppState.checkoutMode === 'buy_now' && Boolean(AppState.buyNowItem)));
+    if (isStudioCheckout && studioReq) {
+      AppState.checkoutMode = 'custom_studio';
+      AppState.checkoutStudioRequest = studioReq;
+      AppState.buyNowItem = null;
+    } else if (!isBuyNow) {
       AppState.checkoutMode = 'cart';
       AppState.buyNowItem = null;
+      AppState.checkoutStudioRequest = null;
     }
 
-    const summary = isBuyNow
-      ? Store.getCartSummary([AppState.buyNowItem])
-      : Store.getCartSummary();
+    let summary;
+    if (isStudioCheckout && studioReq) {
+      const studioUnitPrice = Math.max(0, Number(studioReq.quotedPrice || 0) > 0 ? Number(studioReq.quotedPrice) : Number(studioReq.pieceSnapshot?.basePrice || 0));
+      const shippingFee = studioUnitPrice >= 999 ? 0 : 99;
+      summary = {
+        itemsCount: 1,
+        subtotal: studioUnitPrice,
+        discount: 0,
+        shippingFee,
+        payable: studioUnitPrice + shippingFee,
+        hasOutOfStock: false,
+        cart: [{
+          productId: studioReq.pieceId || `studio_${studioReq.id}`,
+          name: studioReq.pieceSnapshot?.title || 'Custom Studio Commission',
+          qty: 1,
+          price: studioUnitPrice
+        }]
+      };
+    } else {
+      summary = isBuyNow
+        ? Store.getCartSummary([AppState.buyNowItem])
+        : Store.getCartSummary();
+    }
 
     if (summary.itemsCount === 0) {
       window.showToast(isBuyNow ? 'Item Unavailable for Instant Checkout' : 'Your Bag is Empty');
@@ -12191,11 +12474,12 @@ function renderWishlistItemCard(p) {
     clearCheckoutFieldError('chk-pincode', 'chk-pincode-err');
 
     // 1. Authoritative Account Section Address takes strict priority over any stale cached draft
-    const accountAddr = (auth.address || profile.defaultAddress || profile.address || '').trim();
-    const accountPin = (auth.pincode || profile.pincode || '').trim();
+    const accountAddr = (auth.address || profile.defaultAddress || profile.address || (studioReq && studioReq.shippingAddress) || '').trim();
+    const accountPin = (auth.pincode || profile.pincode || (studioReq && studioReq.pincode) || '').trim();
     const accountName = (auth.name && auth.name !== 'Vistāra Studio Guest' ? auth.name : '') || 
-                        (profile.name && profile.name !== 'Vistāra Studio Guest' ? profile.name : '');
-    const accountPhone = (auth.phone || profile.phone || '').trim();
+                        (profile.name && profile.name !== 'Vistāra Studio Guest' ? profile.name : '') ||
+                        (studioReq && studioReq.customerName) || '';
+    const accountPhone = (auth.phone || profile.phone || (studioReq && studioReq.phone) || '').trim();
 
     // If account has an address saved in the account section, it strictly takes precedence over any draft cache
     const resolvedAddr = accountAddr || draft.address || '';
@@ -12248,10 +12532,12 @@ function renderWishlistItemCard(p) {
     const titleEl = document.getElementById('checkout-modal-title');
     const subtitleEl = document.getElementById('checkout-modal-subtitle');
     if (titleEl) {
-      titleEl.textContent = isBuyNow ? 'Instant Checkout' : 'Confirm delivery';
+      titleEl.textContent = isStudioCheckout ? 'Custom Studio Checkout' : isBuyNow ? 'Instant Checkout' : 'Confirm delivery';
     }
     if (subtitleEl) {
-      subtitleEl.textContent = isBuyNow ? 'Review shipping address for this single piece' : 'Check your address before paying';
+      subtitleEl.textContent = isStudioCheckout
+        ? `${studioReq?.pieceSnapshot?.title || 'Custom Commission'} (${studioReq?.requestNumber || ''})`
+        : isBuyNow ? 'Review shipping address for this single piece' : 'Check your address before paying';
     }
     const amountEl = document.getElementById('checkout-modal-payable');
     if (amountEl) amountEl.textContent = formatINR(summary.payable);
@@ -12260,7 +12546,9 @@ function renderWishlistItemCard(p) {
     const itemsCountEl = document.getElementById('checkout-modal-items-count');
     if (itemsCountEl) {
       const shipLabel = summary.shippingFee > 0 ? `Shipping ${formatINR(summary.shippingFee)}` : 'Shipping Free';
-      itemsCountEl.textContent = isBuyNow
+      itemsCountEl.textContent = isStudioCheckout
+        ? `1 Custom Piece • ${shipLabel}`
+        : isBuyNow
         ? `1 item (Instant Buy) • ${shipLabel}`
         : `${summary.itemsCount} ${summary.itemsCount === 1 ? 'item' : 'items'} • ${shipLabel}`;
     }
@@ -12423,16 +12711,23 @@ function renderWishlistItemCard(p) {
 
     // Persist draft and prepare payload
     persistCurrentCheckoutDraft();
-    const isBuyNow = AppState.checkoutMode === 'buy_now' && Boolean(AppState.buyNowItem);
+    const isStudioCheckout = AppState.checkoutMode === 'custom_studio' && Boolean(AppState.checkoutStudioRequest);
+    const studioReq = isStudioCheckout ? AppState.checkoutStudioRequest : null;
+    const isBuyNow = !isStudioCheckout && AppState.checkoutMode === 'buy_now' && Boolean(AppState.buyNowItem);
     const payload = {
       name,
       phone,
+      email: (auth && auth.email) || (studioReq && studioReq.customerEmail) || profile.email || '',
       address,
       pincode,
       paymentMethod,
       giftWrap,
       isBuyNow,
-      buyNowItem: isBuyNow ? AppState.buyNowItem : null
+      buyNowItem: isBuyNow ? AppState.buyNowItem : null,
+      studioRequestId: studioReq ? studioReq.id : null,
+      pieceId: studioReq ? studioReq.pieceId : null,
+      pieceTitle: studioReq ? (studioReq.pieceSnapshot?.title || 'Custom Studio Commission') : null,
+      studioPrice: studioReq ? (Number(studioReq.quotedPrice || 0) > 0 ? Number(studioReq.quotedPrice) : Number(studioReq.pieceSnapshot?.basePrice || 0)) : 0
     };
     lastCheckoutSubmissionPayload = payload;
 
@@ -12485,6 +12780,7 @@ function renderWishlistItemCard(p) {
       if (res.success) {
         AppState.checkoutMode = 'cart';
         AppState.buyNowItem = null;
+        AppState.checkoutStudioRequest = null;
         if (modal) modal.classList.add('hidden');
         if (procModal) procModal.classList.add('hidden');
         if (typeof window.closeModalById === 'function') {

@@ -2071,17 +2071,29 @@
     async placeOrderAsync(checkoutDetails = {}) {
       const isTestEnv = (typeof global !== 'undefined' && global.__VK_TEST_ENV__) ||
                         (typeof window !== 'undefined' && window.__VK_TEST_ENV__);
-      const isBuyNow = Boolean(checkoutDetails.isBuyNow && (checkoutDetails.buyNowItem || Array.isArray(checkoutDetails.items)));
+      const isStudioCheckout = Boolean(checkoutDetails.studioRequestId);
+      const isBuyNow = !isStudioCheckout && Boolean(checkoutDetails.isBuyNow && (checkoutDetails.buyNowItem || Array.isArray(checkoutDetails.items)));
       const itemsList = isBuyNow ? (checkoutDetails.buyNowItem ? [checkoutDetails.buyNowItem] : checkoutDetails.items) : null;
-      if (!isTestEnv && typeof this.verifyCheckoutProducts === 'function') {
+      if (!isStudioCheckout && !isTestEnv && typeof this.verifyCheckoutProducts === 'function') {
         const targetItems = itemsList || this.getCart() || [];
         try { await this.verifyCheckoutProducts(targetItems.map(i => i.productId || i.id)); } catch (_) {}
       }
-      const summary = this.getCartSummary(itemsList);
+      const summary = isStudioCheckout
+        ? {
+            itemsCount: 1,
+            couponCode: '',
+            cart: [{
+              productId: checkoutDetails.pieceId || `studio_${checkoutDetails.studioRequestId}`,
+              name: checkoutDetails.pieceTitle || 'Custom Studio Commission',
+              qty: 1,
+              price: Number(checkoutDetails.studioPrice || 0)
+            }]
+          }
+        : this.getCartSummary(itemsList);
       if (summary.itemsCount === 0) {
         return { success: false, message: isBuyNow ? 'Item unavailable for Instant Checkout.' : 'Your Studio Bag is empty.' };
       }
-      const outOfStockItem = summary.cart.find(i => {
+      const outOfStockItem = isStudioCheckout ? null : summary.cart.find(i => {
         const prod = this.getProductById(i.productId);
         return prod && prod.inStock === false;
       });
@@ -2146,6 +2158,7 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               idempotencyKey: this._checkoutIdempotencyKey,
+              studioRequestId: checkoutDetails.studioRequestId || null,
               userId: (authSession && (authSession.userId || authSession.id)) || null,
               name: customerName,
               phone: customerPhone,
@@ -2859,9 +2872,15 @@
       const announcementRevision = announcementRealtimeRevision;
       global.__VK_SETTINGS_SYNC_PROMISE = (async () => {
         try {
+          const preCat = (typeof window !== 'undefined' && window.__VK_EARLY_PREFETCH?.settingsPayload) ? window.__VK_EARLY_PREFETCH.settingsPayload : null;
+          const preSet = (typeof window !== 'undefined' && window.__VK_EARLY_PREFETCH?.settings) ? window.__VK_EARLY_PREFETCH.settings : null;
+          if (typeof window !== 'undefined' && window.__VK_EARLY_PREFETCH) {
+            window.__VK_EARLY_PREFETCH.settingsPayload = null;
+            window.__VK_EARLY_PREFETCH.settings = null;
+          }
           const [catRes, setRes] = await Promise.allSettled([
-            fetch(url + '/rest/v1/categories?id=eq.store_settings_payload&select=*', { headers }).then(r => r.ok ? r.json() : null),
-            fetch(url + '/rest/v1/settings?select=*', { headers }).then(r => r.ok ? r.json() : null)
+            preCat || fetch(url + '/rest/v1/categories?id=eq.store_settings_payload&select=*', { headers }).then(r => r.ok ? r.json() : null),
+            preSet || fetch(url + '/rest/v1/settings?select=*', { headers }).then(r => r.ok ? r.json() : null)
           ]);
 
           let catPayload = null;
@@ -3698,9 +3717,19 @@
     },
 
     async submitStudioRequest(payload = {}) {
+      const headers = { 'Content-Type': 'application/json' };
+      try {
+        const client = window.VistaraSupabase && typeof window.VistaraSupabase.getClient === 'function'
+          ? window.VistaraSupabase.getClient() : null;
+        if (client?.auth?.getSession) {
+          const { data } = await client.auth.getSession();
+          const jwt = data?.session?.access_token || '';
+          if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
+        }
+      } catch (_e) {}
       const res = await fetch('/api/custom-studio/requests', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
@@ -3708,6 +3737,37 @@
         throw new Error((data && data.error) || `Unable to submit request (${res.status})`);
       }
       return data;
+    },
+
+    async fetchMyStudioRequests() {
+      const headers = { 'Content-Type': 'application/json' };
+      try {
+        const client = window.VistaraSupabase && typeof window.VistaraSupabase.getClient === 'function'
+          ? window.VistaraSupabase.getClient() : null;
+        if (client?.auth?.getSession) {
+          const { data } = await client.auth.getSession();
+          const jwt = data?.session?.access_token || '';
+          if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
+        }
+      } catch (_e) {}
+      if (!headers['Authorization']) return [];
+      const res = await fetch('/api/custom-studio/requests?mine=1', { method: 'GET', headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data || data.success !== true) return [];
+      return Array.isArray(data.requests) ? data.requests : [];
+    },
+
+    async uploadStudioReferencePhoto(dataUrl) {
+      const res = await fetch('/api/custom-studio/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataUrl })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data || !data.success || !data.url) {
+        throw new Error((data && data.error) || `Photo upload failed (${res.status})`);
+      }
+      return data.url;
     },
 
     notify(event, data) {
@@ -3734,19 +3794,26 @@
 
         catalogSyncError = null;
         const endpoint = `${url}/rest/v1/products?select=id,sku,name,short_name,subtitle,brand,category,subcategory,badge,price,compare_at_price,discount,stock,in_stock,featured,is_customizable,rating,reviews_count,image,gallery,variants,specs,colors,shapes,sizes,gender,gender_affinity,gifting_tags,description,is_active,created_at,updated_at&is_active=eq.true&order=created_at.desc`;
-        const res = await fetch(endpoint, {
-          headers: {
-            'apikey': key,
-            'Authorization': `Bearer ${key}`
-          }
-        });
-        if (!res.ok) {
-          catalogSyncError = `Unable to load catalogue (${res.status})`;
-          return;
+        let liveProducts = null;
+        if (typeof window !== 'undefined' && window.__VK_EARLY_PREFETCH?.products) {
+          const pre = window.__VK_EARLY_PREFETCH.products;
+          window.__VK_EARLY_PREFETCH.products = null;
+          try { liveProducts = await pre; } catch (_e) { liveProducts = null; }
         }
-
+        if (!Array.isArray(liveProducts)) {
+          const res = await fetch(endpoint, {
+            headers: {
+              'apikey': key,
+              'Authorization': `Bearer ${key}`
+            }
+          });
+          if (!res.ok) {
+            catalogSyncError = `Unable to load catalogue (${res.status})`;
+            return;
+          }
+          liveProducts = await res.json();
+        }
         lastCatalogSyncAt = Date.now();
-        const liveProducts = await res.json();
       if (Array.isArray(liveProducts)) {
         const normalized = liveProducts.map(row => {
           const parseField = (val, fallback) => {

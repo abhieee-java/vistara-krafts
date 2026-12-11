@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { EmailService } from './email-service.js';
 import { PriceCalculator } from './price-calculator.js';
 import { razorpayService } from './razorpay-service.js';
+import { CustomStudioService } from './custom-studio-service.js';
 
 // In-memory persistent storage for server sessions & offline mock compatibility
 const inMemoryOrders = new Map();
@@ -113,7 +114,8 @@ export class OrderService {
       giftWrap = true,
       notes = '',
       paymentMethod = 'UPI / Razorpay',
-      idempotencyKey = null
+      idempotencyKey = null,
+      studioRequestId = null
     } = payload;
 
     // 1. Validate customer input and sanitize (OWASP XSS & buffer cap)
@@ -141,9 +143,72 @@ export class OrderService {
     }
 
     // 2. Run suspension check and authoritative server price calculation in parallel
+    let customStudioReq = null;
+    const calcPromise = studioRequestId
+      ? (async () => {
+          const req = await CustomStudioService.getRequestById(studioRequestId);
+          if (!req) {
+            throw new Error('Custom Studio enquiry record not found.');
+          }
+          if (req.status === 'booked') {
+            throw new Error('This Custom Studio enquiry has already been paid and booked.');
+          }
+          customStudioReq = req;
+          let authPrice = (req.quotedPrice !== null && req.quotedPrice !== undefined && Number(req.quotedPrice) > 0)
+            ? Number(req.quotedPrice)
+            : 0;
+          if (authPrice <= 0 && req.pieceId && req.pieceId !== 'general') {
+            const pieces = await CustomStudioService.listPieces({ includeDrafts: false });
+            const matched = pieces.find((p) => p.id === req.pieceId);
+            if (matched && Number(matched.basePrice) > 0) {
+              authPrice = Number(matched.basePrice);
+            }
+          }
+          if (authPrice <= 0 && Number(req.pieceSnapshot?.basePrice) > 0) {
+            authPrice = Number(req.pieceSnapshot.basePrice);
+          }
+          if (authPrice <= 0) {
+            throw new Error('This custom enquiry has not been quoted yet. Please wait for our studio team to set the price.');
+          }
+          const subtotal = Math.round(authPrice);
+          const shippingFee = subtotal >= CONFIG.FREE_SHIPPING_THRESHOLD ? 0 : CONFIG.STANDARD_SHIPPING_FEE;
+          const total = subtotal + shippingFee;
+          return {
+            subtotal,
+            couponDiscount: 0,
+            couponCode: '',
+            shippingFee,
+            gstAmount: 0,
+            total,
+            amountPaise: Math.round(total * 100),
+            itemsCount: 1,
+            couponValidation: null,
+            items: [{
+              productId: req.pieceId || `studio_${req.id}`,
+              id: req.pieceId || `studio_${req.id}`,
+              name: req.pieceSnapshot?.title || 'Custom Studio Commission',
+              title: req.pieceSnapshot?.title || 'Custom Studio Commission',
+              category: 'keepsakes',
+              image: (req.referencePhotos && req.referencePhotos[0]) || req.pieceSnapshot?.photo || '',
+              quantity: 1,
+              unitPrice: subtotal,
+              lineTotal: subtotal,
+              customDetails: {
+                studioRequestId: req.id,
+                requestNumber: req.requestNumber,
+                configuredValues: req.configuredValues || {},
+                notes: req.notes || '',
+                referencePhotos: req.referencePhotos || [],
+                quoteNote: req.quoteNote || ''
+              }
+            }]
+          };
+        })()
+      : PriceCalculator.calculateAuthoritativeOrder({ items, couponCode });
+
     const [isBlocked, calc] = await Promise.all([
       (customerEmail || userId) ? this.checkIfCustomerBlocked(customerEmail, userId) : Promise.resolve(false),
-      PriceCalculator.calculateAuthoritativeOrder({ items, couponCode })
+      calcPromise
     ]);
 
     if (isBlocked) {
@@ -283,6 +348,7 @@ export class OrderService {
       courier: null,
       tracking_number: '',
       razorpay_order_id: rzpOrder.id,
+      custom_studio_request_id: customStudioReq ? customStudioReq.id : null,
       notes: cleanNotes ? `${cleanNotes} | RZP:${rzpOrder.id}` : `RZP:${rzpOrder.id}`,
       created_at: nowIso,
       updated_at: nowIso
@@ -293,11 +359,14 @@ export class OrderService {
     let supaInsert = await this.supabaseRequest('orders', 'POST', orderRecord);
     if (supaInsert && supaInsert.error) {
       const errStr = String(supaInsert.error);
-      // Graceful fallback ONLY if schema migration adding razorpay_order_id/idempotency_key is not yet applied
-      if (errStr.includes('razorpay_order_id') || errStr.includes('idempotency_key') || errStr.includes('PGRST204') || errStr.includes('42703')) {
+      // Graceful fallback ONLY if schema migration adding v2 columns is not yet applied
+      if (errStr.includes('custom_studio_request_id') || errStr.includes('razorpay_order_id') || errStr.includes('idempotency_key') || errStr.includes('PGRST204') || errStr.includes('42703')) {
         const legacyRecord = { ...orderRecord };
-        delete legacyRecord.razorpay_order_id;
-        delete legacyRecord.idempotency_key;
+        delete legacyRecord.custom_studio_request_id;
+        if (errStr.includes('razorpay_order_id') || errStr.includes('idempotency_key')) {
+          delete legacyRecord.razorpay_order_id;
+          delete legacyRecord.idempotency_key;
+        }
         supaInsert = await this.supabaseRequest('orders', 'POST', legacyRecord);
       }
     }
@@ -477,6 +546,15 @@ export class OrderService {
     inMemoryOrders.set(updatedOrder.order_number, updatedOrder);
     inMemoryOrders.set(updatedOrder.id, updatedOrder);
     inMemoryOrders.set(razorpay_order_id, updatedOrder);
+
+    const linkedStudioReqId = updatedOrder.custom_studio_request_id ||
+      (Array.isArray(updatedOrder.items) && updatedOrder.items[0]?.customDetails?.studioRequestId) ||
+      null;
+    if (linkedStudioReqId) {
+      try {
+        await CustomStudioService.markRequestBooked(linkedStudioReqId, updatedOrder.id, updatedOrder.order_number);
+      } catch (_studioBookErr) {}
+    }
 
     if (!reconData.already_paid) {
       try {

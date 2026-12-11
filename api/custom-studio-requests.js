@@ -28,19 +28,32 @@ export default async function handler(req, res) {
     const token = getAdminToken(req);
 
     if (method === 'GET') {
+      const mine = req.query?.mine === '1' || req.query?.mine === 'true';
+      if (mine) {
+        const auth = req.headers['authorization'] || req.headers['Authorization'] || '';
+        const jwt = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+        const requests = await CustomStudioService.listCustomerRequests(jwt);
+        return res.status(200).json({ success: true, requests });
+      }
       const requests = await CustomStudioService.listRequests(token);
       return res.status(200).json({ success: true, requests });
     }
 
     if (method === 'POST') {
       const body = parseBody(req);
-      const result = await CustomStudioService.submitRequest(body);
+      const auth = req.headers['authorization'] || req.headers['Authorization'] || '';
+      const jwt = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+      const result = await CustomStudioService.submitRequest(body, jwt);
       return res.status(200).json({ success: true, ...result });
     }
 
     if (method === 'PATCH') {
       const body = parseBody(req);
-      const updated = await CustomStudioService.updateRequestStatus(body.id, body.status, token);
+      const updated = await CustomStudioService.updateRequestStatus(
+        body.id,
+        { status: body.status, quotedPrice: body.quotedPrice, quoteNote: body.quoteNote },
+        token
+      );
       return res.status(200).json({ success: true, request: updated });
     }
 
