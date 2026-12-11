@@ -10,6 +10,18 @@ function createMockStudioDb() {
 
   const origRest = CustomStudioService.supaRest;
   const origVerify = CustomStudioService.verifyAdminToken;
+  const origFetch = globalThis.fetch;
+
+  globalThis.fetch = async (url, init) => {
+    const u = String(url || '');
+    if (u.includes('/rest/v1/rpc/admin_upsert_studio_piece') || u.includes('/rest/v1/rpc/admin_get_studio_')) {
+      return new Response(JSON.stringify({ code: 'PGRST202', message: 'mocked not found for fallback test' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    return origFetch(url, init);
+  };
 
   CustomStudioService.verifyAdminToken = async (token) => token === 'valid_admin_token';
 
@@ -50,6 +62,7 @@ function createMockStudioDb() {
     restore() {
       CustomStudioService.supaRest = origRest;
       CustomStudioService.verifyAdminToken = origVerify;
+      globalThis.fetch = origFetch;
     }
   };
 }
