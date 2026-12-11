@@ -9,6 +9,8 @@ import submitReviewHandler from '../api/submit-review.js';
 import sendWelcomeEmailHandler from '../api/send-welcome-email.js';
 import sendVerificationOtpHandler from '../api/send-verification-otp.js';
 import verifyEmailOtpHandler from '../api/verify-email-otp.js';
+import customStudioPiecesHandler from '../api/custom-studio-pieces.js';
+import customStudioRequestsHandler from '../api/custom-studio-requests.js';
 import { invokeNodeHandler, syncWorkerEnv } from './node-adapter.js';
 
 globalThis.__CF_WORKER__ = true;
@@ -24,7 +26,9 @@ const API_ROUTES = new Map([
   ['/api/submit-review', submitReviewHandler],
   ['/api/send-welcome-email', sendWelcomeEmailHandler],
   ['/api/send-verification-otp', sendVerificationOtpHandler],
-  ['/api/verify-email-otp', verifyEmailOtpHandler]
+  ['/api/verify-email-otp', verifyEmailOtpHandler],
+  ['/api/custom-studio/pieces', customStudioPiecesHandler],
+  ['/api/custom-studio/requests', customStudioRequestsHandler]
 ]);
 
 const DEFAULT_SUPABASE_URL = 'https://niamxrskqhjvzwxomxrx.supabase.co';
