@@ -141,10 +141,26 @@ function MobileLiquidGlassNav() {
 
   const handleTabChange = useCallback((id: string) => {
     const nextId = id as StorefrontTabId;
+    const rawHash = (window.location.hash || "").toLowerCase();
+    const isAlreadyOnExactRoute =
+      (nextId === "home" && (rawHash === "" || rawHash === "#" || rawHash === "#/" || rawHash === "#/home")) ||
+      (nextId === "catalog" && rawHash.startsWith("#/catalog")) ||
+      (nextId === "orders" && (rawHash.startsWith("#/orders") || rawHash.startsWith("#/account"))) ||
+      (nextId === "cart" && (rawHash.startsWith("#/cart") || rawHash.startsWith("#/checkout")));
+
     setActiveTab(nextId);
+
+    // Never reload/reset the current page when tapping or double-tapping the already-active tab
+    if (isAlreadyOnExactRoute) {
+      if (window.scrollY > 24) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
+
     if (typeof window.navigateTo === "function") {
       if (nextId === "catalog") {
-        window.navigateTo("catalog", "all");
+        window.navigateTo("catalog");
       } else {
         window.navigateTo(nextId);
       }

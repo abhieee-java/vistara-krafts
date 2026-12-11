@@ -46,6 +46,18 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     quizStep: 0,
     quizAnswers: {},
     quizCompleted: false,
+    studioPieces: [],
+    studioCategory: 'all',
+    studioLoading: false,
+    studioLoadedOnce: false,
+    studioError: null,
+    selectedStudioPieceId: '',
+    studioRequestModalOpen: false,
+    studioRequestMode: 'piece',
+    studioRequestIdemKey: '',
+    studioRequestSubmitting: false,
+    studioRequestSubmitted: null,
+    studioRequestError: '',
     customBuilder: {
       step: 1,
       productType: 'block',
@@ -1022,6 +1034,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
 
   // Route Navigation
   window.navigateTo = function (route, param = null) {
+    const currentHash = window.location.hash || '#/';
     if (AppState.currentRoute === 'catalog' && route === 'product') {
       captureCatalogHistoryPlace(param);
       try {
@@ -1031,7 +1044,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
           sessionStorage.removeItem('vk_catalog_scrollY');
         }
       } catch (_e) {}
-    } else if (route === 'catalog') {
+    } else if (route === 'catalog' && AppState.currentRoute !== 'catalog' && param !== null) {
       clearCatalogHistoryPlace();
       try {
         window.scrollTo(0, 0);
@@ -1060,14 +1073,30 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       AppState.confirmedOrderId = String(param).replace(/^#/, '').trim();
       targetHash = `#/order-confirmed/${encodeURIComponent(AppState.confirmedOrderId)}`;
     } else if (route === 'catalog') {
-      const normalizedCat = typeof normalizeCatalogCategory === 'function'
-        ? normalizeCatalogCategory(param || 'all')
-        : (param || 'all');
-      AppState.catalogCategory = normalizedCat;
-      AppState.catalogVisibleCount = 8;
-      targetHash = normalizedCat && normalizedCat !== 'all'
-        ? '#/catalog?category=' + encodeURIComponent(normalizedCat)
-        : '#/catalog';
+      if (param !== null) {
+        const normalizedCat = typeof normalizeCatalogCategory === 'function'
+          ? normalizeCatalogCategory(param || 'all')
+          : (param || 'all');
+        AppState.catalogCategory = normalizedCat;
+        AppState.catalogVisibleCount = 8;
+        targetHash = normalizedCat && normalizedCat !== 'all'
+          ? '#/catalog?category=' + encodeURIComponent(normalizedCat)
+          : '#/catalog';
+      } else {
+        targetHash = (AppState.catalogCategory && AppState.catalogCategory !== 'all')
+          ? '#/catalog?category=' + encodeURIComponent(AppState.catalogCategory)
+          : '#/catalog';
+      }
+    }
+
+    // Never re-render from scratch if user taps/double-taps the exact active route
+    const isSameHome = route === 'home' && AppState.currentRoute === 'home' && (currentHash === '#/' || currentHash === '#/home' || currentHash === '#');
+    const isSameExactRoute = isSameHome || (AppState.currentRoute === route && currentHash === targetHash && (route !== 'product' || param === AppState.currentProductId));
+    if (isSameExactRoute) {
+      if (typeof window.scrollTo === 'function' && window.scrollY > 24) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
     }
 
     if (window.location.hash !== targetHash) {
@@ -1199,6 +1228,9 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       }
     } else {
       AppState.currentRoute = route;
+      if (route === 'custom-studio' && !AppState.studioLoadedOnce && !AppState.studioLoading && typeof window.loadCustomStudioPieces === 'function') {
+        window.loadCustomStudioPieces();
+      }
       if (route === 'order-confirmed') {
         AppState.confirmedOrderId = param || '';
         AppState.orderReconcilePending = Boolean(queryParams && queryParams.reconciling === '1');
@@ -3605,7 +3637,438 @@ ${avgRating ? `
   // =========================================================================
   // 5. CUSTOM MEMORY PRESERVATION GUIDED FLOW (1-QUESTION-AT-A-TIME JOURNEY)
   // =========================================================================
+  window.loadCustomStudioPieces = async function (force = false) {
+    if (AppState.studioLoading && !force) return;
+    AppState.studioLoading = true;
+    AppState.studioError = null;
+    if (AppState.currentRoute === 'custom-studio') {
+      renderActiveView({ preserveScroll: true });
+    }
+    try {
+      if (Store && typeof Store.fetchStudioPieces === 'function') {
+        const list = await Store.fetchStudioPieces();
+        AppState.studioPieces = Array.isArray(list) ? list : [];
+        if (AppState.selectedStudioPieceId && !AppState.studioPieces.some(p => p.id === AppState.selectedStudioPieceId)) {
+          AppState.selectedStudioPieceId = '';
+        }
+        if (!AppState.selectedStudioPieceId && AppState.studioPieces.length > 0) {
+          AppState.selectedStudioPieceId = AppState.studioPieces[0].id;
+        }
+      }
+    } catch (err) {
+      AppState.studioError = (err && err.message) ? String(err.message) : 'Unable to load Custom Studio pieces.';
+    } finally {
+      AppState.studioLoading = false;
+      AppState.studioLoadedOnce = true;
+      if (AppState.currentRoute === 'custom-studio') {
+        renderActiveView({ preserveScroll: true });
+      }
+    }
+  };
+
+  window.setStudioCategory = function (cat) {
+    AppState.studioCategory = cat || 'all';
+    if (AppState.currentRoute === 'custom-studio') {
+      renderActiveView({ preserveScroll: true });
+    }
+  };
+
+  window.selectStudioPiece = function (pieceId, openRequestModal = false) {
+    if (AppState.selectedStudioPieceId !== pieceId) {
+      AppState.selectedStudioPieceId = pieceId || '';
+      AppState.studioRequestIdemKey = '';
+      AppState.studioRequestSubmitted = null;
+      AppState.studioRequestError = '';
+    }
+    if (openRequestModal) {
+      window.openStudioRequestModal('piece', pieceId);
+      return;
+    }
+    if (AppState.currentRoute === 'custom-studio') {
+      renderActiveView({ preserveScroll: true });
+    }
+  };
+
+  window.openStudioRequestModal = function (mode = 'piece', pieceId = null) {
+    const resolvedPieceId = pieceId || AppState.selectedStudioPieceId || (AppState.studioPieces[0] && AppState.studioPieces[0].id) || '';
+    if (mode === 'piece' && resolvedPieceId) {
+      AppState.selectedStudioPieceId = resolvedPieceId;
+    }
+    AppState.studioRequestMode = mode === 'general' ? 'general' : 'piece';
+    AppState.studioRequestModalOpen = true;
+    AppState.studioRequestError = '';
+    AppState.studioRequestSubmitted = null;
+    AppState.studioRequestIdemKey = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+      ? `sreq_${crypto.randomUUID()}`
+      : `sreq_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+    if (AppState.currentRoute === 'custom-studio') {
+      renderActiveView({ preserveScroll: true });
+    }
+  };
+
+  window.closeStudioRequestModal = function () {
+    AppState.studioRequestModalOpen = false;
+    AppState.studioRequestError = '';
+    if (AppState.currentRoute === 'custom-studio') {
+      renderActiveView({ preserveScroll: true });
+    }
+  };
+
+  function showStudioFormError(msg) {
+    AppState.studioRequestError = msg;
+    const errEl = document.getElementById('studio-req-error');
+    if (errEl) {
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+      errEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else {
+      renderActiveView({ preserveScroll: true });
+    }
+  }
+
+  window.submitStudioEnquiryForm = async function (ev) {
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (AppState.studioRequestSubmitting) return;
+
+    const form = document.getElementById('studio-request-form');
+    if (!form) return;
+    const customerName = String(form.querySelector('#studio-req-name')?.value || '').trim();
+    const phone = String(form.querySelector('#studio-req-phone')?.value || '').replace(/\D/g, '').slice(-10);
+    const customerEmail = String(form.querySelector('#studio-req-email')?.value || '').trim();
+    const notes = String(form.querySelector('#studio-req-notes')?.value || '').trim();
+    const mode = AppState.studioRequestMode === 'general' ? 'general' : 'piece';
+
+    if (!customerName || customerName.length < 2) {
+      showStudioFormError('Please enter your name (minimum 2 characters).');
+      return;
+    }
+    if (!phone || phone.length !== 10) {
+      showStudioFormError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    const piece = AppState.studioPieces.find(p => p.id === AppState.selectedStudioPieceId) || null;
+    const configuredValues = {};
+    if (mode === 'piece' && piece && Array.isArray(piece.specFields)) {
+      for (const f of piece.specFields) {
+        const el = form.querySelector(`[data-studio-spec-id="${f.id}"]`);
+        const val = String(el ? el.value : '').trim();
+        if (f.required && !val) {
+          showStudioFormError(`Please provide "${f.label}".`);
+          return;
+        }
+        if (val) configuredValues[f.id] = val;
+      }
+    } else if (mode === 'general' && (!notes || notes.length < 5)) {
+      showStudioFormError('Please describe the custom piece or keepsake you want.');
+      return;
+    }
+
+    if (!AppState.studioRequestIdemKey) {
+      AppState.studioRequestIdemKey = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+        ? `sreq_${crypto.randomUUID()}`
+        : `sreq_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+    }
+
+    AppState.studioRequestSubmitting = true;
+    AppState.studioRequestError = '';
+    const errEl = document.getElementById('studio-req-error');
+    if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+    const btn = document.getElementById('studio-req-submit-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+
+    try {
+      const payload = {
+        requestType: mode,
+        pieceId: mode === 'piece' && piece ? piece.id : null,
+        customerName,
+        phone,
+        customerEmail,
+        configuredValues,
+        notes,
+        category: mode === 'general' ? (form.querySelector('#studio-req-category')?.value || 'General Enquiry') : (piece?.category || ''),
+        idempotencyKey: AppState.studioRequestIdemKey
+      };
+      const res = await Store.submitStudioRequest(payload);
+      AppState.studioRequestSubmitted = res.request || { requestNumber: 'REQ-SUBMITTED', pieceSnapshot: piece || {} };
+      AppState.studioRequestIdemKey = '';
+    } catch (err) {
+      AppState.studioRequestError = (err && err.message) ? String(err.message) : 'Failed to submit enquiry. Please retry.';
+    } finally {
+      AppState.studioRequestSubmitting = false;
+      if (AppState.currentRoute === 'custom-studio') {
+        renderActiveView({ preserveScroll: true });
+      }
+    }
+  };
+
+  function renderStudioRequestModalHtml(selectedPiece) {
+    if (!AppState.studioRequestModalOpen) return '';
+    const mode = AppState.studioRequestMode === 'general' ? 'general' : 'piece';
+    const submitted = AppState.studioRequestSubmitted;
+    const piece = selectedPiece || null;
+
+    return `
+      <div id="custom-studio-request-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4" onclick="if(event.target===this)window.closeStudioRequestModal()">
+        <div class="bg-[#faf8f5] border border-[#e4e0d8] rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+          <div class="px-5 py-4 bg-white border-b border-[#e4e0d8] flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#9e3322] block">Custom Studio Enquiry</span>
+              <h2 class="font-serif text-lg font-bold text-primary leading-tight">
+                ${submitted
+                  ? 'Request Received'
+                  : mode === 'general'
+                  ? 'Send a General Enquiry'
+                  : esc(piece ? `Request: ${piece.title}` : 'Request Custom Piece')}
+              </h2>
+            </div>
+            <button type="button" onclick="window.closeStudioRequestModal()" aria-label="Close request form" class="w-9 h-9 rounded-xl bg-surface-container-low hover:bg-surface-container text-primary flex items-center justify-center cursor-pointer">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">close</span>
+            </button>
+          </div>
+
+          ${submitted ? `
+            <div class="p-5 sm:p-6 space-y-4 text-center overflow-y-auto">
+              <div class="w-12 h-12 rounded-2xl bg-[#f0f7f3] border border-[#266b4e]/25 text-[#266b4e] flex items-center justify-center mx-auto">
+                <span class="material-symbols-outlined text-2xl" aria-hidden="true">check_circle</span>
+              </div>
+              <div class="space-y-1">
+                <p class="font-mono text-xs font-bold text-[#9e3322]">#${esc(submitted.requestNumber || '')}</p>
+                <h3 class="font-serif text-xl font-bold text-primary">Thank you! Our studio will review your request.</h3>
+                <p class="text-xs text-on-surface-variant leading-relaxed">
+                  We have saved your specifications and will reach out with timeline &amp; custom pricing before booking your slot.
+                </p>
+              </div>
+              <button type="button" onclick="window.closeStudioRequestModal()" class="w-full min-h-[44px] rounded-xl bg-primary text-white text-xs font-bold cursor-pointer">
+                Back to Custom Studio
+              </button>
+            </div>
+          ` : `
+            <form id="studio-request-form" novalidate onsubmit="window.submitStudioEnquiryForm(event)" class="p-4 sm:p-5 space-y-3.5 overflow-y-auto">
+              ${mode === 'piece' && piece ? `
+                <div class="flex items-center gap-3 p-3 rounded-2xl bg-white border border-[#e4e0d8]">
+                  ${piece.photos && piece.photos[0]
+                    ? `<img src="${esc(piece.photos[0])}" alt="${esc(piece.title)}" class="w-14 h-14 rounded-xl object-cover shrink-0 border border-[#e4e0d8]">`
+                    : `<div class="w-14 h-14 rounded-xl bg-[#f3efe7] shrink-0"></div>`}
+                  <div class="min-w-0">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#9e3322]">${esc(piece.category)}</span>
+                    <p class="font-serif font-bold text-sm text-primary truncate">${esc(piece.title)}</p>
+                    ${piece.shortDescription ? `<p class="text-[11px] text-on-surface-variant line-clamp-1">${esc(piece.shortDescription)}</p>` : ''}
+                  </div>
+                </div>
+              ` : ''}
+
+              <div id="studio-req-error" class="${AppState.studioRequestError ? '' : 'hidden '}p-3 rounded-xl bg-[#fff1f2] border border-[#fecdd3] text-xs font-semibold text-[#9e3322]">
+                ${esc(AppState.studioRequestError || '')}
+              </div>
+
+              ${mode === 'piece' && piece && Array.isArray(piece.specFields) && piece.specFields.length > 0 ? `
+                <div class="space-y-3 p-3.5 rounded-2xl bg-white border border-[#e4e0d8]">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-primary">Piece Specifications</p>
+                  ${piece.specFields.map(f => `
+                    <div>
+                      <label for="studio-spec-${esc(f.id)}" class="block text-xs font-semibold text-primary mb-1">
+                        ${esc(f.label)}${f.required ? ' <span class="text-[#9e3322]">*</span>' : ''}
+                      </label>
+                      ${f.type === 'select' && Array.isArray(f.options) && f.options.length > 0 ? `
+                        <select id="studio-spec-${esc(f.id)}" data-studio-spec-id="${esc(f.id)}" ${f.required ? 'required' : ''} class="w-full h-11 px-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                          <option value="">Select ${esc(f.label)}</option>
+                          ${f.options.map(opt => `<option value="${esc(opt)}">${esc(opt)}</option>`).join('')}
+                        </select>
+                      ` : f.type === 'textarea' ? `
+                        <textarea id="studio-spec-${esc(f.id)}" data-studio-spec-id="${esc(f.id)}" rows="2" ${f.required ? 'required' : ''} placeholder="${esc(f.placeholder || '')}" class="w-full p-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary"></textarea>
+                      ` : `
+                        <input id="studio-spec-${esc(f.id)}" data-studio-spec-id="${esc(f.id)}" type="text" ${f.required ? 'required' : ''} placeholder="${esc(f.placeholder || '')}" class="w-full h-11 px-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                      `}
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              ${mode === 'general' ? `
+                <div>
+                  <label for="studio-req-category" class="block text-xs font-semibold text-primary mb-1">What are you interested in?</label>
+                  <select id="studio-req-category" class="w-full h-11 px-3 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                    <option value="Varmala Frames">Wedding Garland / Varmala Preservation</option>
+                    <option value="Baby Keepsakes">Baby Keepsakes</option>
+                    <option value="Custom Commissions">Bespoke Resin Gift / Decor</option>
+                    <option value="General Enquiry">Other / General Consultation</option>
+                  </select>
+                </div>
+              ` : ''}
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="studio-req-name" class="block text-xs font-semibold text-primary mb-1">Your Name <span class="text-[#9e3322]">*</span></label>
+                  <input id="studio-req-name" type="text" required placeholder="e.g. Ananya Das" class="w-full h-11 px-3 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                </div>
+                <div>
+                  <label for="studio-req-phone" class="block text-xs font-semibold text-primary mb-1">WhatsApp / Phone <span class="text-[#9e3322]">*</span></label>
+                  <input id="studio-req-phone" type="tel" required inputmode="numeric" placeholder="10-digit mobile number" class="w-full h-11 px-3 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                </div>
+              </div>
+
+              <div>
+                <label for="studio-req-email" class="block text-xs font-semibold text-primary mb-1">Email (optional)</label>
+                <input id="studio-req-email" type="email" placeholder="you@example.com" class="w-full h-11 px-3 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+              </div>
+
+              <div>
+                <label for="studio-req-notes" class="block text-xs font-semibold text-primary mb-1">
+                  ${mode === 'general' ? 'Describe your custom keepsake <span class="text-[#9e3322]">*</span>' : 'Additional notes (dates, colours, flower condition)'}
+                </label>
+                <textarea id="studio-req-notes" rows="2" ${mode === 'general' ? 'required' : ''} placeholder="Tell us your preferred size, event date, or any special instructions..." class="w-full p-3 rounded-xl bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary"></textarea>
+              </div>
+
+              <button id="studio-req-submit-btn" type="submit" ${AppState.studioRequestSubmitting ? 'disabled' : ''} class="w-full min-h-[46px] rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95 disabled:opacity-60">
+                ${AppState.studioRequestSubmitting ? 'Submitting Enquiry...' : 'Submit Studio Enquiry'}
+              </button>
+            </form>
+          `}
+        </div>
+      </div>
+    `;
+  }
+
   function renderCustomStudioView() {
+    const pieces = Array.isArray(AppState.studioPieces) ? AppState.studioPieces : [];
+    const categories = ['all', ...Array.from(new Set(pieces.map(p => p.category).filter(Boolean)))];
+    const activeCat = categories.includes(AppState.studioCategory) ? AppState.studioCategory : 'all';
+    const visiblePieces = activeCat === 'all' ? pieces : pieces.filter(p => p.category === activeCat);
+    const selectedPiece = visiblePieces.find(p => p.id === AppState.selectedStudioPieceId)
+      || pieces.find(p => p.id === AppState.selectedStudioPieceId)
+      || visiblePieces[0]
+      || null;
+
+    return `
+      <div class="route-view-enter flex flex-col w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 pb-28 sm:py-7 gap-5" id="custom-studio-view">
+        <span class="sr-only">Vistāra Krafts Custom Studio</span>
+
+        <!-- Studio Title Block -->
+        <div class="space-y-1">
+          <span class="text-[11px] font-bold uppercase tracking-widest text-[#9e3322] block">Vistāra Krafts Custom Studio</span>
+          <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight">
+            Custom Resin Pieces &amp; Commissions
+          </h1>
+          <p class="text-xs sm:text-sm text-on-surface-variant leading-snug max-w-xl">
+            Browse curated custom studio pieces from our Guwahati workshop. Select a style to customize and request a quote, or send a general enquiry.
+          </p>
+        </div>
+
+        <!-- Category Pills -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5" role="tablist" aria-label="Studio categories">
+          ${categories.map(cat => {
+            const label = cat === 'all' ? 'All Pieces' : cat;
+            const isActive = activeCat === cat;
+            return `
+              <button type="button" onclick="window.setStudioCategory('${esc(cat)}')" class="min-h-[36px] px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-primary text-white shadow-2xs'
+                  : 'bg-white text-primary border border-[#e4e0d8] hover:border-primary/40'
+              }">
+                ${esc(label)}
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Two-Column Photo Grid of Published Studio Pieces -->
+        <section aria-label="Studio pieces gallery">
+          ${AppState.studioLoading && pieces.length === 0 ? `
+            <div class="grid grid-cols-2 gap-3 sm:gap-4" aria-hidden="true">
+              ${[1, 2, 3, 4].map(() => `
+                <div class="rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] overflow-hidden p-2.5 space-y-2">
+                  <div class="w-full aspect-[4/5] rounded-xl bg-[#f0ece3] animate-pulse"></div>
+                  <div class="h-3.5 w-3/4 rounded bg-[#ebe6dc] animate-pulse"></div>
+                  <div class="h-3 w-1/2 rounded bg-[#f0ece3] animate-pulse"></div>
+                </div>
+              `).join('')}
+            </div>
+          ` : AppState.studioError && pieces.length === 0 ? `
+            <div class="rounded-2xl bg-white border border-[#e4e0d8] p-5 text-center space-y-3">
+              <p class="text-xs sm:text-sm text-on-surface-variant">${esc(AppState.studioError)}</p>
+              <button type="button" onclick="window.loadCustomStudioPieces(true)" class="min-h-[40px] px-5 rounded-xl bg-primary text-white text-xs font-bold cursor-pointer">
+                Retry
+              </button>
+            </div>
+          ` : visiblePieces.length === 0 ? `
+            <div class="rounded-2xl bg-white border border-[#e4e0d8] p-6 text-center space-y-2">
+              <p class="font-serif font-bold text-base text-primary">No published pieces in this category yet</p>
+              <p class="text-xs text-on-surface-variant">You can send a general enquiry below and our Guwahati studio team will craft a custom quote for you.</p>
+            </div>
+          ` : `
+            <div id="custom-studio-grid" class="grid grid-cols-2 gap-3 sm:gap-4">
+              ${visiblePieces.map(piece => {
+                const isSelected = selectedPiece && selectedPiece.id === piece.id;
+                const photo = (piece.photos && piece.photos[0]) || '';
+                return `
+                  <article data-studio-piece-id="${esc(piece.id)}" onclick="window.selectStudioPiece('${esc(piece.id)}', false)" class="group rounded-2xl bg-[#faf8f5] border overflow-hidden flex flex-col cursor-pointer transition-all ${
+                    isSelected ? 'border-primary ring-2 ring-primary/20 shadow-sm' : 'border-[#e4e0d8] hover:border-primary/40 shadow-2xs'
+                  }">
+                    <div class="w-full aspect-[4/5] bg-[#f3efe7] overflow-hidden relative">
+                      ${photo
+                        ? `<img src="${esc(photo)}" alt="${esc(piece.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">`
+                        : `<div class="w-full h-full flex items-center justify-center text-[11px] font-medium text-on-surface-variant">Vistāra Studio</div>`}
+                      <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-xs border border-[#e4e0d8] text-[9.5px] font-bold text-primary">
+                        ${esc(piece.category)}
+                      </span>
+                    </div>
+                    <div class="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-2 bg-white">
+                      <div>
+                        <h2 class="font-serif font-bold text-sm sm:text-base text-primary leading-snug line-clamp-2">${esc(piece.title)}</h2>
+                        ${piece.shortDescription ? `<p class="text-[11px] text-on-surface-variant line-clamp-2 mt-1 leading-snug">${esc(piece.shortDescription)}</p>` : ''}
+                      </div>
+                      <button type="button" onclick="event.stopPropagation(); window.selectStudioPiece('${esc(piece.id)}', true)" class="w-full min-h-[36px] px-3 py-1.5 rounded-xl bg-[#faf8f5] hover:bg-primary hover:text-white border border-[#e4e0d8] text-primary text-[11px] font-bold transition-colors cursor-pointer">
+                        Request This Piece
+                      </button>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+
+        <!-- Inside the studio Card -->
+        <section aria-label="Inside the studio" class="rounded-2xl bg-white border border-[#e4e0d8] p-4 sm:p-5 space-y-3 shadow-2xs">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-base text-[#9e3322]" aria-hidden="true">auto_awesome</span>
+            <h2 class="font-serif text-base sm:text-lg font-bold text-primary">Inside the studio</h2>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-on-surface-variant">
+            <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8]">
+              <p class="font-bold text-primary text-[11px] uppercase tracking-wider">1. Review &amp; Quote</p>
+              <p class="text-[11px] mt-0.5 leading-snug">Submit your idea or piece details. We review every enquiry individually before quoting.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8]">
+              <p class="font-bold text-primary text-[11px] uppercase tracking-wider">2. Flower Care &amp; Layout</p>
+              <p class="text-[11px] mt-0.5 leading-snug">Safe pan-India pickup guidance and WhatsApp layout approval before we pour resin.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8]">
+              <p class="font-bold text-primary text-[11px] uppercase tracking-wider">3. 21-Day Studio Cure</p>
+              <p class="text-[11px] mt-0.5 leading-snug">Cryo-silica dehydration and UV-stabilized crystal casting handcrafted in Guwahati.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bottom Request Actions Bar -->
+        <div class="sticky bottom-24 lg:bottom-6 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-[#e4e0d8] p-3 shadow-lg flex items-center gap-2.5">
+          ${selectedPiece ? `
+            <button type="button" id="studio-bottom-request-piece-btn" onclick="window.openStudioRequestModal('piece', '${esc(selectedPiece.id)}')" class="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95 truncate">
+              Request: ${esc(selectedPiece.title)}
+            </button>
+          ` : ''}
+          <button type="button" id="studio-bottom-general-enquiry-btn" onclick="window.openStudioRequestModal('general')" class="${selectedPiece ? '' : 'flex-1 '}min-h-[44px] px-4 py-2 rounded-xl bg-[#faf8f5] hover:bg-surface-container border border-[#e4e0d8] text-primary text-xs sm:text-sm font-bold cursor-pointer transition-all active:scale-95 shrink-0">
+            General Enquiry
+          </button>
+        </div>
+      </div>
+
+      ${renderStudioRequestModalHtml(selectedPiece)}
+    `;
+  }
+
+  function _legacyRenderCustomStudioViewDisabled() {
     const b = AppState.customBuilder;
     if (!b.step) b.step = 1;
     if (!b.productType) b.productType = 'block';

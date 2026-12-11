@@ -3685,6 +3685,31 @@
       return () => listeners.delete(fn);
     },
 
+    async fetchStudioPieces() {
+      const res = await fetch('/api/custom-studio/pieces', {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data || data.success !== true) {
+        throw new Error((data && data.error) || `Unable to load studio pieces (${res.status})`);
+      }
+      return Array.isArray(data.pieces) ? data.pieces : [];
+    },
+
+    async submitStudioRequest(payload = {}) {
+      const res = await fetch('/api/custom-studio/requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data || data.success !== true || !data.request) {
+        throw new Error((data && data.error) || `Unable to submit request (${res.status})`);
+      }
+      return data;
+    },
+
     notify(event, data) {
       listeners.forEach(fn => {
         try { fn(event, data); } catch (e) { console.error(e); }
