@@ -1035,11 +1035,12 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
   // Route Navigation
   window.navigateTo = function (route, param = null) {
     const currentHash = window.location.hash || '#/';
-    if (AppState.currentRoute === 'catalog' && route === 'product') {
-      captureCatalogHistoryPlace(param);
+    if (AppState.currentRoute === 'catalog' && route !== 'catalog') {
+      captureCatalogHistoryPlace(route === 'product' ? param : null);
       try {
         if (window.scrollY >= 150) {
           sessionStorage.setItem('vk_catalog_scrollY', String(Math.round(window.scrollY)));
+          sessionStorage.setItem('vk_catalog_visibleCount', String(AppState.catalogVisibleCount || 8));
         } else {
           sessionStorage.removeItem('vk_catalog_scrollY');
         }
@@ -1188,7 +1189,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     }
     const validRoutes = ['home', 'catalog', 'cat', 'catalogue', 'product', 'order-confirmed', 'social', 'custom-studio', 'wishlist', 'cart', 'account', 'orders', 'profile', '404', '500'];
 
-    if (AppState.currentRoute === 'catalog' && (route === 'product' || route === 'cart')) {
+    if (AppState.currentRoute === 'catalog' && route !== 'catalog') {
       try {
         if (window.scrollY >= 150) {
           sessionStorage.setItem('vk_catalog_scrollY', String(Math.round(window.scrollY)));
