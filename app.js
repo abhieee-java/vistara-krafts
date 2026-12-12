@@ -848,7 +848,6 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
               <span class="material-symbols-outlined text-base text-secondary" aria-hidden="true">account_circle</span>
               <span>Account &amp; Orders</span>
             </span>
-            <span class="text-[10px] font-semibold text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-full">Guest Mode</span>
           </div>
           <p class="text-[11px] text-on-surface-variant leading-snug mt-1.5">Sign in to track orders, save delivery addresses, and view invoices.</p>
           <div class="pt-2.5">
