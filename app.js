@@ -1772,86 +1772,51 @@ ${avgRating ? `
   // 1. HOME / DISCOVER VIEW (Bespoke Luxury Resin Atelier Architecture)
   // =========================================================================
   function renderHomeLoadingOrErrorView(syncError = null) {
-    const flowersImg = (Store && Store.IMAGES && Store.IMAGES.smallFlowers) || 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/small_flowers_03.webp';
-    const resinImg = (Store && Store.IMAGES && Store.IMAGES.resin201) || 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/resin_bottles_set.webp';
-    const hasFailed = Boolean(syncError);
-
-    return `
-      <div id="home-loading-shell" class="w-full max-w-7xl mx-auto px-4 sm:px-8 pt-5 pb-8 sm:py-8">
-        <div class="max-w-2xl">
-          <h1 class="font-serif text-2xl min-[360px]:text-3xl sm:text-4xl text-primary font-bold tracking-tight leading-[1.15] break-words">
-            Resin Art &amp; Wedding Keepsakes
-          </h1>
-          <p class="text-xs sm:text-sm text-on-surface-variant font-medium mt-1.5">
-            Made in Guwahati, Assam
-          </p>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3 sm:gap-5 mt-5">
-          <a href="#/custom-studio" onclick="if(window.navigateTo){event.preventDefault();window.navigateTo('custom-studio');}" class="group rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] hover:border-primary/40 overflow-hidden flex flex-col shadow-2xs transition-colors">
-            <div class="w-full aspect-[4/3] bg-[#f3efe7] overflow-hidden shrink-0">
-              <img src="${esc(flowersImg)}" alt="Preserve Wedding Flowers" width="320" height="240" loading="eager" decoding="async" onerror="this.style.opacity='0'" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-            </div>
-            <div class="p-3 sm:p-4 flex items-center justify-between gap-1.5">
-              <span class="font-serif text-[13px] min-[360px]:text-sm sm:text-base font-bold text-primary leading-snug">Preserve Wedding Flowers</span>
-              <svg viewBox="0 0 24 24" class="w-4 h-4 text-primary/70 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-            </div>
-          </a>
-
-          <a href="#/catalog" onclick="if(window.navigateTo){event.preventDefault();window.navigateTo('catalog','all');}" class="group rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] hover:border-primary/40 overflow-hidden flex flex-col shadow-2xs transition-colors">
-            <div class="w-full aspect-[4/3] bg-[#f3efe7] overflow-hidden shrink-0">
-              <img src="${esc(resinImg)}" alt="Shop Resin Supplies" width="320" height="240" loading="eager" decoding="async" onerror="this.style.opacity='0'" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-            </div>
-            <div class="p-3 sm:p-4 flex items-center justify-between gap-1.5">
-              <span class="font-serif text-[13px] min-[360px]:text-sm sm:text-base font-bold text-primary leading-snug">Shop Resin Supplies</span>
-              <svg viewBox="0 0 24 24" class="w-4 h-4 text-primary/70 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-            </div>
-          </a>
-        </div>
-
-        <section aria-label="Shop the catalogue" class="mt-7 pt-6 border-t border-[#e4e0d8]">
-          <div class="flex items-center justify-between gap-3">
-            <h2 class="font-serif text-lg sm:text-xl font-bold text-primary tracking-tight">Shop the catalogue</h2>
-            ${hasFailed
-              ? `<span class="text-[11px] font-medium text-[#9e3322]">Offline or slow connection</span>`
-              : `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-on-surface-variant" role="status" aria-live="polite"><span class="w-2 h-2 rounded-full bg-secondary animate-pulse" aria-hidden="true"></span><span>Loading products…</span></span>`}
+    if (syncError) {
+      return `
+        <div id="home-loading-shell" class="w-full max-w-7xl mx-auto px-4 sm:px-8 py-12">
+          <div class="rounded-2xl bg-white border border-[#e4e0d8] p-6 text-center max-w-md mx-auto space-y-3 shadow-2xs">
+            <p class="font-serif text-lg font-bold text-primary">Could not load catalogue</p>
+            <p class="text-xs text-on-surface-variant">${esc(syncError)}</p>
+            <button type="button" onclick="window.retryCatalogSync()" class="min-h-[42px] px-5 rounded-xl bg-primary text-white text-xs font-bold cursor-pointer">
+              Retry
+            </button>
           </div>
-
-          ${hasFailed ? `
-            <div id="home-catalogue-error" class="mt-3.5 rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p class="text-xs sm:text-sm text-on-surface-variant leading-snug">
-                We couldn't load the product catalogue right now. You can retry below or use the links above.
-              </p>
-              <button type="button" id="home-catalogue-retry-btn" onclick="window.retryHomeCatalogLoad()" class="min-h-[42px] px-5 py-2 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold shadow-xs cursor-pointer transition-all active:scale-95 shrink-0">
-                Retry
-              </button>
-            </div>
-          ` : `
-            <div class="grid grid-cols-2 gap-3 sm:gap-5 mt-3.5" aria-hidden="true">
-              <div class="rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] p-2.5 sm:p-3.5 flex flex-col gap-2.5">
-                <div class="w-full aspect-square rounded-xl bg-[#f0ece3] animate-pulse"></div>
-                <div class="h-3.5 w-4/5 rounded bg-[#ebe6dc] animate-pulse"></div>
-                <div class="h-3 w-2/5 rounded bg-[#f0ece3] animate-pulse"></div>
-              </div>
-              <div class="rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] p-2.5 sm:p-3.5 flex flex-col gap-2.5">
-                <div class="w-full aspect-square rounded-xl bg-[#f0ece3] animate-pulse"></div>
-                <div class="h-3.5 w-3/4 rounded bg-[#ebe6dc] animate-pulse"></div>
-                <div class="h-3 w-1/2 rounded bg-[#f0ece3] animate-pulse"></div>
+        </div>
+      `;
+    }
+    return `
+      <div id="home-loading-shell" class="flex flex-col w-full max-w-7xl mx-auto" aria-busy="true" aria-label="Loading storefront">
+        <section class="w-full px-3.5 sm:px-8 py-3.5 sm:py-5 bg-white border-b border-[#e4e0d8]" aria-hidden="true">
+          <div class="flex items-center justify-start lg:justify-between gap-3 sm:gap-6 overflow-x-hidden py-1">
+            ${[1,2,3,4,5].map(i => `<div class="w-[84px] sm:w-[96px] ${i === 5 ? 'hidden sm:flex' : 'flex'} flex-col items-center gap-1.5 shrink-0"><div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#f0ece3] animate-pulse"></div><div class="h-2.5 w-14 rounded bg-[#ebe6dc] animate-pulse"></div><div class="h-2 w-10 rounded bg-[#f3efe7] animate-pulse"></div></div>`).join('')}
+          </div>
+        </section>
+        <section class="w-full px-3.5 sm:px-8 py-2.5 sm:py-4 bg-[#faf8f5] border-b border-[#e4e0d8]" aria-hidden="true">
+          <div class="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-[#e4e0d8] bg-[#f0ece3]">
+            <div class="aspect-square sm:aspect-auto sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center p-4 sm:p-10 lg:p-12">
+              <div class="w-full max-w-lg space-y-3">
+                <div class="h-7 sm:h-9 w-4/5 rounded-xl bg-[#e4ded2] animate-pulse"></div>
+                <div class="h-4 w-3/5 rounded-lg bg-[#e8e3d8] animate-pulse"></div>
+                <div class="h-10 w-36 rounded-xl bg-[#dfd9cc] animate-pulse mt-2"></div>
               </div>
             </div>
-          `}
+          </div>
+        </section>
+        <section class="w-full px-3.5 sm:px-8 py-4 sm:py-5 bg-white border-b border-[#e4e0d8]" aria-hidden="true">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            ${[1,2,3,4].map(() => `<div class="h-14 rounded-xl bg-[#faf8f5] border border-[#e4e0d8] animate-pulse"></div>`).join('')}
+          </div>
+        </section>
+        <section class="w-full px-3.5 sm:px-8 py-5" aria-hidden="true">
+          <div class="h-6 w-44 rounded-lg bg-[#ebe6dc] animate-pulse mb-4"></div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            ${[1,2,3,4].map(i => `<div class="${i > 2 ? 'hidden lg:flex' : 'flex'} rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] p-2.5 sm:p-3.5 flex-col gap-2.5"><div class="w-full aspect-square rounded-xl bg-[#f0ece3] animate-pulse"></div><div class="h-3.5 w-4/5 rounded bg-[#ebe6dc] animate-pulse"></div><div class="h-3 w-2/5 rounded bg-[#f0ece3] animate-pulse"></div></div>`).join('')}
+          </div>
         </section>
       </div>
     `;
   }
-
-  window.retryHomeCatalogLoad = function () {
-    if (Store && typeof Store.retryCatalogSync === 'function') {
-      Store.retryCatalogSync().catch(() => {});
-    } else if (Store && typeof Store.syncFromSupabase === 'function') {
-      Store.syncFromSupabase({ force: true }).catch(() => {});
-    }
-  };
 
   function renderHomeView() {
     const products = Store.getProducts().filter(isCustomerVisibleProduct);
