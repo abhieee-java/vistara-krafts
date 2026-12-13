@@ -98,12 +98,32 @@ function MobileLiquidGlassNav() {
     resolveTabFromHash()
   );
   const [cartCount, setCartCount] = useState<number>(() => readCartCount());
+  const lastCatalogRouteRef = React.useRef<{ route: "catalog" | "product"; param?: string }>({
+    route: (typeof window !== "undefined" && (window.location.hash || "").toLowerCase().startsWith("#/product/"))
+      ? "product"
+      : "catalog",
+    param: (typeof window !== "undefined" && (window.location.hash || "").toLowerCase().startsWith("#/product/"))
+      ? window.location.hash.replace(/^#\/product\//i, "").split("?")[0]
+      : undefined,
+  });
 
   useEffect(() => {
     const syncRoute = (ev?: Event) => {
-      const customRoute = (ev as CustomEvent<{ route?: string }>)?.detail?.route;
+      const detail = (ev as CustomEvent<{ route?: string; param?: string }>)?.detail;
+      const customRoute = detail?.route;
+      const rawHash = (window.location.hash || "").toLowerCase();
+      if (rawHash.startsWith("#/product/")) {
+        const pid = window.location.hash.replace(/^#\/product\//i, "").split("?")[0];
+        if (pid) lastCatalogRouteRef.current = { route: "product", param: pid };
+      } else if (rawHash.startsWith("#/catalog")) {
+        lastCatalogRouteRef.current = { route: "catalog" };
+      }
       if (customRoute) {
-        if (customRoute === "catalog" || customRoute === "product") {
+        if (customRoute === "catalog") {
+          lastCatalogRouteRef.current = { route: "catalog" };
+          setActiveTab("catalog");
+        } else if (customRoute === "product") {
+          if (detail?.param) lastCatalogRouteRef.current = { route: "product", param: detail.param };
           setActiveTab("catalog");
         } else if (customRoute === "orders" || customRoute === "account") {
           setActiveTab("orders");
@@ -160,12 +180,22 @@ function MobileLiquidGlassNav() {
 
     if (typeof window.navigateTo === "function") {
       if (nextId === "catalog") {
-        window.navigateTo("catalog");
+        // If returning from another tab and a product was open in Catalogue, restore that product;
+        // if already on a product page and tapping Catalogue, return to the full catalogue grid.
+        if (!rawHash.startsWith("#/product/") && lastCatalogRouteRef.current.route === "product" && lastCatalogRouteRef.current.param) {
+          window.navigateTo("product", lastCatalogRouteRef.current.param);
+        } else {
+          window.navigateTo("catalog");
+        }
       } else {
         window.navigateTo(nextId);
       }
     } else {
-      window.location.hash = nextId === "home" ? "#/" : `#/${nextId}`;
+      if (nextId === "catalog" && !rawHash.startsWith("#/product/") && lastCatalogRouteRef.current.route === "product" && lastCatalogRouteRef.current.param) {
+        window.location.hash = `#/product/${lastCatalogRouteRef.current.param}`;
+      } else {
+        window.location.hash = nextId === "home" ? "#/" : `#/${nextId}`;
+      }
     }
   }, []);
 
