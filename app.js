@@ -1704,10 +1704,17 @@ ${avgRating ? `
             </div>
             <button type="button" onclick="window.navigateTo('product', '${esc(p.id)}')" class="px-1.5 py-0.5 inline-flex items-center text-[11px] font-semibold text-secondary hover:underline cursor-pointer shrink-0">Details</button>
           </div>
+          ${p.isCustomOrderPiece ? `
+          <button type="button" onclick="window.buyNowCustomOrderPiece('${esc(p.id)}')" class="catalog-quick-add-btn w-full h-10 min-h-[40px] py-2 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary cursor-pointer font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
+            <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">bolt</span>
+            <span class="truncate leading-none">Buy Now</span>
+          </button>
+          ` : `
           <button type="button" onclick="window.handleQuickAdd(this, '${esc(p.id)}')" ${p.inStock === false ? 'disabled' : ''} class="vk-bag-add catalog-quick-add-btn w-full h-10 min-h-[40px] py-2 px-3 rounded-xl ${p.inStock === false ? 'bg-surface-container text-on-surface-variant cursor-not-allowed opacity-60' : 'bg-primary hover:bg-primary-container text-on-primary cursor-pointer'} font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
             <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">${p.inStock === false ? 'block' : 'add_shopping_cart'}</span>
             <span class="truncate leading-none">${p.inStock === false ? 'Sold Out' : 'Add to Bag'}</span>
           </button>
+          `}
         </div>
         ${hasVarieties ? `
         <!-- Hidden variety drawer for automated state compatibility without affecting card height -->
@@ -4144,17 +4151,16 @@ ${avgRating ? `
       || null;
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-4xl mx-auto px-4 sm:px-6 pt-4 pb-28 sm:py-7 gap-5" id="custom-studio-view">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 pt-6 sm:pt-7 pb-32 sm:pb-24 gap-4" id="custom-studio-view">
         <span class="sr-only">Vistāra Krafts Custom Studio</span>
 
-        <!-- Studio Title Block -->
-        <div class="space-y-1">
-          <span class="text-[11px] font-bold uppercase tracking-widest text-[#9e3322] block">Vistāra Krafts Custom Studio</span>
-          <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight">
+        <!-- Studio Title Block (Catalog-matched restraint) -->
+        <div class="max-w-2xl min-w-0 space-y-1">
+          <h1 class="font-headline-lg text-2xl sm:text-3xl lg:text-4xl text-primary font-bold tracking-tight leading-snug break-words">
             Custom Resin Pieces &amp; Commissions
           </h1>
-          <p class="text-xs sm:text-sm text-on-surface-variant leading-snug max-w-xl">
-            Browse curated custom studio pieces from our Guwahati workshop. Select a style to customize and request a quote, or send a general enquiry.
+          <p class="text-xs sm:text-sm text-on-surface-variant leading-snug">
+            Made-to-order resin keepsakes and custom commissions handcrafted in our Guwahati studio.
           </p>
         </div>
 
@@ -4175,13 +4181,13 @@ ${avgRating ? `
           }).join('')}
         </div>
 
-        <!-- Two-Column Photo Grid of Published Studio Pieces -->
+        <!-- Catalog-Matched Product Grid of Published Studio Pieces -->
         <section aria-label="Studio pieces gallery">
           ${AppState.studioLoading && pieces.length === 0 ? `
-            <div class="grid grid-cols-2 gap-3 sm:gap-4" aria-hidden="true">
+            <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4" aria-hidden="true">
               ${[1, 2, 3, 4].map(() => `
-                <div class="rounded-2xl bg-[#faf8f5] border border-[#e4e0d8] overflow-hidden p-2.5 space-y-2">
-                  <div class="w-full aspect-[4/5] rounded-xl bg-[#f0ece3] animate-pulse"></div>
+                <div class="ram-card p-2 sm:p-2.5 space-y-2">
+                  <div class="w-full aspect-square rounded-xl bg-[#f0ece3] animate-pulse"></div>
                   <div class="h-3.5 w-3/4 rounded bg-[#ebe6dc] animate-pulse"></div>
                   <div class="h-3 w-1/2 rounded bg-[#f0ece3] animate-pulse"></div>
                 </div>
@@ -4200,30 +4206,43 @@ ${avgRating ? `
               <p class="text-xs text-on-surface-variant">You can send a general enquiry below and our Guwahati studio team will craft a custom quote for you.</p>
             </div>
           ` : `
-            <div id="custom-studio-grid" class="grid grid-cols-2 gap-3 sm:gap-4">
-              ${visiblePieces.map(piece => {
-                const isSelected = selectedPiece && selectedPiece.id === piece.id;
+            <div id="custom-studio-grid" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
+              ${visiblePieces.map((piece, idx) => {
                 const photo = (piece.photos && piece.photos[0]) || '';
                 const isFixedPrice = Number(piece.basePrice || 0) > 0;
+                const badgeText = piece.category || 'Custom Order';
                 return `
-                  <article data-studio-piece-id="${esc(piece.id)}" onclick="${isFixedPrice ? `window.navigateTo('product', '${esc(piece.id)}')` : `window.selectStudioPiece('${esc(piece.id)}', false)`}" class="group rounded-2xl bg-[#faf8f5] border overflow-hidden flex flex-col cursor-pointer transition-all ${
-                    isSelected ? 'border-primary ring-2 ring-primary/20 shadow-sm' : 'border-[#e4e0d8] hover:border-primary/40 shadow-2xs'
-                  }">
-                    <div class="w-full aspect-[4/5] bg-[#f3efe7] overflow-hidden relative">
-                      ${photo
-                        ? `<img src="${esc(photo)}" alt="${esc(piece.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">`
-                        : `<div class="w-full h-full flex items-center justify-center text-[11px] font-medium text-on-surface-variant">Vistāra Studio</div>`}
-                    </div>
-                    <div class="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-2 bg-white">
-                      <div>
-                        <h2 class="font-serif font-bold text-sm sm:text-base text-primary leading-snug line-clamp-2">${esc(piece.title)}</h2>
-                        ${isFixedPrice
-                          ? `<p class="font-spec-numeral text-xs font-bold text-[#9e3322] mt-0.5">${formatINR(piece.basePrice)} <span class="font-sans font-normal text-[10px] text-on-surface-variant">${esc(piece.priceLabel || '')}</span></p>`
-                          : ''}
-                        ${piece.shortDescription ? `<p class="text-[11px] text-on-surface-variant line-clamp-2 mt-1 leading-snug">${esc(piece.shortDescription)}</p>` : ''}
+                  <article data-studio-piece-id="${esc(piece.id)}" class="ram-card product-card-contain p-2 sm:p-2.5 flex flex-col justify-between relative group h-full">
+                    <div class="flex flex-col flex-1">
+                      <div class="catalog-card-media relative w-full aspect-square rounded-xl bg-surface-container-low overflow-hidden mb-1.5 cursor-pointer" onclick="${isFixedPrice ? `window.navigateTo('product', '${esc(piece.id)}')` : `window.selectStudioPiece('${esc(piece.id)}', true)`}">
+                        ${photo
+                          ? `<img src="${esc(optimizeProductImgUrl(photo, 480))}" alt="${esc(piece.title)}" width="400" height="400" loading="${idx < 4 ? 'eager' : 'lazy'}" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">`
+                          : `<div class="w-full h-full flex items-center justify-center text-[11px] font-medium text-on-surface-variant">Vistāra Studio</div>`}
+                        <div class="absolute top-1.5 left-1.5 max-w-[calc(100%-1rem)] flex flex-col gap-0.5 pointer-events-none">
+                          <span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(badgeText)}</span>
+                        </div>
                       </div>
-                      <button type="button" onclick="event.stopPropagation(); ${isFixedPrice ? `window.navigateTo('product', '${esc(piece.id)}')` : `window.selectStudioPiece('${esc(piece.id)}', true)`}" class="w-full min-h-[36px] px-3 py-1.5 rounded-xl bg-[#faf8f5] hover:bg-primary hover:text-white border border-[#e4e0d8] text-primary text-[11px] font-bold transition-colors cursor-pointer">
-                        ${isFixedPrice ? 'View &amp; Buy Now' : 'Request This Piece'}
+
+                      <h2 class="font-title-md text-[13.5px] sm:text-[14px] leading-snug text-primary font-semibold tracking-[-0.015em] line-clamp-2 cursor-pointer hover:text-secondary transition-colors break-words mt-0.5" onclick="${isFixedPrice ? `window.navigateTo('product', '${esc(piece.id)}')` : `window.selectStudioPiece('${esc(piece.id)}', true)`}">
+                        ${esc(piece.title)}
+                      </h2>
+                      ${piece.shortDescription ? `<p class="text-[11px] text-on-surface-variant line-clamp-1 mt-0.5 leading-snug">${esc(piece.shortDescription)}</p>` : ''}
+                    </div>
+
+                    <div class="pt-1.5 mt-1.5 border-t border-surface-container flex flex-col gap-1.5">
+                      <div class="flex items-center justify-between gap-1 flex-wrap">
+                        <div class="flex items-baseline gap-1.5 min-w-0 flex-wrap">
+                          ${isFixedPrice
+                            ? `<span class="font-spec-numeral text-sm min-[360px]:text-base sm:text-lg text-primary font-bold">${formatINR(piece.basePrice)}</span>`
+                            : `<span class="text-xs sm:text-sm text-primary font-bold">${esc(piece.priceLabel || 'Quote on review')}</span>`}
+                        </div>
+                        ${isFixedPrice
+                          ? `<button type="button" onclick="window.navigateTo('product', '${esc(piece.id)}')" class="px-1.5 py-0.5 inline-flex items-center text-[11px] font-semibold text-secondary hover:underline cursor-pointer shrink-0">Details</button>`
+                          : ''}
+                      </div>
+                      <button type="button" onclick="event.stopPropagation(); ${isFixedPrice ? `window.buyNowCustomOrderPiece('${esc(piece.id)}')` : `window.selectStudioPiece('${esc(piece.id)}', true)`}" class="w-full h-10 min-h-[40px] py-2 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary cursor-pointer font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
+                        <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">${isFixedPrice ? 'bolt' : 'auto_awesome'}</span>
+                        <span class="truncate leading-none">${isFixedPrice ? 'Order Now' : 'Request Quote'}</span>
                       </button>
                     </div>
                   </article>
@@ -4288,14 +4307,13 @@ ${avgRating ? `
           </section>
         ` : ''}
 
-        <!-- Bottom Request Actions Bar -->
-        <div class="sticky bottom-24 lg:bottom-6 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-[#e4e0d8] p-3 shadow-lg flex items-center gap-2.5">
-          ${selectedPiece ? `
-            <button type="button" id="studio-bottom-request-piece-btn" onclick="window.openStudioRequestModal('piece', '${esc(selectedPiece.id)}')" class="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95 truncate">
-              Request: ${esc(selectedPiece.title)}
-            </button>
-          ` : ''}
-          <button type="button" id="studio-bottom-general-enquiry-btn" onclick="window.openStudioRequestModal('general')" class="${selectedPiece ? '' : 'flex-1 '}min-h-[44px] px-4 py-2 rounded-xl bg-[#faf8f5] hover:bg-surface-container border border-[#e4e0d8] text-primary text-xs sm:text-sm font-bold cursor-pointer transition-all active:scale-95 shrink-0">
+        <!-- General Enquiry Callout (Non-sticky, clean catalog rhythm) -->
+        <div class="rounded-2xl bg-white border border-[#e4e0d8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+          <div>
+            <p class="text-xs sm:text-sm font-bold text-primary">Have a custom size or idea in mind?</p>
+            <p class="text-[11px] text-on-surface-variant">Send a general enquiry and our studio team will get back to you with a quote.</p>
+          </div>
+          <button type="button" id="studio-general-enquiry-btn" onclick="window.openStudioRequestModal('general')" class="min-h-[40px] px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold cursor-pointer transition-all active:scale-95 shrink-0 self-start sm:self-auto">
             General Enquiry
           </button>
         </div>
@@ -8991,6 +9009,34 @@ function renderWishlistItemCard(p) {
       sessionStorage.setItem('vk_custom_order_drafts', JSON.stringify(safeCopy));
     } catch (_e) {}
   }
+
+  window.buyNowCustomOrderPiece = function (pieceId) {
+    const prod = Store.getProductById(pieceId);
+    if (!prod) {
+      window.navigateTo('product', pieceId);
+      return;
+    }
+    const item = {
+      productId: prod.id,
+      sku: prod.sku,
+      name: prod.name,
+      variantId: 'default',
+      variantLabel: 'Standard Edition',
+      price: Number(prod.price || 0),
+      regularPrice: Number(prod.regularPrice || prod.price || 0),
+      image: prod.image || '',
+      qty: 1
+    };
+    const enabledFields = Array.isArray(prod.specFields) ? prod.specFields : [];
+    if (enabledFields.length > 0) {
+      window.openCustomOrderModal(prod, item);
+      return;
+    }
+    item.personalization = [];
+    AppState.checkoutMode = 'buy_now';
+    AppState.buyNowItem = item;
+    window.openCheckoutModal({ mode: 'buy_now', item });
+  };
 
   window.buyNowPdp = function () {
     const prod = Store.getProductById(AppState.currentProductId);
