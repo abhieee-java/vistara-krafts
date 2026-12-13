@@ -31,7 +31,8 @@
     PERSONA_PREF: 'ram_vk_persona_pref_v2',
     SETTINGS: 'ram_vk_settings_v2',
     DYNAMIC_COUPONS: 'ram_vk_dynamic_coupons_v2',
-    DELETED_COUPONS: 'ram_vk_deleted_coupons_v2'
+    DELETED_COUPONS: 'ram_vk_deleted_coupons_v2',
+    STUDIO_PIECES: 'ram_vk_studio_pieces_v1'
   };
 
   // Verified studio & product photography from Cloudinary CDN
@@ -547,6 +548,39 @@
       return [];
     },
 
+    getCustomOrderProducts() {
+      const cached = safeRead(STORAGE_KEYS.STUDIO_PIECES, []);
+      if (!Array.isArray(cached) || cached.length === 0) return [];
+      return cached
+        .filter((p) => p && p.status === 'published' && Number(p.basePrice || 0) > 0)
+        .map((p) => ({
+          id: p.id,
+          sku: `CS-${String(p.id).replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase() || 'CUSTOM'}`,
+          name: p.title,
+          subtitle: p.shortDescription || p.priceLabel || 'Made to Order',
+          category: p.category || 'keepsakes',
+          badge: p.priceLabel || 'Custom Order',
+          ratio: 'Made to Order',
+          price: Number(p.basePrice),
+          regularPrice: Number(p.basePrice),
+          image: (Array.isArray(p.photos) && p.photos[0]) || '',
+          gallery: Array.isArray(p.photos) ? p.photos : [],
+          images: Array.isArray(p.photos) ? p.photos : [],
+          inStock: true,
+          stock: 99,
+          rating: 5,
+          reviewsCount: 0,
+          isCustomOrderPiece: true,
+          isCustomizable: true,
+          specFields: Array.isArray(p.specFields) ? p.specFields : [],
+          variants: [],
+          colors: [],
+          shapes: [],
+          sizes: [],
+          giftingTags: ['keepsake', 'custom']
+        }));
+    },
+
     getProductById(id, fallbackToFirst = false) {
       if (!id) return fallbackToFirst ? (this.getProducts()[0] || null) : null;
       const isTestEnv = (typeof global !== 'undefined' && (global.__VK_TEST_ENV__ || global.__VK_TEST_FIXTURES__ || global.__VK_DISABLE_SUPABASE_AUTO_SYNC__)) ||
@@ -595,6 +629,9 @@
             return queryTokens.every(tok => nameSlug.includes(tok));
           }) || null;
         }
+      }
+      if (!p) {
+        p = this.getCustomOrderProducts().find((item) => item.id === resolvedId || item.id === id) || null;
       }
       if (!p && fallbackToFirst) p = list[0] || null;
       if (!p && isTestEnv && typeof DEFAULT_PRODUCTS !== 'undefined') {
@@ -2153,9 +2190,20 @@
               ? `chk_${crypto.randomUUID()}`
               : `chk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
           }
+          const orderHeaders = { 'Content-Type': 'application/json' };
+          try {
+            const client = window.VistaraSupabase && typeof window.VistaraSupabase.getClient === 'function'
+              ? window.VistaraSupabase.getClient() : null;
+            if (client?.auth?.getSession) {
+              const { data } = await client.auth.getSession();
+              const jwt = data?.session?.access_token || '';
+              if (jwt) orderHeaders['Authorization'] = `Bearer ${jwt}`;
+            }
+          } catch (_e) {}
+
           const createRes = await fetch('/api/create-order', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: orderHeaders,
             body: JSON.stringify({
               idempotencyKey: this._checkoutIdempotencyKey,
               studioRequestId: checkoutDetails.studioRequestId || null,
@@ -2173,7 +2221,8 @@
                 color: i.color,
                 shape: i.shape,
                 size: i.size,
-                customNote: i.customNote
+                customNote: i.customNote,
+                ...(i.personalization ? { personalization: i.personalization } : {})
               })),
               couponCode: summary.couponCode,
               giftWrap: checkoutDetails.giftWrap !== undefined ? Boolean(checkoutDetails.giftWrap) : true,
@@ -3713,7 +3762,60 @@
       if (!res.ok || !data || data.success !== true) {
         throw new Error((data && data.error) || `Unable to load studio pieces (${res.status})`);
       }
-      return Array.isArray(data.pieces) ? data.pieces : [];
+      const pieces = Array.isArray(data.pieces) ? data.pieces : [];
+      safeWrite(STORAGE_KEYS.STUDIO_PIECES, pieces);
+      return pieces;
+    },
+
+    async uploadCustomOrderPhoto(dataUrl) {
+      const headers = { 'Content-Type': 'application/json' };
+      try {
+        const client = window.VistaraSupabase && typeof window.VistaraSupabase.getClient === 'function'
+          ? window.VistaraSupabase.getClient() : null;
+        if (client?.auth?.getSession) {
+          const { data } = await client.auth.getSession();
+          const jwt = data?.session?.access_token || '';
+          if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
+        }
+      } catch (_e) {}
+      if (!headers['Authorization']) {
+        throw new Error('Please sign in to upload your custom order photo.');
+      }
+      const res = await fetch('/api/custom-order-upload', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ dataUrl })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data || !data.success || !data.path) {
+        throw new Error((data && data.error) || `Photo upload failed (${res.status})`);
+      }
+      return { path: data.path, signedUrl: data.signedUrl || '' };
+    },
+
+    async resolveCustomOrderFileUrl(path) {
+      const cleanPath = String(path || '').trim();
+      if (!cleanPath) return '';
+      if (/^https?:\/\//i.test(cleanPath)) return cleanPath;
+      const headers = {};
+      try {
+        const client = window.VistaraSupabase && typeof window.VistaraSupabase.getClient === 'function'
+          ? window.VistaraSupabase.getClient() : null;
+        if (client?.auth?.getSession) {
+          const { data } = await client.auth.getSession();
+          const jwt = data?.session?.access_token || '';
+          if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
+        }
+      } catch (_e) {}
+      const res = await fetch(`/api/custom-order-file?path=${encodeURIComponent(cleanPath)}`, {
+        method: 'GET',
+        headers
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data || !data.success || !data.url) {
+        throw new Error((data && data.error) || 'Unable to load private upload.');
+      }
+      return data.url;
     },
 
     async submitStudioRequest(payload = {}) {
@@ -3896,6 +3998,13 @@
           if (typeof global.dispatchEvent === 'function') {
             global.dispatchEvent(new CustomEvent('vk:products:updated', { detail: normalized }));
           }
+        }
+        if (typeof window !== 'undefined' && typeof Store.fetchStudioPieces === 'function') {
+          Store.fetchStudioPieces()
+            .then(() => {
+              Store.notify('products_updated', Store.getProducts());
+            })
+            .catch(() => {});
         }
       }
       } catch (e) {

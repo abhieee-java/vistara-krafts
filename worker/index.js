@@ -12,6 +12,8 @@ import verifyEmailOtpHandler from '../api/verify-email-otp.js';
 import customStudioPiecesHandler from '../api/custom-studio-pieces.js';
 import customStudioRequestsHandler from '../api/custom-studio-requests.js';
 import customStudioUploadHandler from '../api/custom-studio-upload.js';
+import customOrderUploadHandler from '../api/custom-order-upload.js';
+import customOrderFileHandler from '../api/custom-order-file.js';
 import { invokeNodeHandler, syncWorkerEnv } from './node-adapter.js';
 
 globalThis.__CF_WORKER__ = true;
@@ -30,7 +32,9 @@ const API_ROUTES = new Map([
   ['/api/verify-email-otp', verifyEmailOtpHandler],
   ['/api/custom-studio/pieces', customStudioPiecesHandler],
   ['/api/custom-studio/requests', customStudioRequestsHandler],
-  ['/api/custom-studio/upload', customStudioUploadHandler]
+  ['/api/custom-studio/upload', customStudioUploadHandler],
+  ['/api/custom-order-upload', customOrderUploadHandler],
+  ['/api/custom-order-file', customOrderFileHandler]
 ]);
 
 const DEFAULT_SUPABASE_URL = 'https://niamxrskqhjvzwxomxrx.supabase.co';
@@ -397,7 +401,7 @@ export default {
         return applySecurityAndCacheHeaders(res404, pathname, url, env, { applyCacheRules: false, isApi: true });
       }
       const startedAt = Date.now();
-      const maxBodyBytes = (pathname === '/api/submit-review' || pathname === '/api/custom-studio/upload') ? REVIEW_MAX_BODY_BYTES : undefined;
+      const maxBodyBytes = (pathname === '/api/submit-review' || pathname === '/api/custom-studio/upload' || pathname === '/api/custom-order-upload') ? REVIEW_MAX_BODY_BYTES : undefined;
       const apiRes = await invokeNodeHandler(handler, request, env, ctx, { maxBodyBytes });
       const durationMs = Date.now() - startedAt;
       if (apiRes.status >= 500 || durationMs > 1500) {

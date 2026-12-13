@@ -115,7 +115,8 @@ export class OrderService {
       notes = '',
       paymentMethod = 'UPI / Razorpay',
       idempotencyKey = null,
-      studioRequestId = null
+      studioRequestId = null,
+      userJwt = ''
     } = payload;
 
     // 1. Validate customer input and sanitize (OWASP XSS & buffer cap)
@@ -142,8 +143,11 @@ export class OrderService {
       throw new Error('Please enter a valid 6-digit Indian delivery PIN code.');
     }
 
-    // 2. Run suspension check and authoritative server price calculation in parallel
+    // 2. Run suspension check, auth verification, and authoritative server price calculation in parallel
     let customStudioReq = null;
+    const verifiedAuthPromise = userJwt
+      ? CustomStudioService.verifySupabaseUserJwt(userJwt).catch(() => null)
+      : Promise.resolve(null);
     const calcPromise = studioRequestId
       ? (async () => {
           const req = await CustomStudioService.getRequestById(studioRequestId);
@@ -204,11 +208,18 @@ export class OrderService {
             }]
           };
         })()
-      : PriceCalculator.calculateAuthoritativeOrder({ items, couponCode });
+      : verifiedAuthPromise.then((authUser) =>
+          PriceCalculator.calculateAuthoritativeOrder({
+            items,
+            couponCode,
+            authenticatedUserId: authUser?.id || null
+          })
+        );
 
-    const [isBlocked, calc] = await Promise.all([
+    const [isBlocked, calc, verifiedAuthUser] = await Promise.all([
       (customerEmail || userId) ? this.checkIfCustomerBlocked(customerEmail, userId) : Promise.resolve(false),
-      calcPromise
+      calcPromise,
+      verifiedAuthPromise
     ]);
 
     if (isBlocked) {

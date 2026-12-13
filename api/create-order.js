@@ -24,7 +24,9 @@ export default async function handler(req, res) {
       }
     }
 
-    const orderData = await OrderService.createCheckoutOrder(body || {});
+    const authHeader = req.headers['authorization'] || req.headers['Authorization'] || '';
+    const userJwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const orderData = await OrderService.createCheckoutOrder({ ...(body || {}), userJwt });
     return res.status(200).json(orderData);
   } catch (err) {
     console.error('[API create-order Error]:', err.message);

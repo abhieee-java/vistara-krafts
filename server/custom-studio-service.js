@@ -39,7 +39,7 @@ function normalizeSpecFields(rawFields) {
     .map((f, idx) => {
       const label = sanitizeText(f?.label, 80);
       if (!label) return null;
-      const type = ['text', 'textarea', 'select'].includes(String(f?.type || '').toLowerCase())
+      const type = ['text', 'textarea', 'select', 'photo', 'date'].includes(String(f?.type || '').toLowerCase())
         ? String(f.type).toLowerCase()
         : 'text';
       const id = sanitizeText(f?.id || `field_${idx + 1}`, 48).replace(/[^a-zA-Z0-9_-]/g, '_') || `field_${idx + 1}`;

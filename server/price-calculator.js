@@ -111,6 +111,43 @@ export class PriceCalculator {
           }
         }
       }
+
+      // Also check published fixed-price Custom Studio pieces for any IDs not in regular products
+      const missingIds = uniqueResolvedIds.filter((id) => !resultMap.has(id));
+      if (missingIds.length > 0) {
+        const studioInClause = missingIds.map((id) => encodeURIComponent(id)).join(',');
+        const studioUrl = `${CONFIG.SUPABASE_URL}/rest/v1/custom_studio_pieces?id=in.(${studioInClause})&status=eq.published&select=id,title,category,photos,status,base_price,price_label,spec_fields`;
+        const studioRes = await fetch(studioUrl, {
+          headers: {
+            'apikey': CONFIG.SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${CONFIG.SUPABASE_ANON_KEY}`
+          }
+        });
+        if (studioRes.ok) {
+          const studioRows = await studioRes.json();
+          if (Array.isArray(studioRows)) {
+            fetchedOk = true;
+            for (const sp of studioRows) {
+              const basePrice = Number(sp.base_price || 0);
+              if (basePrice > 0) {
+                resultMap.set(sp.id, {
+                  id: sp.id,
+                  sku: `CS-${String(sp.id).replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase() || 'CUSTOM'}`,
+                  name: String(sp.title || 'Custom Order Piece'),
+                  price: basePrice,
+                  regularPrice: basePrice,
+                  stock: 99,
+                  inStock: true,
+                  isActive: sp.status === 'published',
+                  isCustomOrderPiece: true,
+                  specFields: Array.isArray(sp.spec_fields) ? sp.spec_fields : [],
+                  variants: []
+                });
+              }
+            }
+          }
+        }
+      }
     } catch (_err) {
       // Network failure handled strictly below
     }
@@ -318,7 +355,7 @@ export class PriceCalculator {
    * @param {string} [params.couponCode] - Client promotional code
    * @returns {Promise<Object>} Authoritative calculation and immutable items snapshot
    */
-  static async calculateAuthoritativeOrder({ items, couponCode = '' }) {
+  static async calculateAuthoritativeOrder({ items, couponCode = '', authenticatedUserId = null }) {
     if (!Array.isArray(items) || items.length === 0) {
       throw new Error('Order items list cannot be empty.');
     }
@@ -409,6 +446,70 @@ export class PriceCalculator {
         throw new Error(`Product "${product.name}" has insufficient stock (available: ${targetStock}, requested: ${qty}).`);
       }
 
+      // Validate and snapshot Custom Order personalization fields if this is a Custom Studio fixed-price piece
+      let personalizationSnapshot = null;
+      if (product.isCustomOrderPiece) {
+        const enabledFields = Array.isArray(product.specFields) ? product.specFields : [];
+        const rawPers = item.personalization;
+        const persById = new Map();
+        if (Array.isArray(rawPers)) {
+          for (const entry of rawPers) {
+            if (entry && entry.fieldId) {
+              persById.set(String(entry.fieldId), entry);
+            }
+          }
+        } else if (rawPers && typeof rawPers === 'object') {
+          for (const [k, v] of Object.entries(rawPers)) {
+            persById.set(String(k), typeof v === 'object' && v !== null ? v : { fieldId: k, value: String(v || '') });
+          }
+        }
+
+        personalizationSnapshot = [];
+        for (const field of enabledFields) {
+          const submitted = persById.get(String(field.id)) || {};
+          const fieldType = String(field.type || 'text').toLowerCase();
+          const rawValue = String(submitted.value ?? '').replace(/<[^>]*>?/gm, '').trim().slice(0, 500);
+          const rawFilePath = String(submitted.filePath ?? (fieldType === 'photo' ? submitted.value : '') ?? '').trim();
+
+          if (fieldType === 'photo') {
+            if (field.required && !rawFilePath) {
+              throw new Error(`Please upload "${field.label}" for "${product.name}".`);
+            }
+            if (rawFilePath) {
+              if (!/^[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/.test(rawFilePath) || rawFilePath.includes('..')) {
+                throw new Error(`Invalid uploaded photo path for "${field.label}".`);
+              }
+              const safeAuthId = authenticatedUserId ? String(authenticatedUserId).replace(/[^a-zA-Z0-9_-]/g, '') : '';
+              if (!safeAuthId || !rawFilePath.startsWith(`${safeAuthId}/`)) {
+                throw new Error(`Upload ownership check failed for "${field.label}". Please sign in and re-upload your photo.`);
+              }
+            }
+            personalizationSnapshot.push({
+              fieldId: String(field.id),
+              label: String(field.label),
+              type: 'photo',
+              value: rawFilePath ? 'Uploaded photo' : '',
+              ...(rawFilePath ? { filePath: rawFilePath } : {})
+            });
+          } else {
+            if (field.required && !rawValue) {
+              throw new Error(`Please enter "${field.label}" for "${product.name}".`);
+            }
+            if (fieldType === 'select' && rawValue && Array.isArray(field.options) && field.options.length > 0 && !field.options.includes(rawValue)) {
+              throw new Error(`Invalid option selected for "${field.label}".`);
+            }
+            if (rawValue) {
+              personalizationSnapshot.push({
+                fieldId: String(field.id),
+                label: String(field.label),
+                type: fieldType,
+                value: rawValue
+              });
+            }
+          }
+        }
+      }
+
       // Apply volume tier discount
       const effectiveUnitPrice = this.calculateEffectiveUnitPrice(unitPrice, qty);
       const lineSubtotal = effectiveUnitPrice * qty;
@@ -425,6 +526,7 @@ export class PriceCalculator {
         shape: String(item.shape || '').substring(0, 100),
         size: String(item.size || '').substring(0, 100),
         customNote: String(item.customNote || '').substring(0, 500),
+        ...(product.isCustomOrderPiece ? { isCustomOrder: true, personalization: personalizationSnapshot } : {}),
         qty,
         quantity: qty,
         unitPrice: effectiveUnitPrice,

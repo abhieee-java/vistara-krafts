@@ -37,6 +37,11 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     catalogVisibleCount: 8,
     checkoutMode: 'cart', // 'cart' | 'buy_now'
     buyNowItem: null,
+    customOrderDrafts: (function(){ try { return JSON.parse(sessionStorage.getItem('vk_custom_order_drafts') || '{}') || {}; } catch(_) { return {}; } })(),
+    customOrderErrors: {},
+    customOrderUploading: {},
+    customOrderPendingItem: null,
+    customOrderProductId: null,
     socialTagFilter: 'all',
     feedPersona: (typeof Store !== 'undefined' && typeof Store.getPersonaPreference === 'function' ? Store.getPersonaPreference() : 'all') || 'all',
     cardVarieties: {},
@@ -2418,7 +2423,10 @@ ${avgRating ? `
   }
 
   function getFilteredCatalogProducts() {
-    let list = Store.getProducts().filter(isCustomerVisibleProduct);
+    const baseProducts = Store.getProducts().filter(isCustomerVisibleProduct);
+    const customOrders = typeof Store.getCustomOrderProducts === 'function' ? Store.getCustomOrderProducts() : [];
+    const seenIds = new Set(baseProducts.map((p) => p.id));
+    let list = [...baseProducts, ...customOrders.filter((p) => !seenIds.has(p.id))];
 
     if (AppState.catalogCategory && AppState.catalogCategory !== 'all') {
       list = list.filter(p => matchesCatalogCategory(p, AppState.catalogCategory));
@@ -2774,7 +2782,12 @@ ${avgRating ? `
     const product = Store.getProductById(AppState.currentProductId);
     if (!product) {
       const catalogSettled = typeof Store.hasCatalogSynced === 'function' ? Store.hasCatalogSynced() : true;
-      if (!catalogSettled) {
+      if (!AppState.studioLoadedOnce && typeof window.loadCustomStudioPieces === 'function') {
+        window.loadCustomStudioPieces().then(() => {
+          if (AppState.currentRoute === 'product') renderActiveView({ preserveScroll: true });
+        }).catch(() => {});
+      }
+      if (!catalogSettled || !AppState.studioLoadedOnce) {
         return `
           <div class="route-view-enter w-full max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-8">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 animate-pulse">
@@ -3387,7 +3400,8 @@ ${avgRating ? `
 
           <!-- Right: Coordinated Dual Action Buttons (50/50 inside floating frosted pill on mobile, preserved on desktop) -->
           <div class="grid grid-cols-2 gap-1.5 sm:gap-2 lg:gap-3 w-full lg:w-auto lg:flex lg:items-center lg:justify-end">
-            <!-- Add to Cart (Translucent secondary action on mobile dock, crisp pill on desktop) -->
+            <!-- Add to Cart (Hidden for Custom Order pieces so Buy Now stays isolated from Bag) -->
+            ${!product.isCustomOrderPiece ? `
             <button
               type="button"
               id="pdp-add-to-cart-btn"
@@ -3397,6 +3411,7 @@ ${avgRating ? `
             >
               <span id="pdp-cta-label" class="whitespace-nowrap">${product.inStock === false ? 'Out of Stock' : 'Add to Bag'}</span>
             </button>
+            ` : ''}
 
             <!-- Buy Now with Dynamic Price (Solid, high-contrast primary brand action) -->
             <button
@@ -4189,8 +4204,9 @@ ${avgRating ? `
               ${visiblePieces.map(piece => {
                 const isSelected = selectedPiece && selectedPiece.id === piece.id;
                 const photo = (piece.photos && piece.photos[0]) || '';
+                const isFixedPrice = Number(piece.basePrice || 0) > 0;
                 return `
-                  <article data-studio-piece-id="${esc(piece.id)}" onclick="window.selectStudioPiece('${esc(piece.id)}', false)" class="group rounded-2xl bg-[#faf8f5] border overflow-hidden flex flex-col cursor-pointer transition-all ${
+                  <article data-studio-piece-id="${esc(piece.id)}" onclick="${isFixedPrice ? `window.navigateTo('product', '${esc(piece.id)}')` : `window.selectStudioPiece('${esc(piece.id)}', false)`}" class="group rounded-2xl bg-[#faf8f5] border overflow-hidden flex flex-col cursor-pointer transition-all ${
                     isSelected ? 'border-primary ring-2 ring-primary/20 shadow-sm' : 'border-[#e4e0d8] hover:border-primary/40 shadow-2xs'
                   }">
                     <div class="w-full aspect-[4/5] bg-[#f3efe7] overflow-hidden relative">
@@ -4201,13 +4217,13 @@ ${avgRating ? `
                     <div class="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-2 bg-white">
                       <div>
                         <h2 class="font-serif font-bold text-sm sm:text-base text-primary leading-snug line-clamp-2">${esc(piece.title)}</h2>
-                        ${Number(piece.basePrice || 0) > 0
+                        ${isFixedPrice
                           ? `<p class="font-spec-numeral text-xs font-bold text-[#9e3322] mt-0.5">${formatINR(piece.basePrice)} <span class="font-sans font-normal text-[10px] text-on-surface-variant">${esc(piece.priceLabel || '')}</span></p>`
                           : ''}
                         ${piece.shortDescription ? `<p class="text-[11px] text-on-surface-variant line-clamp-2 mt-1 leading-snug">${esc(piece.shortDescription)}</p>` : ''}
                       </div>
-                      <button type="button" onclick="event.stopPropagation(); window.selectStudioPiece('${esc(piece.id)}', true)" class="w-full min-h-[36px] px-3 py-1.5 rounded-xl bg-[#faf8f5] hover:bg-primary hover:text-white border border-[#e4e0d8] text-primary text-[11px] font-bold transition-colors cursor-pointer">
-                        Request This Piece
+                      <button type="button" onclick="event.stopPropagation(); ${isFixedPrice ? `window.navigateTo('product', '${esc(piece.id)}')` : `window.selectStudioPiece('${esc(piece.id)}', true)`}" class="w-full min-h-[36px] px-3 py-1.5 rounded-xl bg-[#faf8f5] hover:bg-primary hover:text-white border border-[#e4e0d8] text-primary text-[11px] font-bold transition-colors cursor-pointer">
+                        ${isFixedPrice ? 'View &amp; Buy Now' : 'Request This Piece'}
                       </button>
                     </div>
                   </article>
@@ -5907,6 +5923,23 @@ function renderWishlistItemCard(p) {
                                   ${it.color ? `<span class="px-2 py-0.5 rounded bg-surface-container border border-[#e4e0d8]">Color: ${esc(it.color)}</span>` : ''}
                                   ${it.shape ? `<span class="px-2 py-0.5 rounded bg-surface-container border border-[#e4e0d8]">Shape: ${esc(it.shape)}</span>` : ''}
                                   ${it.size ? `<span class="px-2 py-0.5 rounded bg-surface-container border border-[#e4e0d8]">Size: ${esc(it.size)}</span>` : ''}
+                                </div>
+                              ` : ''}
+                              ${Array.isArray(it.personalization) && it.personalization.length > 0 ? `
+                                <div class="mt-2 p-2.5 rounded-xl bg-[#faf8f5] border border-[#e4e0d8] space-y-1">
+                                  <p class="text-[10px] font-bold uppercase tracking-wider text-secondary">Personalization</p>
+                                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                                    ${it.personalization.map((p) => `
+                                      <div class="flex items-center gap-1.5 min-w-0">
+                                        <span class="text-on-surface-variant shrink-0">${esc(p.label)}:</span>
+                                        ${p.type === 'photo' || p.filePath ? `
+                                          <button type="button" onclick="window.viewPrivateCustomOrderPhoto('${esc(p.filePath || p.value)}', '${esc(p.label)}')" class="text-primary font-semibold underline hover:text-secondary cursor-pointer truncate">View Photo</button>
+                                        ` : `
+                                          <strong class="text-primary truncate">${esc(p.value || '—')}</strong>
+                                        `}
+                                      </div>
+                                    `).join('')}
+                                  </div>
                                 </div>
                               ` : ''}
                             </div>
@@ -8942,6 +8975,23 @@ function renderWishlistItemCard(p) {
     return true;
   };
 
+  function persistCustomOrderDrafts() {
+    try {
+      const safeCopy = {};
+      for (const [pid, fields] of Object.entries(AppState.customOrderDrafts || {})) {
+        safeCopy[pid] = {};
+        for (const [fid, entry] of Object.entries(fields || {})) {
+          safeCopy[pid][fid] = {
+            value: entry?.value || '',
+            filePath: entry?.filePath || '',
+            previewUrl: entry?.previewUrl || ''
+          };
+        }
+      }
+      sessionStorage.setItem('vk_custom_order_drafts', JSON.stringify(safeCopy));
+    } catch (_e) {}
+  }
+
   window.buyNowPdp = function () {
     const prod = Store.getProductById(AppState.currentProductId);
     if (!prod || prod.inStock === false) {
@@ -8951,11 +9001,264 @@ function renderWishlistItemCard(p) {
     const item = window.getCurrentPdpCartItem();
     if (!item) return;
 
+    if (prod.isCustomOrderPiece) {
+      const enabledFields = Array.isArray(prod.specFields) ? prod.specFields : [];
+      if (enabledFields.length > 0) {
+        window.openCustomOrderModal(prod, item);
+        return;
+      }
+      item.personalization = [];
+    }
+
     // Isolate single product directly for Buy Now without touching or clearing general cart
     AppState.checkoutMode = 'buy_now';
     AppState.buyNowItem = item;
 
     window.openCheckoutModal({ mode: 'buy_now', item });
+  };
+
+  window.openCustomOrderModal = function (prod, item) {
+    if (!prod) return;
+    AppState.customOrderProductId = prod.id;
+    AppState.customOrderPendingItem = item || window.getCurrentPdpCartItem();
+    AppState.customOrderErrors = {};
+    if (!AppState.customOrderDrafts[prod.id]) {
+      AppState.customOrderDrafts[prod.id] = {};
+    }
+    renderCustomOrderModal();
+  };
+
+  window.closeCustomOrderModal = function () {
+    const modal = document.getElementById('custom-order-modal');
+    if (modal) modal.remove();
+  };
+
+  window.setCustomOrderDraftValue = function (productId, fieldId, value) {
+    if (!AppState.customOrderDrafts[productId]) AppState.customOrderDrafts[productId] = {};
+    const prev = AppState.customOrderDrafts[productId][fieldId] || {};
+    AppState.customOrderDrafts[productId][fieldId] = { ...prev, value: String(value || '') };
+    if (AppState.customOrderErrors[fieldId]) {
+      delete AppState.customOrderErrors[fieldId];
+      const errEl = document.getElementById(`co-err-${fieldId}`);
+      if (errEl) errEl.textContent = '';
+      const inputEl = document.getElementById(`co-input-${fieldId}`);
+      if (inputEl) inputEl.classList.remove('border-error');
+    }
+    persistCustomOrderDrafts();
+  };
+
+  window.handleCustomOrderPhotoInput = async function (ev, productId, fieldId) {
+    const file = ev?.target?.files?.[0];
+    if (!file) return;
+    try {
+      const webpData = await compressStudioFileToWebp(file);
+      if (!AppState.customOrderDrafts[productId]) AppState.customOrderDrafts[productId] = {};
+      AppState.customOrderDrafts[productId][fieldId] = {
+        ...(AppState.customOrderDrafts[productId][fieldId] || {}),
+        pendingDataUrl: webpData
+      };
+      await window.uploadCustomOrderDraftPhoto(productId, fieldId, webpData);
+    } catch (err) {
+      AppState.customOrderErrors[fieldId] = (err && err.message) ? String(err.message) : 'Unable to process image.';
+      renderCustomOrderModal();
+    } finally {
+      if (ev?.target) ev.target.value = '';
+    }
+  };
+
+  window.retryCustomOrderPhotoUpload = async function (productId, fieldId) {
+    const pendingDataUrl = AppState.customOrderDrafts?.[productId]?.[fieldId]?.pendingDataUrl;
+    if (!pendingDataUrl) return;
+    await window.uploadCustomOrderDraftPhoto(productId, fieldId, pendingDataUrl);
+  };
+
+  window.uploadCustomOrderDraftPhoto = async function (productId, fieldId, dataUrl) {
+    if (typeof Store.isAuthenticated === 'function' && !Store.isAuthenticated()) {
+      AppState.customOrderErrors[fieldId] = 'Please sign in to upload your photo securely.';
+      renderCustomOrderModal();
+      return;
+    }
+    AppState.customOrderUploading[fieldId] = true;
+    delete AppState.customOrderErrors[fieldId];
+    renderCustomOrderModal();
+    try {
+      const res = await Store.uploadCustomOrderPhoto(dataUrl);
+      if (!AppState.customOrderDrafts[productId]) AppState.customOrderDrafts[productId] = {};
+      AppState.customOrderDrafts[productId][fieldId] = {
+        value: 'Uploaded photo',
+        filePath: res.path,
+        previewUrl: res.signedUrl || ''
+      };
+      delete AppState.customOrderErrors[fieldId];
+      persistCustomOrderDrafts();
+    } catch (err) {
+      AppState.customOrderErrors[fieldId] = (err && err.message) ? String(err.message) : 'Upload failed. Please retry.';
+    } finally {
+      AppState.customOrderUploading[fieldId] = false;
+      renderCustomOrderModal();
+    }
+  };
+
+  window.submitCustomOrderPersonalization = function (ev) {
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    const prod = Store.getProductById(AppState.customOrderProductId);
+    if (!prod) return;
+    if (Object.values(AppState.customOrderUploading || {}).some(Boolean)) {
+      window.showToast('Upload in Progress', 'Please wait for your photo upload to finish.');
+      return;
+    }
+
+    const fields = Array.isArray(prod.specFields) ? prod.specFields : [];
+    const draft = AppState.customOrderDrafts[prod.id] || {};
+    const errors = {};
+    const personalization = [];
+
+    for (const field of fields) {
+      const entry = draft[field.id] || {};
+      const fieldType = String(field.type || 'text').toLowerCase();
+      if (fieldType === 'photo') {
+        const filePath = String(entry.filePath || '').trim();
+        if (field.required && !filePath) {
+          errors[field.id] = `Please upload ${field.label}.`;
+        } else if (filePath) {
+          personalization.push({
+            fieldId: field.id,
+            label: field.label,
+            type: 'photo',
+            value: 'Uploaded photo',
+            filePath
+          });
+        }
+      } else {
+        const val = String(entry.value || '').trim();
+        if (field.required && !val) {
+          errors[field.id] = `Please enter ${field.label}.`;
+        } else if (val) {
+          personalization.push({
+            fieldId: field.id,
+            label: field.label,
+            type: fieldType,
+            value: val
+          });
+        }
+      }
+    }
+
+    AppState.customOrderErrors = errors;
+    if (Object.keys(errors).length > 0) {
+      renderCustomOrderModal();
+      return;
+    }
+
+    const item = {
+      ...(AppState.customOrderPendingItem || window.getCurrentPdpCartItem()),
+      personalization
+    };
+    AppState.checkoutMode = 'buy_now';
+    AppState.buyNowItem = item;
+    window.closeCustomOrderModal();
+    window.openCheckoutModal({ mode: 'buy_now', item });
+  };
+
+  function renderCustomOrderModal() {
+    const existing = document.getElementById('custom-order-modal');
+    if (existing) existing.remove();
+    const prod = Store.getProductById(AppState.customOrderProductId);
+    if (!prod) return;
+    const fields = Array.isArray(prod.specFields) ? prod.specFields : [];
+    const draft = AppState.customOrderDrafts[prod.id] || {};
+    const anyUploading = Object.values(AppState.customOrderUploading || {}).some(Boolean);
+    const isSignedIn = typeof Store.isAuthenticated === 'function' ? Store.isAuthenticated() : true;
+
+    const wrapper = document.createElement('div');
+    wrapper.id = 'custom-order-modal';
+    wrapper.className = 'fixed inset-0 z-[99998] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4';
+    wrapper.onclick = (e) => { if (e.target === wrapper) window.closeCustomOrderModal(); };
+    wrapper.innerHTML = `
+      <div class="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl border border-[#e4e0d8] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+        <div class="px-4 py-3.5 border-b border-[#e4e0d8] bg-[#faf8f5] flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="font-serif font-bold text-base text-primary truncate">Personalize Your Order</h2>
+            <p class="text-[11px] text-on-surface-variant truncate">${esc(prod.name)} • ${formatINR(prod.price)}</p>
+          </div>
+          <button type="button" onclick="window.closeCustomOrderModal()" aria-label="Close personalization" class="w-8 h-8 rounded-full hover:bg-[#efeae1] flex items-center justify-center text-primary cursor-pointer shrink-0">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <form onsubmit="window.submitCustomOrderPersonalization(event)" class="p-4 overflow-y-auto space-y-3.5 flex-1">
+          ${fields.map((field) => {
+            const entry = draft[field.id] || {};
+            const err = AppState.customOrderErrors[field.id] || '';
+            const uploading = Boolean(AppState.customOrderUploading[field.id]);
+            const fType = String(field.type || 'text').toLowerCase();
+            return `
+              <div class="space-y-1">
+                <label for="co-input-${esc(field.id)}" class="block text-xs font-bold text-primary">
+                  ${esc(field.label)} ${field.required ? '<span class="text-[#9e3322]">*</span>' : '<span class="text-on-surface-variant font-normal">(Optional)</span>'}
+                </label>
+                ${fType === 'photo' ? `
+                  <div class="p-3 rounded-xl border ${err ? 'border-error bg-red-50/40' : 'border-[#e4e0d8] bg-[#faf8f5]'} space-y-2">
+                    ${entry.previewUrl || entry.filePath ? `
+                      <div class="flex items-center gap-2.5">
+                        ${entry.previewUrl ? `<img src="${esc(entry.previewUrl)}" alt="Uploaded photo" class="w-12 h-12 rounded-lg object-cover border border-[#e4e0d8]">` : ''}
+                        <span class="text-xs font-semibold text-[#266b4e]">✓ Photo uploaded privately</span>
+                      </div>
+                    ` : ''}
+                    <div class="flex flex-wrap items-center gap-2">
+                      <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#e4e0d8] hover:border-primary text-xs font-bold text-primary cursor-pointer">
+                        <span class="material-symbols-outlined text-sm" aria-hidden="true">upload</span>
+                        <span>${uploading ? 'Uploading...' : (entry.filePath ? 'Replace Photo' : 'Choose Photo')}</span>
+                        <input id="co-input-${esc(field.id)}" type="file" accept="image/*" ${uploading ? 'disabled' : ''} onchange="window.handleCustomOrderPhotoInput(event, '${esc(prod.id)}', '${esc(field.id)}')" class="hidden">
+                      </label>
+                      ${err && entry.pendingDataUrl ? `
+                        <button type="button" onclick="window.retryCustomOrderPhotoUpload('${esc(prod.id)}', '${esc(field.id)}')" class="px-3 py-2 rounded-xl bg-[#9e3322] text-white text-xs font-bold cursor-pointer">
+                          Retry Upload
+                        </button>
+                      ` : ''}
+                      ${!isSignedIn ? `
+                        <button type="button" onclick="window.openCloudflareAuthModal(true)" class="px-3 py-2 rounded-xl bg-primary text-white text-xs font-bold cursor-pointer">
+                          Sign In to Upload
+                        </button>
+                      ` : ''}
+                    </div>
+                  </div>
+                ` : fType === 'textarea' ? `
+                  <textarea id="co-input-${esc(field.id)}" rows="3" oninput="window.setCustomOrderDraftValue('${esc(prod.id)}', '${esc(field.id)}', this.value)" placeholder="${esc(field.placeholder || '')}" class="w-full p-2.5 rounded-xl border ${err ? 'border-error' : 'border-[#e4e0d8]'} text-xs text-primary outline-none focus:border-primary">${esc(entry.value || '')}</textarea>
+                ` : fType === 'select' ? `
+                  <select id="co-input-${esc(field.id)}" onchange="window.setCustomOrderDraftValue('${esc(prod.id)}', '${esc(field.id)}', this.value)" class="w-full h-10 px-3 rounded-xl border ${err ? 'border-error' : 'border-[#e4e0d8]'} bg-white text-xs text-primary outline-none focus:border-primary">
+                    <option value="">Select ${esc(field.label)}...</option>
+                    ${(field.options || []).map((opt) => `<option value="${esc(opt)}" ${entry.value === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
+                  </select>
+                ` : fType === 'date' ? `
+                  <input id="co-input-${esc(field.id)}" type="date" value="${esc(entry.value || '')}" onchange="window.setCustomOrderDraftValue('${esc(prod.id)}', '${esc(field.id)}', this.value)" class="w-full h-10 px-3 rounded-xl border ${err ? 'border-error' : 'border-[#e4e0d8]'} bg-white text-xs text-primary outline-none focus:border-primary">
+                ` : `
+                  <input id="co-input-${esc(field.id)}" type="text" value="${esc(entry.value || '')}" oninput="window.setCustomOrderDraftValue('${esc(prod.id)}', '${esc(field.id)}', this.value)" placeholder="${esc(field.placeholder || 'Enter ' + field.label)}" class="w-full h-10 px-3 rounded-xl border ${err ? 'border-error' : 'border-[#e4e0d8]'} bg-white text-xs text-primary outline-none focus:border-primary">
+                `}
+                ${err ? `<p id="co-err-${esc(field.id)}" class="text-[11px] font-semibold text-error">${esc(err)}</p>` : `<p id="co-err-${esc(field.id)}" class="hidden text-[11px] font-semibold text-error"></p>`}
+              </div>
+            `;
+          }).join('')}
+          <div class="pt-2 flex items-center gap-2">
+            <button type="button" onclick="window.closeCustomOrderModal()" class="px-4 h-11 rounded-xl border border-[#e4e0d8] bg-white text-xs font-bold text-primary cursor-pointer">
+              Back
+            </button>
+            <button type="submit" ${anyUploading ? 'disabled' : ''} class="flex-1 h-11 rounded-xl bg-[#9e3322] hover:bg-[#852a1b] text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-50">
+              ${anyUploading ? 'Uploading Photo...' : 'Continue to Checkout'}
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(wrapper);
+  }
+
+  window.viewPrivateCustomOrderPhoto = async function (filePath, label = 'Custom Order Photo') {
+    try {
+      const url = await Store.resolveCustomOrderFileUrl(filePath);
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      window.showToast('Unable to Open Photo', (err && err.message) ? String(err.message) : 'Please sign in to view this private photo.');
+    }
   };
 
   window.addStudioBundle = function (btnEl) {
@@ -12502,6 +12805,24 @@ function renderWishlistItemCard(p) {
       subtitleEl.textContent = isStudioCheckout
         ? `${studioReq?.pieceSnapshot?.title || 'Custom Commission'} (${studioReq?.requestNumber || ''})`
         : isBuyNow ? 'Review shipping address for this single piece' : 'Check your address before paying';
+      const existingBackBtn = document.getElementById('checkout-edit-personalization-btn');
+      if (existingBackBtn) existingBackBtn.remove();
+      if (isBuyNow && AppState.buyNowItem && Array.isArray(AppState.buyNowItem.personalization) && AppState.buyNowItem.personalization.length > 0) {
+        const backBtn = document.createElement('button');
+        backBtn.id = 'checkout-edit-personalization-btn';
+        backBtn.type = 'button';
+        backBtn.className = 'mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#9e3322] hover:underline cursor-pointer';
+        backBtn.textContent = '← Edit Personalization';
+        backBtn.onclick = () => {
+          const pendingBuyNow = AppState.buyNowItem;
+          window.closeModalById('checkout-modal');
+          AppState.buyNowItem = pendingBuyNow;
+          AppState.checkoutMode = 'buy_now';
+          const prod = Store.getProductById(pendingBuyNow?.productId);
+          if (prod) window.openCustomOrderModal(prod, pendingBuyNow);
+        };
+        subtitleEl.insertAdjacentElement('afterend', backBtn);
+      }
     }
     const amountEl = document.getElementById('checkout-modal-payable');
     if (amountEl) amountEl.textContent = formatINR(summary.payable);
