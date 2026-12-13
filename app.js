@@ -4213,6 +4213,7 @@ ${avgRating ? `
               ${visiblePieces.map((piece, idx) => {
                 const photo = (piece.photos && piece.photos[0]) || '';
                 const badgeText = piece.category || 'Custom Order';
+                const isFav = Store.isWishlisted(piece.id);
                 return `
                   <article data-studio-piece-id="${esc(piece.id)}" class="ram-card product-card-contain p-2 sm:p-2.5 flex flex-col justify-between relative group h-full">
                     <div class="flex flex-col flex-1">
@@ -4220,9 +4221,14 @@ ${avgRating ? `
                         ${photo
                           ? `<img src="${esc(optimizeProductImgUrl(photo, 480))}" alt="${esc(piece.title)}" width="400" height="400" loading="${idx < 4 ? 'eager' : 'lazy'}" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">`
                           : `<div class="w-full h-full flex items-center justify-center text-[11px] font-medium text-on-surface-variant">Vistāra Studio</div>`}
-                        <div class="absolute top-1.5 left-1.5 max-w-[calc(100%-1rem)] flex flex-col gap-0.5 pointer-events-none">
+                        <div class="absolute top-1.5 left-1.5 max-w-[calc(100%-2.25rem)] flex flex-col gap-0.5 pointer-events-none">
                           <span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(badgeText)}</span>
                         </div>
+                        <button type="button" aria-label="Save to Wishlist" data-wishlist-btn="${esc(piece.id)}" onclick="event.stopPropagation(); window.handleWishlistToggle(event, '${esc(piece.id)}')" class="absolute top-1.5 right-1.5 z-10 w-10 h-10 min-w-[40px] min-h-[40px] p-2 bg-transparent border-0 flex items-center justify-center ${isFav ? 'text-[#9e3322]' : 'text-white'} hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Save to Wishlist">
+                          <svg class="w-4 h-4 ${isFav ? 'fill-[#9e3322]' : 'fill-none'} filter drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-colors" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                          </svg>
+                        </button>
                       </div>
 
                       <h2 class="font-title-md text-[13.5px] sm:text-[14px] leading-snug text-primary font-semibold tracking-[-0.015em] line-clamp-2 cursor-pointer hover:text-secondary transition-colors break-words mt-0.5" onclick="window.navigateTo('product', '${esc(piece.id)}')">
@@ -5048,7 +5054,17 @@ function renderWishlistItemCard(p) {
             </span>
           </div>
 
-          <!-- 1-Click Move to Bag Button -->
+          <!-- 1-Click Action Button (Buy Now for Custom Orders, Move to Bag for Catalogue) -->
+          ${p.isCustomOrderPiece ? `
+          <button
+            type="button"
+            onclick="window.buyNowCustomOrderPiece('${esc(p.id)}')"
+            class="w-full h-9 sm:h-10 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">bolt</span>
+            <span>Buy Now</span>
+          </button>
+          ` : `
           <button 
             type="button" 
             data-wishlist-add-id="${esc(p.id)}"
@@ -5058,6 +5074,7 @@ function renderWishlistItemCard(p) {
             <span class="material-symbols-outlined text-xs sm:text-sm" aria-hidden="true">shopping_bag</span>
             <span class="js-wishlist-btn-label">Add to Bag</span>
           </button>
+          `}
         </div>
       </article>
     `;
@@ -5065,7 +5082,17 @@ function renderWishlistItemCard(p) {
 
   function renderWishlistView() {
     const wishlistIds = Store.getWishlist();
-    const products = Store.getProducts().filter(p => wishlistIds.includes(p.id));
+    const allPool = [
+      ...Store.getProducts(),
+      ...(typeof Store.getCustomOrderProducts === 'function' ? Store.getCustomOrderProducts() : [])
+    ];
+    const byId = new Map(allPool.map(p => [p.id, p]));
+    const products = wishlistIds.map(id => byId.get(id)).filter(Boolean);
+    if (!AppState.studioLoadedOnce && wishlistIds.some(id => String(id).startsWith('csp_')) && typeof window.loadCustomStudioPieces === 'function') {
+      window.loadCustomStudioPieces().then(() => {
+        if (AppState.currentRoute === 'wishlist') renderActiveView({ preserveScroll: true });
+      }).catch(() => {});
+    }
     const savedPosts = Store.getSocialPosts().filter(p => p.saved);
 
     return `
@@ -5081,7 +5108,7 @@ function renderWishlistItemCard(p) {
               <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight truncate">Wishlist</h1>
             </div>
           </div>
-          ${products.length > 0 ? `
+          ${products.some(p => !p.isCustomOrderPiece) ? `
             <button type="button" onclick="window.moveAllWishlistToCart(this)" class="btn-shimmer h-9 px-3.5 sm:px-4 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer shrink-0">
               <span class="material-symbols-outlined text-sm" aria-hidden="true">shopping_bag</span>
               <span class="hidden min-[360px]:inline">Add All to Bag</span>
@@ -10225,7 +10252,7 @@ function renderWishlistItemCard(p) {
     }
     ids.forEach(id => {
       const p = Store.getProductById(id);
-      if (p) {
+      if (p && !p.isCustomOrderPiece) {
         Store.addToCart({
           productId: p.id,
           name: p.name,
