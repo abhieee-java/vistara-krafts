@@ -3406,7 +3406,7 @@ ${avgRating ? `
           </div>
 
           <!-- Right: Coordinated Dual Action Buttons (50/50 inside floating frosted pill on mobile, preserved on desktop) -->
-          <div class="grid grid-cols-2 gap-1.5 sm:gap-2 lg:gap-3 w-full lg:w-auto lg:flex lg:items-center lg:justify-end">
+          <div class="grid ${product.isCustomOrderPiece ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5 sm:gap-2 lg:gap-3 w-full lg:w-auto lg:flex lg:items-center lg:justify-end">
             <!-- Add to Cart (Hidden for Custom Order pieces so Buy Now stays isolated from Bag) -->
             ${!product.isCustomOrderPiece ? `
             <button
