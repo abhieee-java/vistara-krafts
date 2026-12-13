@@ -4141,7 +4141,8 @@ ${avgRating ? `
   }
 
   function renderCustomStudioView() {
-    const pieces = Array.isArray(AppState.studioPieces) ? AppState.studioPieces : [];
+    const allPieces = Array.isArray(AppState.studioPieces) ? AppState.studioPieces : [];
+    const pieces = allPieces.filter(p => p && p.status === 'published' && Number(p.basePrice || 0) > 0);
     const categories = ['all', ...Array.from(new Set(pieces.map(p => p.category).filter(Boolean)))];
     const activeCat = categories.includes(AppState.studioCategory) ? AppState.studioCategory : 'all';
     const visiblePieces = activeCat === 'all' ? pieces : pieces.filter(p => p.category === activeCat);
@@ -4152,15 +4153,15 @@ ${avgRating ? `
 
     return `
       <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 pt-6 sm:pt-7 pb-32 sm:pb-24 gap-4" id="custom-studio-view">
-        <span class="sr-only">Vistāra Krafts Custom Studio</span>
+        <span class="sr-only">Vistāra Krafts Custom Orders</span>
 
-        <!-- Studio Title Block (Catalog-matched restraint) -->
+        <!-- Custom Orders Title Block (Catalog-matched restraint) -->
         <div class="max-w-2xl min-w-0 space-y-1">
           <h1 class="font-headline-lg text-2xl sm:text-3xl lg:text-4xl text-primary font-bold tracking-tight leading-snug break-words">
-            Custom Resin Pieces &amp; Commissions
+            Custom Orders
           </h1>
           <p class="text-xs sm:text-sm text-on-surface-variant leading-snug">
-            Made-to-order resin keepsakes and custom commissions handcrafted in our Guwahati studio.
+            Made-to-order resin pieces handcrafted in our Guwahati studio.
           </p>
         </div>
 
@@ -4201,20 +4202,21 @@ ${avgRating ? `
               </button>
             </div>
           ` : visiblePieces.length === 0 ? `
-            <div class="rounded-2xl bg-white border border-[#e4e0d8] p-6 text-center space-y-2">
-              <p class="font-serif font-bold text-base text-primary">No published pieces in this category yet</p>
-              <p class="text-xs text-on-surface-variant">You can send a general enquiry below and our Guwahati studio team will craft a custom quote for you.</p>
+            <div class="rounded-2xl bg-white border border-[#e4e0d8] p-6 text-center space-y-3">
+              <p class="font-serif font-bold text-base text-primary">No purchasable custom products available yet</p>
+              <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[40px] px-5 rounded-xl bg-primary text-white text-xs font-bold cursor-pointer">
+                Browse Catalogue
+              </button>
             </div>
           ` : `
             <div id="custom-studio-grid" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
               ${visiblePieces.map((piece, idx) => {
                 const photo = (piece.photos && piece.photos[0]) || '';
-                const isFixedPrice = Number(piece.basePrice || 0) > 0;
                 const badgeText = piece.category || 'Custom Order';
                 return `
                   <article data-studio-piece-id="${esc(piece.id)}" class="ram-card product-card-contain p-2 sm:p-2.5 flex flex-col justify-between relative group h-full">
                     <div class="flex flex-col flex-1">
-                      <div class="catalog-card-media relative w-full aspect-square rounded-xl bg-surface-container-low overflow-hidden mb-1.5 cursor-pointer" onclick="${isFixedPrice ? `window.navigateTo('product', '${esc(piece.id)}')` : `window.selectStudioPiece('${esc(piece.id)}', true)`}">
+                      <div class="catalog-card-media relative w-full aspect-square rounded-xl bg-surface-container-low overflow-hidden mb-1.5 cursor-pointer" onclick="window.navigateTo('product', '${esc(piece.id)}')">
                         ${photo
                           ? `<img src="${esc(optimizeProductImgUrl(photo, 480))}" alt="${esc(piece.title)}" width="400" height="400" loading="${idx < 4 ? 'eager' : 'lazy'}" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">`
                           : `<div class="w-full h-full flex items-center justify-center text-[11px] font-medium text-on-surface-variant">Vistāra Studio</div>`}
@@ -4223,7 +4225,7 @@ ${avgRating ? `
                         </div>
                       </div>
 
-                      <h2 class="font-title-md text-[13.5px] sm:text-[14px] leading-snug text-primary font-semibold tracking-[-0.015em] line-clamp-2 cursor-pointer hover:text-secondary transition-colors break-words mt-0.5" onclick="${isFixedPrice ? `window.navigateTo('product', '${esc(piece.id)}')` : `window.selectStudioPiece('${esc(piece.id)}', true)`}">
+                      <h2 class="font-title-md text-[13.5px] sm:text-[14px] leading-snug text-primary font-semibold tracking-[-0.015em] line-clamp-2 cursor-pointer hover:text-secondary transition-colors break-words mt-0.5" onclick="window.navigateTo('product', '${esc(piece.id)}')">
                         ${esc(piece.title)}
                       </h2>
                       ${piece.shortDescription ? `<p class="text-[11px] text-on-surface-variant line-clamp-1 mt-0.5 leading-snug">${esc(piece.shortDescription)}</p>` : ''}
@@ -4232,17 +4234,13 @@ ${avgRating ? `
                     <div class="pt-1.5 mt-1.5 border-t border-surface-container flex flex-col gap-1.5">
                       <div class="flex items-center justify-between gap-1 flex-wrap">
                         <div class="flex items-baseline gap-1.5 min-w-0 flex-wrap">
-                          ${isFixedPrice
-                            ? `<span class="font-spec-numeral text-sm min-[360px]:text-base sm:text-lg text-primary font-bold">${formatINR(piece.basePrice)}</span>`
-                            : `<span class="text-xs sm:text-sm text-primary font-bold">${esc(piece.priceLabel || 'Quote on review')}</span>`}
+                          <span class="font-spec-numeral text-sm min-[360px]:text-base sm:text-lg text-primary font-bold">${formatINR(piece.basePrice)}</span>
                         </div>
-                        ${isFixedPrice
-                          ? `<button type="button" onclick="window.navigateTo('product', '${esc(piece.id)}')" class="px-1.5 py-0.5 inline-flex items-center text-[11px] font-semibold text-secondary hover:underline cursor-pointer shrink-0">Details</button>`
-                          : ''}
+                        <button type="button" onclick="window.navigateTo('product', '${esc(piece.id)}')" class="px-1.5 py-0.5 inline-flex items-center text-[11px] font-semibold text-secondary hover:underline cursor-pointer shrink-0">Details</button>
                       </div>
-                      <button type="button" onclick="event.stopPropagation(); ${isFixedPrice ? `window.buyNowCustomOrderPiece('${esc(piece.id)}')` : `window.selectStudioPiece('${esc(piece.id)}', true)`}" class="w-full h-10 min-h-[40px] py-2 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary cursor-pointer font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
-                        <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">${isFixedPrice ? 'bolt' : 'auto_awesome'}</span>
-                        <span class="truncate leading-none">${isFixedPrice ? 'Order Now' : 'Request Quote'}</span>
+                      <button type="button" onclick="event.stopPropagation(); window.buyNowCustomOrderPiece('${esc(piece.id)}')" class="w-full h-10 min-h-[40px] py-2 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary cursor-pointer font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
+                        <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">bolt</span>
+                        <span class="truncate leading-none">Buy Now</span>
                       </button>
                     </div>
                   </article>
@@ -4252,74 +4250,7 @@ ${avgRating ? `
           `}
         </section>
 
-        <!-- Inside the studio Card -->
-        <section aria-label="Inside the studio" class="rounded-2xl bg-white border border-[#e4e0d8] p-4 sm:p-5 space-y-3 shadow-2xs">
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-base text-[#9e3322]" aria-hidden="true">auto_awesome</span>
-            <h2 class="font-serif text-base sm:text-lg font-bold text-primary">Inside the studio</h2>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-on-surface-variant">
-            <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8]">
-              <p class="font-bold text-primary text-[11px] uppercase tracking-wider">1. Review &amp; Quote</p>
-              <p class="text-[11px] mt-0.5 leading-snug">Submit your idea or piece details. We review every enquiry individually before quoting.</p>
-            </div>
-            <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8]">
-              <p class="font-bold text-primary text-[11px] uppercase tracking-wider">2. Flower Care &amp; Layout</p>
-              <p class="text-[11px] mt-0.5 leading-snug">Safe pan-India pickup guidance and WhatsApp layout approval before we pour resin.</p>
-            </div>
-            <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8]">
-              <p class="font-bold text-primary text-[11px] uppercase tracking-wider">3. 21-Day Studio Cure</p>
-              <p class="text-[11px] mt-0.5 leading-snug">Cryo-silica dehydration and UV-stabilized crystal casting handcrafted in Guwahati.</p>
-            </div>
-          </div>
-        </section>
-
-        ${Array.isArray(AppState.myStudioRequests) && AppState.myStudioRequests.length > 0 ? `
-          <section aria-label="Your studio enquiries" class="rounded-2xl bg-white border border-[#e4e0d8] p-4 space-y-2.5 shadow-2xs">
-            <h2 class="font-serif text-base font-bold text-primary">Your Studio Enquiries &amp; Quotes</h2>
-            <div class="space-y-2">
-              ${AppState.myStudioRequests.slice(0, 5).map(r => {
-                const effPrice = Number(r.quotedPrice || 0) > 0 ? Number(r.quotedPrice) : Number(r.pieceSnapshot?.basePrice || 0);
-                const isBooked = r.status === 'booked' && r.orderNumber;
-                return `
-                  <div class="p-3 rounded-xl bg-[#faf8f5] border border-[#e4e0d8] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                    <div class="min-w-0 space-y-0.5">
-                      <div class="flex items-center gap-2">
-                        <span class="font-mono font-bold text-[#9e3322]">#${esc(r.requestNumber || '')}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white border border-[#e4e0d8] text-primary">${esc(r.status || 'new')}</span>
-                      </div>
-                      <p class="font-serif font-bold text-sm text-primary truncate">${esc(r.pieceSnapshot?.title || 'Custom Studio Enquiry')}</p>
-                      ${r.quoteNote ? `<p class="text-[11px] text-on-surface-variant">${esc(r.quoteNote)}</p>` : ''}
-                    </div>
-                    ${isBooked ? `
-                      <button type="button" onclick="window.navigateTo('orders')" class="min-h-[38px] px-3.5 rounded-xl bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer">
-                        View Order #${esc(r.orderNumber)}
-                      </button>
-                    ` : effPrice > 0 ? `
-                      <button type="button" onclick="window.openStudioCheckout('${esc(r.id)}')" class="min-h-[38px] px-3.5 rounded-xl bg-[#9e3322] text-white text-xs font-bold shrink-0 cursor-pointer">
-                        Checkout • ${formatINR(effPrice)}
-                      </button>
-                    ` : `<span class="text-[11px] font-medium text-on-surface-variant shrink-0">Awaiting Studio Quote</span>`}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </section>
-        ` : ''}
-
-        <!-- General Enquiry Callout (Non-sticky, clean catalog rhythm) -->
-        <div class="rounded-2xl bg-white border border-[#e4e0d8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-          <div>
-            <p class="text-xs sm:text-sm font-bold text-primary">Have a custom size or idea in mind?</p>
-            <p class="text-[11px] text-on-surface-variant">Send a general enquiry and our studio team will get back to you with a quote.</p>
-          </div>
-          <button type="button" id="studio-general-enquiry-btn" onclick="window.openStudioRequestModal('general')" class="min-h-[40px] px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold cursor-pointer transition-all active:scale-95 shrink-0 self-start sm:self-auto">
-            General Enquiry
-          </button>
-        </div>
       </div>
-
-      ${renderStudioRequestModalHtml(selectedPiece)}
     `;
   }
 
@@ -9223,10 +9154,7 @@ function renderWishlistItemCard(p) {
     wrapper.innerHTML = `
       <div class="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl border border-[#e4e0d8] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
         <div class="px-4 py-3.5 border-b border-[#e4e0d8] bg-[#faf8f5] flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <h2 class="font-serif font-bold text-base text-primary truncate">Personalize Your Order</h2>
-            <p class="text-[11px] text-on-surface-variant truncate">${esc(prod.name)} • ${formatINR(prod.price)}</p>
-          </div>
+          <h2 class="font-serif font-bold text-base text-primary truncate">Personalise Your Order</h2>
           <button type="button" onclick="window.closeCustomOrderModal()" aria-label="Close personalization" class="w-8 h-8 rounded-full hover:bg-[#efeae1] flex items-center justify-center text-primary cursor-pointer shrink-0">
             <span class="material-symbols-outlined text-lg" aria-hidden="true">close</span>
           </button>
@@ -9289,7 +9217,7 @@ function renderWishlistItemCard(p) {
               Back
             </button>
             <button type="submit" ${anyUploading ? 'disabled' : ''} class="flex-1 h-11 rounded-xl bg-[#9e3322] hover:bg-[#852a1b] text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-50">
-              ${anyUploading ? 'Uploading Photo...' : 'Continue to Checkout'}
+              ${anyUploading ? 'Uploading Photo...' : 'Continue to checkout'}
             </button>
           </div>
         </form>

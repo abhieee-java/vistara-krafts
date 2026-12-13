@@ -68,7 +68,7 @@ export function normalizeStudioPiece(raw) {
     photos: sanitizePhotoList(raw.photos),
     status: raw.status === 'published' ? 'published' : 'draft',
     basePrice: Math.max(0, Number(raw.basePrice ?? raw.base_price ?? 0) || 0),
-    priceLabel: sanitizeText(raw.priceLabel ?? raw.price_label ?? 'Quote on review', 60) || 'Quote on review',
+    priceLabel: sanitizeText(raw.priceLabel ?? raw.price_label ?? 'Fixed Price', 60) || 'Fixed Price',
     specFields: normalizeSpecFields(raw.specFields ?? raw.spec_fields),
     sortOrder: Number(raw.sortOrder ?? raw.sort_order ?? 0) || 0,
     createdAt: raw.createdAt || raw.created_at || new Date().toISOString(),
@@ -171,6 +171,12 @@ export class CustomStudioService {
       throw new Error('Studio piece title is required (minimum 2 characters).');
     }
 
+    const nextStatus = payload.status === 'published' ? 'published' : 'draft';
+    const nextPrice = Math.max(0, Number(payload.basePrice ?? payload.base_price ?? 0) || 0);
+    if (nextStatus === 'published' && nextPrice <= 0) {
+      throw new Error('A valid price greater than ₹0 is required before publishing.');
+    }
+
     const id = sanitizeText(payload.id, 64) || `csp_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const nowIso = new Date().toISOString();
     const normalized = normalizeStudioPiece({
@@ -179,9 +185,9 @@ export class CustomStudioService {
       category: payload.category,
       shortDescription: payload.shortDescription ?? payload.short_description,
       photos: payload.photos,
-      status: payload.status === 'published' ? 'published' : 'draft',
-      basePrice: Math.max(0, Number(payload.basePrice ?? payload.base_price ?? 0) || 0),
-      priceLabel: sanitizeText(payload.priceLabel ?? payload.price_label ?? 'Quote on review', 60) || 'Quote on review',
+      status: nextStatus,
+      basePrice: nextPrice,
+      priceLabel: sanitizeText(payload.priceLabel ?? payload.price_label ?? 'Fixed Price', 60) || 'Fixed Price',
       specFields: payload.specFields ?? payload.spec_fields,
       sortOrder: payload.sortOrder ?? payload.sort_order ?? 0,
       createdAt: payload.createdAt || nowIso,
