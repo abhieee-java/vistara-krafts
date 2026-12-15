@@ -217,6 +217,15 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
   };
 
   window.closeModalById = function (id) {
+    if (id === 'checkout-modal' && typeof window.__vkCloseReactCheckoutSheet === 'function') {
+      window.__vkCloseReactCheckoutSheet();
+      AppState.checkoutMode = 'cart';
+      AppState.buyNowItem = null;
+      if (typeof syncAdaptiveNavigation === 'function') {
+        syncAdaptiveNavigation();
+      }
+      return;
+    }
     const el = document.getElementById(id);
     if (el) {
       el.classList.add('hidden');
@@ -12762,6 +12771,38 @@ function renderWishlistItemCard(p) {
     const resolvedName = accountName || draft.name || '';
     const resolvedPhone = accountPhone || draft.phone || '';
     const resolvedCity = (auth.city || profile.city || draft.city || '').trim();
+
+    if (typeof window.__vkOpenReactCheckoutSheet === 'function') {
+      const shipLabel = summary.shippingFee > 0 ? `Delivery ${formatINR(summary.shippingFee)}` : 'Free delivery';
+      const itemsLine = `${summary.itemsCount} ${summary.itemsCount === 1 ? 'item' : 'items'} · ${shipLabel}`;
+      const showEditPersonalization = Boolean(isBuyNow && AppState.buyNowItem && Array.isArray(AppState.buyNowItem.personalization) && AppState.buyNowItem.personalization.length > 0);
+      window.__vkEditCheckoutPersonalization = () => {
+        const pendingBuyNow = AppState.buyNowItem;
+        window.closeModalById('checkout-modal');
+        AppState.buyNowItem = pendingBuyNow;
+        AppState.checkoutMode = 'buy_now';
+        const prod = Store.getProductById(pendingBuyNow?.productId);
+        if (prod) window.openCustomOrderModal(prod, pendingBuyNow);
+      };
+      window.__vkOpenReactCheckoutSheet({
+        title: 'Confirm delivery',
+        subtitle: isStudioCheckout
+          ? `${studioReq?.pieceSnapshot?.title || 'Custom Commission'} (${studioReq?.requestNumber || ''})`
+          : 'Check your address before paying',
+        itemsLine,
+        payableFormatted: formatINR(summary.payable),
+        name: resolvedName,
+        phone: resolvedPhone,
+        address: resolvedAddr,
+        city: resolvedCity,
+        pincode: resolvedPin,
+        showEditPersonalization
+      });
+      if (typeof window !== 'undefined' && window.VistaraAnalytics && typeof window.VistaraAnalytics.trackInitiateCheckout === 'function') {
+        window.VistaraAnalytics.trackInitiateCheckout(summary);
+      }
+      return;
+    }
 
     if (nameEl) nameEl.value = resolvedName;
     if (phoneEl) phoneEl.value = resolvedPhone;

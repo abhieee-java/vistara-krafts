@@ -4,6 +4,7 @@ import {
   LiquidGlassTabBar,
   type LiquidGlassTabItem,
 } from "@/components/ui/liquid-glass-tab-bar";
+import "./checkout-sheet-mount";
 
 /* Lightweight inline SVGs so lucide-react stays out of the initial entry bundle */
 const StoreNavIcon = () => (
