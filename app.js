@@ -1325,13 +1325,15 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     }
 
     const nextRouteKey = `${AppState.currentRoute}:${AppState.currentRoute === 'product' ? AppState.currentProductId : AppState.currentRoute === 'catalog' ? `${AppState.catalogCategory}:${AppState.catalogSearch}` : ''}`;
+    const isInitialBoot = (lastRenderedRouteKey === '');
     const routeChanged = Boolean(forceResetScroll === true) || nextRouteKey !== lastRenderedRouteKey;
     if (nextRouteKey === lastRenderedRouteKey && forceResetScroll !== true) {
       return;
     }
     lastRenderedRouteKey = nextRouteKey;
 
-    renderActiveView({ resetScroll: routeChanged && !pendingCatalogRestorePlace });
+    const shouldResetOnTransition = Boolean(forceResetScroll === true) || (!isInitialBoot && routeChanged && !pendingCatalogRestorePlace);
+    renderActiveView({ resetScroll: shouldResetOnTransition });
     updateNavHighlight();
     syncAdaptiveNavigation();
     updateGlobalBadges();
@@ -7037,8 +7039,9 @@ function renderWishlistItemCard(p) {
     const preserveScroll = !shouldResetScroll;
     const prevScrollY = preserveScroll ? (window.pageYOffset || (document.documentElement ? document.documentElement.scrollTop : 0) || window.scrollY || 0) : 0;
 
-    // Prevent viewport height collapse / visual jumping during innerHTML replacement
-    const prevHeight = root.offsetHeight;
+    // Prevent viewport height collapse / visual jumping during innerHTML replacement (skip when replacing initial loading shell)
+    const isInitialShell = Boolean(document.getElementById('home-loading-shell') || document.getElementById('route-loading-shell'));
+    const prevHeight = isInitialShell ? 0 : root.offsetHeight;
     if (prevHeight > 0) {
       root.style.minHeight = prevHeight + 'px';
     }

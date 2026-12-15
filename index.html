@@ -556,6 +556,34 @@
       </section>
     </div>
   </main>
+  <script>
+    (function () {
+      try {
+        var h = (window.location.hash || '').toLowerCase();
+        var root = document.getElementById('app-view-root');
+        if (!root) return;
+        if (h.indexOf('#/cart') === 0) {
+          if (document.body) document.body.classList.add('route-cart');
+          root.innerHTML = '<div id="route-loading-shell" class="cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-6 gap-4" aria-busy="true" aria-label="Loading your bag">' +
+            '<div class="flex items-center gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">' +
+              '<div class="w-10 h-10 rounded-full bg-[#efeae1] animate-pulse shrink-0"></div>' +
+              '<h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight">Shopping Bag</h1>' +
+            '</div>' +
+            '<div class="min-h-[420px] grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start animate-pulse">' +
+              '<div class="lg:col-span-7 flex flex-col gap-3"><div class="h-24 rounded-xl bg-[#efeae1]"></div><div class="h-24 rounded-xl bg-[#efeae1]"></div></div>' +
+              '<div class="lg:col-span-5 h-56 rounded-2xl bg-[#efeae1]"></div>' +
+            '</div>' +
+          '</div>';
+        } else if (h && h !== '#' && h !== '#/home' && h.indexOf('#/home?') !== 0) {
+          root.innerHTML = '<div id="route-loading-shell" class="flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-6 sm:pt-4 gap-4 animate-pulse" aria-busy="true">' +
+            '<div class="h-8 w-48 rounded-lg bg-[#ebe6dc]"></div>' +
+            '<div class="h-40 rounded-2xl bg-[#efeae1]"></div>' +
+            '<div class="h-40 rounded-2xl bg-[#efeae1]"></div>' +
+          '</div>';
+        }
+      } catch (_e) {}
+    })();
+  </script>
 
   <!-- Global Editorial Footer -->
   <footer class="bg-surface-container-low border-t border-[#e4e0d8] px-4 sm:px-8 py-7 sm:py-9 pb-28 lg:pb-16">
