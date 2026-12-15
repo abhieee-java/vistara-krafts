@@ -1446,12 +1446,24 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       headerMenuBtn.style.display = '';
     }
 
-    // 3. Top Header Search Icon (Positioned to the left of Wishlist on all viewports)
+    // 3. Top Header Search Icon (Hide on Catalog, Custom Studio, Shopping Bag, Orders, Order Details, Checkout, and Profile/Settings)
     const headerSearchBtn = document.getElementById('btn-header-search');
     if (headerSearchBtn) {
-      headerSearchBtn.classList.remove('hidden', 'sm:hidden');
-      headerSearchBtn.classList.add('flex');
-      headerSearchBtn.style.display = '';
+      const hideSearchRoutes = ['catalog', 'cat', 'catalogue', 'custom-studio', 'cart', 'orders', 'order-detail', 'checkout', 'profile', 'account'];
+      const checkoutModalEl = document.getElementById('checkout-modal');
+      const isCheckoutOpen = Boolean(checkoutModalEl && !checkoutModalEl.classList.contains('hidden'));
+      const shouldHideSearch = hideSearchRoutes.includes(active) || isCheckoutOpen;
+      if (shouldHideSearch) {
+        headerSearchBtn.classList.add('hidden');
+        headerSearchBtn.classList.remove('flex');
+        headerSearchBtn.style.display = 'none';
+        const drawerEl = document.getElementById('header-search-bar-drawer');
+        if (drawerEl) drawerEl.classList.add('hidden');
+      } else {
+        headerSearchBtn.classList.remove('hidden', 'sm:hidden');
+        headerSearchBtn.classList.add('flex');
+        headerSearchBtn.style.display = '';
+      }
     }
 
     if (typeof Store !== 'undefined' && typeof Store.applyAnnouncementBar === 'function') {
@@ -13095,6 +13107,42 @@ function renderWishlistItemCard(p) {
     const resolvedName = accountName || draft.name || '';
     const resolvedPhone = accountPhone || draft.phone || '';
     const resolvedCity = (auth.city || profile.city || draft.city || '').trim();
+
+    if (typeof window.__vkOpenReactCheckoutSheet !== 'function' && typeof window.__vkLoadCheckoutSheet === 'function') {
+      window.__vkLoadCheckoutSheet().then(() => {
+        if (typeof window.__vkOpenReactCheckoutSheet === 'function') {
+          const shipLabel = summary.shippingFee > 0 ? `Delivery ${formatINR(summary.shippingFee)}` : 'Free delivery';
+          const itemsLine = `${summary.itemsCount} ${summary.itemsCount === 1 ? 'item' : 'items'} · ${shipLabel}`;
+          const showEditPersonalization = Boolean(isBuyNow && AppState.buyNowItem && Array.isArray(AppState.buyNowItem.personalization) && AppState.buyNowItem.personalization.length > 0);
+          window.__vkEditCheckoutPersonalization = () => {
+            const pendingBuyNow = AppState.buyNowItem;
+            window.closeModalById('checkout-modal');
+            AppState.buyNowItem = pendingBuyNow;
+            AppState.checkoutMode = 'buy_now';
+            const prod = Store.getProductById(pendingBuyNow?.productId);
+            if (prod) window.openCustomOrderModal(prod, pendingBuyNow);
+          };
+          window.__vkOpenReactCheckoutSheet({
+            title: 'Confirm delivery',
+            subtitle: isStudioCheckout
+              ? `${studioReq?.pieceSnapshot?.title || 'Custom Commission'} (${studioReq?.requestNumber || ''})`
+              : 'Check your address before paying',
+            itemsLine,
+            payableFormatted: formatINR(summary.payable),
+            name: resolvedName,
+            phone: resolvedPhone,
+            address: resolvedAddr,
+            city: resolvedCity,
+            pincode: resolvedPin,
+            showEditPersonalization
+          });
+          if (typeof window !== 'undefined' && window.VistaraAnalytics && typeof window.VistaraAnalytics.trackInitiateCheckout === 'function') {
+            window.VistaraAnalytics.trackInitiateCheckout(summary);
+          }
+        }
+      }).catch(() => {});
+      return;
+    }
 
     if (typeof window.__vkOpenReactCheckoutSheet === 'function') {
       const shipLabel = summary.shippingFee > 0 ? `Delivery ${formatINR(summary.shippingFee)}` : 'Free delivery';

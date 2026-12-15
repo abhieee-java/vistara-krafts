@@ -4,7 +4,6 @@ import {
   LiquidGlassTabBar,
   type LiquidGlassTabItem,
 } from "@/components/ui/liquid-glass-tab-bar";
-import "./checkout-sheet-mount";
 
 /* Lightweight inline SVGs so lucide-react stays out of the initial entry bundle */
 const StoreNavIcon = () => (
@@ -47,6 +46,7 @@ declare global {
   interface Window {
     navigateTo?: (route: string, param?: string) => void;
     __vkLoadReviewSheet?: () => Promise<unknown>;
+    __vkLoadCheckoutSheet?: () => Promise<unknown>;
     Store?: {
       getCartSummary?: () => { itemsCount?: number };
     };
@@ -61,6 +61,40 @@ if (typeof window !== "undefined") {
     }
     return reviewSheetLoadPromise;
   };
+  let checkoutSheetLoadPromise: Promise<unknown> | null = null;
+  window.__vkLoadCheckoutSheet = () => {
+    if (!checkoutSheetLoadPromise) {
+      checkoutSheetLoadPromise = import("./checkout-sheet-mount").then(
+        () =>
+          new Promise<void>((resolve) => {
+            if (typeof window.__vkOpenReactCheckoutSheet === "function") {
+              resolve();
+              return;
+            }
+            let tries = 0;
+            const check = () => {
+              if (typeof window.__vkOpenReactCheckoutSheet === "function" || tries >= 30) {
+                resolve();
+              } else {
+                tries += 1;
+                setTimeout(check, 16);
+              }
+            };
+            setTimeout(check, 0);
+          })
+      );
+    }
+    return checkoutSheetLoadPromise;
+  };
+  const h = (window.location.hash || "").toLowerCase();
+  if (h.startsWith("#/cart") || h.startsWith("#/product")) {
+    const warm = () => { window.__vkLoadCheckoutSheet?.().catch(() => {}); };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(warm, { timeout: 2500 });
+    } else {
+      setTimeout(warm, 1200);
+    }
+  }
 }
 
 type StorefrontTabId = "home" | "catalog" | "orders" | "cart";
