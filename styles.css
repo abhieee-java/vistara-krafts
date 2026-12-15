@@ -1305,6 +1305,7 @@ body.has-mini-cart-toast #global-toast {
 
 #cloudflare-auth-modal:not(.hidden) > div {
   animation: authModalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 /* ==========================================================================

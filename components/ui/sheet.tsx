@@ -69,26 +69,26 @@ export const Sheet: React.FC<SheetProps> = ({
     }
   };
 
-  const backdropTransition = prefersReducedMotion ? { duration: 0.01 } : { duration: 0.2 };
+  const backdropTransition = prefersReducedMotion ? { duration: 0.01 } : { duration: 0.22, ease: "easeOut" as const };
   const sheetInitial = prefersReducedMotion
     ? { opacity: 0 }
     : isMobile
-      ? { y: "100%", opacity: 0.9 }
+      ? { y: "100%" }
       : { opacity: 0, scale: 0.96, y: 12 };
   const sheetAnimate = prefersReducedMotion
     ? { opacity: 1 }
     : isMobile
-      ? { y: 0, opacity: 1 }
+      ? { y: 0 }
       : { opacity: 1, scale: 1, y: 0 };
   const sheetExit = prefersReducedMotion
     ? { opacity: 0 }
     : isMobile
-      ? { y: "100%", opacity: 0 }
+      ? { y: "100%" }
       : { opacity: 0, scale: 0.96, y: 12 };
   const sheetTransition = prefersReducedMotion
     ? { duration: 0.01 }
     : isMobile
-      ? { type: "spring" as const, stiffness: 360, damping: 34, mass: 0.8 }
+      ? { duration: 0.28, ease: [0.32, 0.72, 0, 1] as const }
       : { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const };
 
   const innerContent = (
@@ -170,7 +170,7 @@ export const Sheet: React.FC<SheetProps> = ({
     style: sheetStyle,
     onClick: (e: React.MouseEvent) => e.stopPropagation(),
     className: cn(
-      "w-full sm:max-w-[440px] max-h-[92dvh] sm:max-h-[90dvh] bg-white rounded-t-3xl sm:rounded-3xl shadow-[0_20px_50px_rgba(3,26,56,0.28)] border border-[#e6e2d8] flex flex-col overflow-hidden",
+      "w-full sm:max-w-[440px] max-h-[92dvh] sm:max-h-[90dvh] bg-white rounded-t-3xl sm:rounded-3xl shadow-[0_20px_50px_rgba(3,26,56,0.28)] border border-[#e6e2d8] flex flex-col overflow-hidden transform-gpu will-change-transform",
       className
     ),
   };
@@ -193,7 +193,7 @@ export const Sheet: React.FC<SheetProps> = ({
               onOpenChange(false);
             }
           }}
-          className="fixed inset-0 z-50 bg-primary/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-primary/60 flex items-end sm:items-center justify-center p-0 sm:p-4 will-change-[opacity]"
         >
           {onFormSubmit ? (
             <motion.form {...sharedProps} noValidate onSubmit={onFormSubmit}>

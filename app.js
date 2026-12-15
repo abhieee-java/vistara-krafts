@@ -11568,9 +11568,11 @@ function renderWishlistItemCard(p) {
       const emailInput = document.getElementById('cf-auth-email');
       if (remembered && emailInput && !emailInput.value) {
         emailInput.value = remembered;
-        setTimeout(() => { if (typeof pwd?.focus === 'function') pwd.focus(); }, 80);
-      } else if (emailInput && !emailInput.value) {
-        setTimeout(() => { if (typeof emailInput.focus === 'function') emailInput.focus(); }, 80);
+        if (window.innerWidth >= 640) {
+          setTimeout(() => { if (typeof pwd?.focus === 'function') pwd.focus(); }, 240);
+        }
+      } else if (emailInput && !emailInput.value && window.innerWidth >= 640) {
+        setTimeout(() => { if (typeof emailInput.focus === 'function') emailInput.focus(); }, 240);
       }
     } catch (_e) {}
 
@@ -11591,19 +11593,6 @@ function renderWishlistItemCard(p) {
     }
     const modal = document.getElementById('cloudflare-auth-modal');
     if (modal) modal.classList.remove('hidden');
-    if (typeof window !== 'undefined' && window.visualViewport) {
-      const formEl = document.getElementById('checkout-form');
-      const syncViewportHeight = () => {
-        if (!formEl || !modal || modal.classList.contains('hidden')) return;
-        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
-        formEl.style.maxHeight = `${h}px`;
-      };
-      syncViewportHeight();
-      if (!window.__vkCheckoutViewportBound) {
-        window.__vkCheckoutViewportBound = true;
-        window.visualViewport.addEventListener('resize', syncViewportHeight);
-      }
-    }
     syncBodyModalLock();
   };
 
@@ -12756,7 +12745,6 @@ function renderWishlistItemCard(p) {
 
     if (typeof Store.isAuthenticated === 'function' && !Store.isAuthenticated()) {
       window.openCloudflareAuthModal(true);
-      window.showToast('Sign In Required to Place Order', 'Sign in with Google or Email to continue to checkout');
       return;
     }
 
@@ -13099,7 +13087,6 @@ function renderWishlistItemCard(p) {
       if (modal) modal.classList.add('hidden');
       syncBodyModalLock();
       window.openCloudflareAuthModal(true);
-      window.showToast('Sign In Required', 'Please sign in before placing an order');
       return;
     }
 

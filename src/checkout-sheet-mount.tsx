@@ -160,14 +160,19 @@ function CheckoutSheetHost() {
       if (isMobile) {
         const availH = vv ? Math.max(240, Math.round(vv.height)) : window.innerHeight;
         const offsetTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
-        setOverlayStyle({ top: `${offsetTop}px`, height: `${availH}px`, bottom: "auto" });
-        setSheetStyle({ maxHeight: `${availH}px` });
         const kb = Boolean(vv && vv.height < window.innerHeight * 0.78);
+        if (kb || offsetTop > 0) {
+          setOverlayStyle({ top: `${offsetTop}px`, height: `${availH}px`, bottom: "auto" });
+          setSheetStyle({ maxHeight: `${availH}px` });
+        } else {
+          setOverlayStyle((prev) => (Object.keys(prev).length ? {} : prev));
+          setSheetStyle((prev) => (Object.keys(prev).length ? {} : prev));
+        }
         setIsKbOpen(kb);
         setInlineFooter(kb && availH < 430);
       } else {
-        setOverlayStyle({});
-        setSheetStyle({});
+        setOverlayStyle((prev) => (Object.keys(prev).length ? {} : prev));
+        setSheetStyle((prev) => (Object.keys(prev).length ? {} : prev));
         setIsKbOpen(false);
         setInlineFooter(false);
       }
