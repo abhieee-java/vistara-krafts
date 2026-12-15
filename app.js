@@ -6120,9 +6120,14 @@ function renderWishlistItemCard(p) {
     const computedItemsSub = items.reduce((acc, it) => acc + Number(it.totalPrice ?? (Number(it.price ?? it.unitPrice ?? 0) * Number(it.qty ?? it.quantity ?? 1))), 0);
     const subtotalNum = (ord.subtotal != null && Number(ord.subtotal) > 0) ? Number(ord.subtotal) : computedItemsSub;
     const discountNum = Number(ord.discount ?? ord.discountAmount ?? 0);
-    const shippingNum = Number(ord.shipping ?? ord.shippingAmount ?? 0);
-    const createdDateStr = ord.createdAt || ord.created_at
-      ? new Date(ord.createdAt || ord.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    const shippingNum = Number(ord.shippingFee ?? ord.shipping_fee ?? ord.shipping ?? ord.shippingAmount ?? 0);
+    const createdDateStr = ord.createdAt || ord.created_at || ord.date
+      ? (() => {
+          const rawD = ord.createdAt || ord.created_at;
+          if (!rawD) return String(ord.date || '');
+          const d = new Date(rawD);
+          return isNaN(d.getTime()) ? String(ord.date || '') : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        })()
       : '';
     const awbVal = String(ord.awb || ord.tracking_number || '').trim();
     const courierVal = String(ord.courier || ord.courier_name || '').trim();
@@ -6133,37 +6138,44 @@ function renderWishlistItemCard(p) {
                    (stdStatus === 'shipped' || stdStatus === 'dispatched' || stdStatus === 'in_transit' || stdStatus === 'out_for_delivery') ? 3 :
                    (stdStatus === 'packed' || stdStatus === 'ready_to_ship' || stdStatus === 'processing' || stdStatus === 'in_production') ? 2 : 1;
 
-    const preservationStages = [
-      'Awaiting Garland Dispatch',
-      'Garland Received & Drying',
-      '2D Design Mockup Ready',
-      'Multi-Layer Resin Pour',
-      'Edge Grinding & Polish',
-      '24K Gold & Brass Finishing',
-      'Studio Quality Check',
-      'Shipped to Customer'
-    ];
-    const currentStage = Number(ord.customStage) || 1;
+    const isCustomOrder = Boolean(ord.isCustom || ord.isCustomPreservation);
+    const preservationStages = Array.isArray(ord.stages) && isCustomOrder && ord.stages.length >= 6
+      ? ord.stages
+      : [
+          'Awaiting Garland Dispatch',
+          'Garland Received & Drying',
+          '2D Design Mockup Ready',
+          'Multi-Layer Resin Pour',
+          'Edge Grinding & Polish',
+          '24K Gold & Brass Finishing',
+          'Studio Quality Check',
+          'Shipped to Customer'
+        ];
+    const currentStage = Number(ord.customStage) || (typeof ord.stageIndex === 'number' ? Math.max(1, ord.stageIndex + 1) : 1);
     const canRate = statusMeta.key === 'delivered' && items.some(it => it && it.productId);
     const firstRatePid = canRate ? (items.find(it => it && it.productId)?.productId || '') : '';
     const isPreDispatch = ['pending', 'confirmed', 'processing', 'packed', 'ready_to_ship'].includes(stdStatus);
-    const addr = ord.address || {};
+    const rawAddr = ord.address;
+    const addrObj = (rawAddr && typeof rawAddr === 'object') ? rawAddr : (ord.shippingAddress && typeof ord.shippingAddress === 'object' ? ord.shippingAddress : {});
     const cust = ord.customer || {};
-    const streetLine = addr.street || addr.line1 || ord.address_line1 || '';
-    const cityLine = [addr.city || ord.city, addr.state || ord.state, addr.pin || ord.pincode].filter(Boolean).join(', ');
-    const payStatusRaw = String(ord.paymentStatus || (statusMeta.key === 'failed' ? 'failed' : 'paid')).toLowerCase();
+    const custName = cust.name || ord.customerName || addrObj.fullName || addrObj.name || '';
+    const custPhone = cust.phone || ord.customerPhone || ord.phone || addrObj.phone || '';
+    const custEmail = cust.email || ord.customerEmail || ord.email || '';
+    const streetLine = (typeof rawAddr === 'string' ? rawAddr.trim() : '') || addrObj.street || addrObj.line1 || ord.address_line1 || '';
+    const cityLine = [addrObj.city || ord.city, addrObj.state || ord.state, addrObj.pin || addrObj.pincode || ord.pincode].filter(Boolean).join(', ');
+    const payStatusRaw = String(ord.paymentStatus || ord.payment_status || (statusMeta.key === 'failed' ? 'failed' : 'paid')).toLowerCase();
     const payStatusLabel = payStatusRaw === 'paid' || payStatusRaw === 'captured' ? 'Paid' : payStatusRaw === 'failed' ? 'Failed' : 'Pending';
     const payMethodLabel = ord.paymentMethod || ord.payment_method || 'Razorpay Online';
 
     return `
-      <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-3 pb-24">
-        <div class="flex items-center justify-between gap-3 mb-4">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-6 sm:pt-4 sm:pb-8 gap-4">
+        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">
           <div class="flex items-center gap-3 min-w-0">
-            <button type="button" onclick="window.goBackFromOrderDetail()" aria-label="Back to My Orders" class="w-10 h-10 rounded-full bg-white border border-[#e4e0d8] flex items-center justify-center text-primary hover:bg-surface-container-low active:scale-95 transition cursor-pointer shrink-0">
-              <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+            <button type="button" onclick="window.goBackFromOrderDetail()" aria-label="Back to My Orders" class="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-primary flex items-center justify-center shrink-0 active:scale-[0.95] transition cursor-pointer">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_back</span>
             </button>
             <div class="min-w-0">
-              <h1 class="font-headline text-xl sm:text-2xl font-bold text-primary truncate">Order Details</h1>
+              <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight truncate">Order Details</h1>
               <p class="text-xs text-on-surface-variant truncate">#${esc(displayOrderNumber)}${createdDateStr ? ` · ${esc(createdDateStr)}` : ''}</p>
             </div>
           </div>
@@ -6172,188 +6184,195 @@ function renderWishlistItemCard(p) {
           </button>
         </div>
 
-        <div class="space-y-4">
-          <!-- Status & Progress Timeline -->
-          <section class="rounded-2xl bg-white border border-[#e6e1d8] p-4 sm:p-5">
-            <div class="flex items-center justify-between gap-3 mb-4">
-              <div class="flex items-center gap-3">
-                <div class="w-11 h-11 rounded-full ${statusMeta.iconBg} flex items-center justify-center shrink-0">
-                  <span class="material-symbols-outlined text-[22px]">${statusMeta.icon}</span>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div class="lg:col-span-7 space-y-3.5">
+            <!-- Status & Progress Timeline -->
+            <section class="rounded-2xl bg-white border border-[#e6e1d8] p-3.5 sm:p-4">
+              <div class="flex items-center justify-between gap-3 mb-3.5">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl ${statusMeta.iconBg} flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[20px]">${statusMeta.icon}</span>
+                  </div>
+                  <div class="min-w-0">
+                    <h2 class="text-[15px] font-bold text-primary truncate">${esc(statusMeta.label)}</h2>
+                    <p class="text-xs text-on-surface-variant">${isCustomOrder ? 'Bespoke Studio Order' : 'Standard Storefront Order'}</p>
+                  </div>
                 </div>
-                <div>
-                  <h2 class="text-base font-bold text-primary">${esc(statusMeta.label)}</h2>
-                  <p class="text-xs text-on-surface-variant">${ord.isCustom ? 'Bespoke Studio Order' : 'Standard Storefront Order'}</p>
-                </div>
+                <span class="px-2.5 py-1 rounded-full border text-[11px] font-bold ${statusMeta.badgeClass} shrink-0">${esc(payStatusLabel)}</span>
               </div>
-              <span class="px-2.5 py-1 rounded-full border text-[11px] font-bold ${statusMeta.badgeClass}">${esc(payStatusLabel)}</span>
-            </div>
 
-            ${(statusMeta.key === 'cancelled' || statusMeta.key === 'failed') ? `
-              <div class="rounded-xl bg-[#faf8f4] border border-[#ece7dc] p-3 text-xs text-on-surface-variant">
-                ${statusMeta.key === 'failed'
-                  ? 'Payment was not completed for this order. No amount was charged.'
-                  : 'This order has been cancelled.'}
-              </div>
-            ` : ord.isCustom ? `
-              <div class="space-y-2.5 pt-2 border-t border-[#f0ece4]">
-                <div class="flex items-center justify-between text-xs font-semibold text-primary">
-                  <span>Bespoke Stage ${currentStage} of 8</span>
-                  <span class="text-[#9e3322]">${Math.round((currentStage / 8) * 100)}%</span>
+              ${(statusMeta.key === 'cancelled' || statusMeta.key === 'failed') ? `
+                <div class="rounded-xl bg-[#faf8f4] border border-[#ece7dc] p-3 text-xs text-on-surface-variant">
+                  ${statusMeta.key === 'failed'
+                    ? 'Payment was not completed for this order. No amount was charged.'
+                    : 'This order has been cancelled.'}
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  ${preservationStages.map((st, idx) => {
-                    const stepNum = idx + 1;
-                    const done = stepNum <= currentStage;
+              ` : isCustomOrder ? `
+                <div class="space-y-2.5 pt-2.5 border-t border-[#f0ece4]">
+                  <div class="flex items-center justify-between text-xs font-semibold text-primary">
+                    <span>Bespoke Stage ${currentStage} of ${preservationStages.length}</span>
+                    <span class="text-[#9e3322]">${Math.round((currentStage / preservationStages.length) * 100)}%</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    ${preservationStages.map((st, idx) => {
+                      const stepNum = idx + 1;
+                      const done = stepNum <= currentStage;
+                      return `
+                        <div class="flex items-center gap-2 text-xs ${done ? 'text-primary font-semibold' : 'text-on-surface-variant/65'}">
+                          <span class="material-symbols-outlined text-[16px] ${done ? 'text-[#9e3322]' : 'text-[#cfc9be]'}">${done ? 'check_circle' : 'radio_button_unchecked'}</span>
+                          <span class="truncate">${stepNum}. ${esc(st)}</span>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                  ${currentStage === 3 ? `
+                    <button type="button" onclick="window.handleApproveOrderMockup('${esc(cleanOrderId)}')" class="mt-2 w-full sm:w-auto min-h-[38px] px-4 py-2 rounded-xl bg-[#9e3322] text-white text-xs font-bold cursor-pointer">
+                      Approve 2D Layout Mockup
+                    </button>
+                  ` : ''}
+                </div>
+              ` : `
+                <div class="grid grid-cols-4 gap-2 pt-3 border-t border-[#f0ece4]">
+                  ${[
+                    { label: 'Placed', step: 1 },
+                    { label: 'Packed', step: 2 },
+                    { label: 'Shipped', step: 3 },
+                    { label: 'Delivered', step: 4 }
+                  ].map(st => {
+                    const done = stdIdx >= st.step;
                     return `
-                      <div class="flex items-center gap-2 text-xs ${done ? 'text-primary font-semibold' : 'text-on-surface-variant/65'}">
-                        <span class="material-symbols-outlined text-[16px] ${done ? 'text-[#9e3322]' : 'text-[#cfc9be]'}">${done ? 'check_circle' : 'radio_button_unchecked'}</span>
-                        <span class="truncate">${stepNum}. ${esc(st)}</span>
+                      <div class="flex flex-col items-center text-center">
+                        <div class="w-full h-1.5 rounded-full mb-1.5 ${done ? 'bg-[#9e3322]' : 'bg-[#eae4d9]'}"></div>
+                        <span class="text-[11px] ${done ? 'font-bold text-primary' : 'text-on-surface-variant/70'}">${st.label}</span>
                       </div>
                     `;
                   }).join('')}
                 </div>
-                ${currentStage === 3 ? `
-                  <button type="button" onclick="window.handleApproveOrderMockup('${esc(cleanOrderId)}')" class="mt-2 w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-xl bg-[#9e3322] text-white text-xs font-bold cursor-pointer">
-                    Approve 2D Layout Mockup
-                  </button>
-                ` : ''}
-              </div>
-            ` : `
-              <div class="grid grid-cols-4 gap-2 pt-3 border-t border-[#f0ece4]">
-                ${[
-                  { label: 'Placed', step: 1 },
-                  { label: 'Packed', step: 2 },
-                  { label: 'Shipped', step: 3 },
-                  { label: 'Delivered', step: 4 }
-                ].map(st => {
-                  const done = stdIdx >= st.step;
+              `}
+            </section>
+
+            <!-- Items Ordered -->
+            <section class="rounded-2xl bg-white border border-[#e6e1d8] p-3.5 sm:p-4">
+              <h2 class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-3">Items (${items.length})</h2>
+              <div class="divide-y divide-[#f1ede5]">
+                ${items.map(it => {
+                  const qty = Number(it.qty ?? it.quantity ?? 1);
+                  const unitPrice = Number(it.price ?? it.unitPrice ?? 0);
+                  const lineTotal = Number(it.totalPrice ?? (unitPrice * qty));
+                  const variantLabel = it.variantName || it.variantLabel || it.variant || '';
+                  const pid = it.productId ? String(it.productId) : '';
+                  const pData = it.personalization && typeof it.personalization === 'object' ? it.personalization : null;
+                  const pFields = pData && Array.isArray(pData.fields) ? pData.fields : [];
                   return `
-                    <div class="flex flex-col items-center text-center">
-                      <div class="w-full h-1.5 rounded-full mb-1.5 ${done ? 'bg-[#9e3322]' : 'bg-[#eae4d9]'}"></div>
-                      <span class="text-[11px] ${done ? 'font-bold text-primary' : 'text-on-surface-variant/70'}">${st.label}</span>
+                    <div class="py-2.5 first:pt-0 last:pb-0 flex items-start gap-3">
+                      <img src="${esc(resolveOrderItemImage(it))}" alt="${esc(it.productName || 'Product')}" onclick="${pid ? `navigateTo('product', '${esc(pid)}')` : ''}" class="w-14 h-14 rounded-xl border border-[#ece8e0] bg-[#faf8f4] object-cover shrink-0 ${pid ? 'cursor-pointer' : ''}">
+                      <div class="flex-1 min-w-0">
+                        <p onclick="${pid ? `navigateTo('product', '${esc(pid)}')` : ''}" class="text-sm font-semibold text-primary ${pid ? 'hover:underline cursor-pointer' : ''}">${esc(it.productName || it.name || 'Handcrafted Piece')}</p>
+                        ${variantLabel ? `<p class="text-xs text-on-surface-variant mt-0.5">${esc(variantLabel)}</p>` : ''}
+                        <p class="text-xs text-on-surface-variant mt-0.5">Qty ${qty} × ₹${unitPrice.toLocaleString('en-IN')}</p>
+                        ${pFields.length > 0 ? `
+                          <div class="mt-2 rounded-xl bg-[#faf8f4] border border-[#ece7dc] p-2.5 space-y-1 text-xs">
+                            ${pFields.map(pf => pf.type === 'photo' && pf.value ? `
+                              <div class="flex items-center justify-between gap-2">
+                                <span class="text-on-surface-variant">${esc(pf.label)}:</span>
+                                <button type="button" onclick="window.viewPrivateCustomOrderPhoto('${esc(pf.value)}', '${esc(pf.label)}')" class="font-semibold text-[#9e3322] hover:underline cursor-pointer">View Photo</button>
+                              </div>
+                            ` : `
+                              <div><span class="text-on-surface-variant">${esc(pf.label)}:</span> <span class="font-medium text-primary">${esc(pf.value)}</span></div>
+                            `).join('')}
+                          </div>
+                        ` : ''}
+                      </div>
+                      <span class="text-sm font-bold text-primary shrink-0">₹${lineTotal.toLocaleString('en-IN')}</span>
                     </div>
                   `;
                 }).join('')}
               </div>
-            `}
-          </section>
+            </section>
 
-          <!-- Items Ordered -->
-          <section class="rounded-2xl bg-white border border-[#e6e1d8] p-4 sm:p-5">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-3.5">Items (${items.length})</h2>
-            <div class="divide-y divide-[#f1ede5]">
-              ${items.map(it => {
-                const qty = Number(it.qty ?? it.quantity ?? 1);
-                const unitPrice = Number(it.price ?? it.unitPrice ?? 0);
-                const lineTotal = Number(it.totalPrice ?? (unitPrice * qty));
-                const variantLabel = it.variantName || it.variant || '';
-                const pid = it.productId ? String(it.productId) : '';
-                const pData = it.personalization && typeof it.personalization === 'object' ? it.personalization : null;
-                const pFields = pData && Array.isArray(pData.fields) ? pData.fields : [];
-                return `
-                  <div class="py-3 first:pt-0 last:pb-0 flex items-start gap-3">
-                    <img src="${esc(resolveOrderItemImage(it))}" alt="${esc(it.productName || 'Product')}" onclick="${pid ? `navigateTo('product', '${esc(pid)}')` : ''}" class="w-16 h-16 rounded-xl border border-[#ece8e0] bg-[#faf8f4] object-cover shrink-0 ${pid ? 'cursor-pointer' : ''}">
-                    <div class="flex-1 min-w-0">
-                      <p onclick="${pid ? `navigateTo('product', '${esc(pid)}')` : ''}" class="text-sm font-semibold text-primary ${pid ? 'hover:underline cursor-pointer' : ''}">${esc(it.productName || it.name || 'Handcrafted Piece')}</p>
-                      ${variantLabel ? `<p class="text-xs text-on-surface-variant mt-0.5">${esc(variantLabel)}</p>` : ''}
-                      <p class="text-xs text-on-surface-variant mt-0.5">Qty ${qty} × ₹${unitPrice.toLocaleString('en-IN')}</p>
-                      ${pFields.length > 0 ? `
-                        <div class="mt-2 rounded-xl bg-[#faf8f4] border border-[#ece7dc] p-2.5 space-y-1 text-xs">
-                          ${pFields.map(pf => pf.type === 'photo' && pf.value ? `
-                            <div class="flex items-center justify-between gap-2">
-                              <span class="text-on-surface-variant">${esc(pf.label)}:</span>
-                              <button type="button" onclick="window.viewPrivateCustomOrderPhoto('${esc(pf.value)}', '${esc(pf.label)}')" class="font-semibold text-[#9e3322] hover:underline cursor-pointer">View Photo</button>
-                            </div>
-                          ` : `
-                            <div><span class="text-on-surface-variant">${esc(pf.label)}:</span> <span class="font-medium text-primary">${esc(pf.value)}</span></div>
-                          `).join('')}
-                        </div>
-                      ` : ''}
-                    </div>
-                    <span class="text-sm font-bold text-primary shrink-0">₹${lineTotal.toLocaleString('en-IN')}</span>
+            <!-- Courier & Tracking -->
+            ${(awbVal || courierVal || statusMeta.key === 'shipped' || statusMeta.key === 'delivered') ? `
+              <section class="rounded-2xl bg-white border border-[#e6e1d8] p-3.5 sm:p-4">
+                <h2 class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-2.5">Shipment & Tracking</h2>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="space-y-0.5 text-sm">
+                    <p class="font-semibold text-primary">${esc(courierVal || 'Courier Partner')}</p>
+                    <p class="text-xs text-on-surface-variant">Tracking ID: <span class="font-mono text-primary font-semibold">${esc(awbVal || 'Pending dispatch')}</span></p>
                   </div>
-                `;
-              }).join('')}
-            </div>
-          </section>
-
-          <!-- Courier & Tracking -->
-          ${(awbVal || courierVal || statusMeta.key === 'shipped' || statusMeta.key === 'delivered') ? `
-            <section class="rounded-2xl bg-white border border-[#e6e1d8] p-4 sm:p-5">
-              <h2 class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-3">Shipment & Tracking</h2>
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="space-y-1 text-sm">
-                  <p class="font-semibold text-primary">${esc(courierVal || 'Courier Partner')}</p>
-                  <p class="text-xs text-on-surface-variant">Tracking ID: <span class="font-mono text-primary font-semibold">${esc(awbVal || 'Not yet assigned')}</span></p>
+                  <div class="flex items-center gap-2">
+                    ${awbVal ? `
+                      <button type="button" onclick="window.copyOrderField('${esc(awbVal)}', this, 'Copy AWB')" class="inline-flex items-center gap-1 min-h-[34px] px-3 py-1.5 rounded-full border border-[#dfd9ce] bg-white text-xs font-semibold text-primary hover:bg-surface-container-low cursor-pointer">
+                        <span class="material-symbols-outlined text-[15px]">content_copy</span><span>Copy AWB</span>
+                      </button>
+                    ` : ''}
+                    ${trackUrl ? `
+                      <a href="${esc(trackUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-full bg-primary text-white text-xs font-semibold hover:bg-[#06244c]">
+                        <span class="material-symbols-outlined text-[15px]">open_in_new</span>Track Shipment
+                      </a>
+                    ` : ''}
+                  </div>
                 </div>
-                <div class="flex items-center gap-2">
-                  ${awbVal ? `
-                    <button type="button" onclick="window.copyOrderField('${esc(awbVal)}', this, 'Copy AWB')" class="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-full border border-[#dfd9ce] bg-white text-xs font-semibold text-primary hover:bg-surface-container-low cursor-pointer">
-                      <span class="material-symbols-outlined text-[15px]">content_copy</span><span>Copy AWB</span>
-                    </button>
-                  ` : ''}
-                  ${trackUrl ? `
-                    <a href="${esc(trackUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[36px] px-4 py-1.5 rounded-full bg-primary text-white text-xs font-semibold hover:bg-[#06244c]">
-                      <span class="material-symbols-outlined text-[15px]">open_in_new</span>Track Shipment
-                    </a>
-                  ` : ''}
+              </section>
+            ` : ''}
+          </div>
+
+          <div class="lg:col-span-5 space-y-3.5">
+            <!-- Payment Breakdown -->
+            <section class="rounded-2xl bg-white border border-[#e6e1d8] p-3.5 sm:p-4">
+              <h2 class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-2.5">Payment Summary</h2>
+              <div class="space-y-1.5 text-xs sm:text-sm">
+                <div class="flex justify-between text-on-surface-variant"><span>Subtotal</span><span>₹${subtotalNum.toLocaleString('en-IN')}</span></div>
+                ${discountNum > 0 ? `<div class="flex justify-between text-emerald-700 font-medium"><span>Discount</span><span>-₹${discountNum.toLocaleString('en-IN')}</span></div>` : ''}
+                <div class="flex justify-between text-on-surface-variant"><span>Delivery</span><span>${shippingNum === 0 ? 'Free' : `₹${shippingNum.toLocaleString('en-IN')}`}</span></div>
+                <div class="pt-2 border-t border-[#f0ece4] flex justify-between font-bold text-primary text-sm sm:text-base">
+                  <span>Total ${payStatusLabel === 'Paid' ? 'Paid' : ''}</span>
+                  <span>₹${totalNum.toLocaleString('en-IN')}</span>
+                </div>
+                <div class="pt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
+                  <span>Method: <strong class="text-primary font-semibold">${esc(payMethodLabel)}</strong></span>
+                  <span>Status: <strong class="text-primary font-semibold">${esc(payStatusLabel)}</strong></span>
                 </div>
               </div>
             </section>
-          ` : ''}
 
-          <!-- Payment Breakdown -->
-          <section class="rounded-2xl bg-white border border-[#e6e1d8] p-4 sm:p-5">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-3">Payment Summary</h2>
-            <div class="space-y-2 text-sm">
-              <div class="flex justify-between text-on-surface-variant"><span>Subtotal</span><span>₹${subtotalNum.toLocaleString('en-IN')}</span></div>
-              ${discountNum > 0 ? `<div class="flex justify-between text-emerald-700 font-medium"><span>Discount</span><span>-₹${discountNum.toLocaleString('en-IN')}</span></div>` : ''}
-              <div class="flex justify-between text-on-surface-variant"><span>Delivery</span><span>${shippingNum === 0 ? 'Free' : `₹${shippingNum.toLocaleString('en-IN')}`}</span></div>
-              <div class="pt-2 border-t border-[#f0ece4] flex justify-between font-bold text-primary text-base">
-                <span>Total ${payStatusLabel === 'Paid' ? 'Paid' : ''}</span>
-                <span>₹${totalNum.toLocaleString('en-IN')}</span>
+            <!-- Delivery Address (Never hidden when missing) -->
+            <section class="rounded-2xl bg-white border border-[#e6e1d8] p-3.5 sm:p-4">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <h2 class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Delivery Details</h2>
+                ${(!streetLine && !cityLine) ? `<button type="button" onclick="navigateTo('profile')" class="text-[11px] font-semibold text-[#9e3322] hover:underline cursor-pointer">Update Saved Address</button>` : ''}
               </div>
-              <div class="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
-                <span>Method: <strong class="text-primary font-semibold">${esc(payMethodLabel)}</strong></span>
-                <span>Status: <strong class="text-primary font-semibold">${esc(payStatusLabel)}</strong></span>
-              </div>
-            </div>
-          </section>
-
-          <!-- Delivery Address -->
-          ${(cust.name || streetLine || cityLine) ? `
-            <section class="rounded-2xl bg-white border border-[#e6e1d8] p-4 sm:p-5">
-              <h2 class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-2.5">Delivery Details</h2>
-              <div class="text-sm text-primary space-y-1">
-                ${cust.name ? `<p class="font-semibold">${esc(cust.name)}</p>` : ''}
+              <div class="text-xs sm:text-sm text-primary space-y-1">
+                ${custName ? `<p class="font-semibold">${esc(custName)}</p>` : ''}
                 ${streetLine ? `<p class="text-on-surface-variant">${esc(streetLine)}</p>` : ''}
                 ${cityLine ? `<p class="text-on-surface-variant">${esc(cityLine)}</p>` : ''}
-                ${cust.phone ? `<p class="text-xs text-on-surface-variant pt-1">Phone: ${esc(cust.phone)}</p>` : ''}
+                ${(!streetLine && !cityLine) ? `<p class="text-xs text-on-surface-variant italic">Delivery address was not recorded on this order.</p>` : ''}
+                ${custPhone ? `<p class="text-xs text-on-surface-variant pt-0.5">Phone: ${esc(custPhone)}</p>` : ''}
+                ${custEmail ? `<p class="text-xs text-on-surface-variant">Email: ${esc(custEmail)}</p>` : ''}
               </div>
             </section>
-          ` : ''}
 
-          <!-- Actions -->
-          <section class="flex flex-wrap items-center gap-2.5 pt-1">
-            ${statusMeta.key !== 'failed' ? `
-              <button type="button" onclick="window.openOrderInvoiceModal('${esc(cleanOrderId)}')" class="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl border border-[#dfd9ce] bg-white hover:bg-surface-container-low text-primary text-xs font-semibold cursor-pointer">
-                <span class="material-symbols-outlined text-[17px]">description</span>Download Invoice
+            <!-- Actions -->
+            <section class="flex flex-wrap items-center gap-2 pt-0.5">
+              ${statusMeta.key !== 'failed' ? `
+                <button type="button" onclick="window.openOrderInvoiceModal('${esc(cleanOrderId)}')" class="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-[#dfd9ce] bg-white hover:bg-surface-container-low text-primary text-xs font-semibold cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">description</span>Download Invoice
+                </button>
+              ` : ''}
+              ${items.length > 0 && statusMeta.key !== 'failed' ? `
+                <button type="button" onclick="window.handleReorder('${esc(cleanOrderId)}')" class="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-primary hover:bg-[#06244c] text-white text-xs font-semibold cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">replay</span>Buy Again
+                </button>
+              ` : ''}
+              ${canRate && firstRatePid ? `
+                <button type="button" onclick="window.openReviewSheet('${esc(firstRatePid)}')" class="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-[#dfd9ce] bg-white hover:bg-surface-container-low text-primary text-xs font-semibold cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px] text-amber-600">star</span>Rate Order
+                </button>
+              ` : ''}
+              <button type="button" onclick="window.openOrderSupport('${esc(displayOrderNumber)}', ${isPreDispatch ? 'true' : 'false'})" class="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-[#dfd9ce] bg-white hover:bg-surface-container-low text-primary text-xs font-semibold cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">help_outline</span>${isPreDispatch ? 'Cancel / Get Help' : 'Get Help'}
               </button>
-            ` : ''}
-            ${items.length > 0 && statusMeta.key !== 'failed' ? `
-              <button type="button" onclick="window.handleReorder('${esc(cleanOrderId)}')" class="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-primary hover:bg-[#06244c] text-white text-xs font-semibold cursor-pointer">
-                <span class="material-symbols-outlined text-[17px]">replay</span>Buy Again
-              </button>
-            ` : ''}
-            ${canRate && firstRatePid ? `
-              <button type="button" onclick="window.openReviewSheet('${esc(firstRatePid)}')" class="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl border border-[#dfd9ce] bg-white hover:bg-surface-container-low text-primary text-xs font-semibold cursor-pointer">
-                <span class="material-symbols-outlined text-[17px] text-amber-600">star</span>Rate Order
-              </button>
-            ` : ''}
-            <button type="button" onclick="window.openOrderSupport('${esc(displayOrderNumber)}', ${isPreDispatch ? 'true' : 'false'})" class="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl border border-[#dfd9ce] bg-white hover:bg-surface-container-low text-primary text-xs font-semibold cursor-pointer">
-              <span class="material-symbols-outlined text-[17px]">help_outline</span>${isPreDispatch ? 'Cancel / Get Help' : 'Get Help'}
-            </button>
-          </section>
+            </section>
+          </div>
         </div>
       </div>
     `;
@@ -13139,8 +13158,15 @@ function renderWishlistItemCard(p) {
           if (typeof window !== 'undefined' && window.VistaraAnalytics && typeof window.VistaraAnalytics.trackInitiateCheckout === 'function') {
             window.VistaraAnalytics.trackInitiateCheckout(summary);
           }
+        } else if (typeof window.showToast === 'function') {
+          window.showToast('Checkout Unavailable', 'Please try again in a moment.');
         }
-      }).catch(() => {});
+      }).catch((err) => {
+        console.error('Lazy checkout load failed:', err);
+        if (typeof window.showToast === 'function') {
+          window.showToast('Unable to Open Checkout', 'Please check your connection and tap Checkout again.');
+        }
+      });
       return;
     }
 
@@ -13525,8 +13551,22 @@ function renderWishlistItemCard(p) {
       return;
     }
 
-    // Persist draft and prepare payload
+    // Persist draft & sync updated customer delivery address to DB immediately without delay
     persistCurrentCheckoutDraft();
+    if (typeof Store.savePatronProfile === 'function') {
+      const addressChanged = address !== (profile.defaultAddress || profile.address || '') ||
+        city !== (profile.city || '') ||
+        pincode !== (profile.pincode || '') ||
+        name !== (profile.name || '') ||
+        phone !== (profile.phone || '');
+      if (addressChanged) {
+        try {
+          Store.savePatronProfile({ name, phone, defaultAddress: address, address, city, pincode });
+        } catch (profErr) {
+          console.warn('Address sync warning:', profErr);
+        }
+      }
+    }
     const isStudioCheckout = AppState.checkoutMode === 'custom_studio' && Boolean(AppState.checkoutStudioRequest);
     const studioReq = isStudioCheckout ? AppState.checkoutStudioRequest : null;
     const isBuyNow = !isStudioCheckout && AppState.checkoutMode === 'buy_now' && Boolean(AppState.buyNowItem);

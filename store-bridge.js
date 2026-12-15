@@ -1778,18 +1778,20 @@
           };
           safeWrite(STORAGE_KEYS.REGISTERED_USERS, registeredUsers);
         }
-        callCloudflareEdge('/auth/profile', 'PUT', {
+        Promise.resolve(callCloudflareEdge('/auth/profile', 'PUT', {
           name: sessionObj.name,
           phone: sessionObj.phone || '',
           address: resolvedAddress,
           city: resolvedCity,
           pincode: resolvedPin,
           wishlist: this.getWishlist()
+        })).catch((err) => {
+          console.warn('[StorefrontBridge] Profile edge sync failed:', err?.message || err);
         });
         if (global.VistaraSupabase && typeof global.VistaraSupabase.upsertProfile === 'function') {
           const authUserId = (existingAuth && existingAuth.userId) || sessionObj.userId;
           if (authUserId) {
-            global.VistaraSupabase.upsertProfile({
+            Promise.resolve(global.VistaraSupabase.upsertProfile({
               id: authUserId,
               email: sessionObj.email,
               full_name: sessionObj.name,
@@ -1797,6 +1799,8 @@
               address: resolvedAddress,
               pincode: resolvedPin,
               wishlist: this.getWishlist()
+            })).catch((err) => {
+              console.warn('[StorefrontBridge] Supabase profile upsert failed:', err?.message || err);
             });
           }
         }
