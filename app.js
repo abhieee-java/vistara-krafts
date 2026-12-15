@@ -1401,18 +1401,11 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     }
 
     // 2. Hamburger Menu Button:
-    // Must NOT show up on the orders page, bag/cart page, or during checkout modal flow.
+    // Persistently visible across all routes and viewports.
     const headerMenuBtn = document.getElementById('btn-header-menu');
-    const isCheckoutOpen = !document.getElementById('checkout-modal')?.classList.contains('hidden');
     if (headerMenuBtn) {
-      const hideMenuOnRoutes = ['orders', 'cart'];
-      if (hideMenuOnRoutes.includes(active) || isCheckoutOpen) {
-        headerMenuBtn.classList.add('hidden');
-        headerMenuBtn.style.display = 'none';
-      } else {
-        headerMenuBtn.classList.remove('hidden');
-        headerMenuBtn.style.display = '';
-      }
+      headerMenuBtn.classList.remove('hidden');
+      headerMenuBtn.style.display = '';
     }
 
     // 3. Top Header Search Icon (Positioned to the left of Wishlist on all viewports)
@@ -1902,7 +1895,7 @@ ${avgRating ? `
     return `
       <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto">
         <!-- 1. Atelier Iconic Category Circles Strip (Spacious, Original Size, Zero Congestion) -->
-        <section class="w-full px-3.5 sm:px-8 py-3.5 sm:py-5 bg-white border-b border-[#e4e0d8]">
+        <section class="w-full px-3.5 sm:px-8 pt-2 pb-3 sm:pt-3 sm:pb-4 bg-white border-b border-[#e4e0d8]">
           <div class="atelier-curation-strip flex items-center justify-start lg:justify-between gap-3 sm:gap-6 overflow-x-auto py-1 scroll-smooth [mask-image:linear-gradient(to_right,black_88%,transparent_100%)] lg:[mask-image:none] pr-6 lg:pr-0">
             ${categoryCircles.map(c => `
               <button type="button" onclick="window.navigateTo('${c.route}', ${c.param ? `'${c.param}'` : 'null'})" class="atelier-curation-item w-[84px] sm:w-[96px] lg:w-auto flex flex-col items-center gap-1.5 sm:gap-2 group cursor-pointer shrink-0 text-center snap-start">
@@ -2625,7 +2618,7 @@ ${avgRating ? `
     } catch (e) {}
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 pt-6 sm:pt-7 pb-44 sm:pb-28 gap-3">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 pt-2.5 sm:pt-4 pb-44 sm:pb-28 gap-3">
         <!-- 1. Clean, Uncluttered Catalogue Header (Apple-Restrained) -->
         <div class="max-w-2xl min-w-0 scroll-mt-24">
           <h1 class="font-headline-lg text-2xl sm:text-3xl lg:text-4xl text-primary font-bold tracking-tight leading-snug break-words">
@@ -2808,7 +2801,7 @@ ${avgRating ? `
       }
       if (!catalogSettled || !AppState.studioLoadedOnce) {
         return `
-          <div class="route-view-enter w-full max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-8">
+          <div class="route-view-enter w-full max-w-6xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-8">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 animate-pulse">
               <div class="lg:col-span-6 aspect-square w-full rounded-2xl bg-[#efeae1]"></div>
               <div class="lg:col-span-6 flex flex-col gap-4 py-2">
@@ -3462,7 +3455,7 @@ ${avgRating ? `
       : posts.filter(p => p.tag === AppState.socialTagFilter);
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 py-6 gap-6">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-6 sm:pt-4 gap-5">
         <!-- Back Navigation Button -->
         <div class="flex items-center">
           <button type="button" onclick="window.handleBackButton('home')" aria-label="Go back to previous page" class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary/80 hover:text-primary min-h-[44px] py-1 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors cursor-pointer w-fit">
@@ -4164,7 +4157,7 @@ ${avgRating ? `
       || null;
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 pt-6 sm:pt-7 pb-32 sm:pb-24 gap-4" id="custom-studio-view">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 pt-2.5 sm:pt-4 pb-32 sm:pb-24 gap-3.5" id="custom-studio-view">
         <span class="sr-only">Vistāra Krafts Custom Orders</span>
 
         <!-- Custom Orders Title Block (Catalog-matched restraint) -->
@@ -4305,7 +4298,7 @@ ${avgRating ? `
     };
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-7 gap-5 sm:gap-6" id="custom-keepsake-builder">
+      <div class="route-view-enter flex flex-col w-full max-w-3xl mx-auto px-4 sm:px-6 pt-2.5 pb-5 sm:pt-4 sm:pb-7 gap-4 sm:gap-5" id="custom-keepsake-builder">
         <span class="sr-only">Custom Memory Keepsake Flow</span>
         <!-- Back Navigation Button -->
         <div class="flex items-center">
@@ -5108,7 +5101,7 @@ function renderWishlistItemCard(p) {
     const savedPosts = Store.getSocialPosts().filter(p => p.saved);
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 sm:py-6 gap-5">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-6 gap-4">
         <!-- Wishlist Header -->
         <div class="flex items-center justify-between gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">
           <div class="flex items-center gap-3 min-w-0">
@@ -5175,7 +5168,7 @@ function renderWishlistItemCard(p) {
     const isCatalogVerifying = (typeof Store.hasCatalogSynced === 'function' && !Store.hasCatalogSynced());
 
     return `
-      <div class="cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 sm:py-6 gap-5">
+      <div class="cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-6 gap-4">
         <!-- Shopping Bag Header Navigation & Title -->
         <div class="flex items-center justify-between gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">
           <div class="flex items-center gap-3 min-w-0">
@@ -5601,7 +5594,7 @@ function renderWishlistItemCard(p) {
     };
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 sm:py-6 gap-5">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-6 gap-4">
         <!-- Page Header -->
         <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">
           <div class="flex items-center gap-3 min-w-0">
@@ -5989,7 +5982,7 @@ function renderWishlistItemCard(p) {
     const userInitial = (activeName[0] || activeEmail[0] || 'V').toUpperCase();
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-2xl mx-auto px-3.5 sm:px-6 py-3.5 sm:py-5 gap-3">
+      <div class="route-view-enter flex flex-col w-full max-w-2xl mx-auto px-3.5 sm:px-6 pt-2.5 pb-3.5 sm:pt-4 sm:pb-5 gap-3">
         <!-- Top Navigation -->
         <nav aria-label="Profile Breadcrumb Navigation" class="flex items-center justify-between gap-3">
           <button type="button" onclick="window.handleBackButton('home')" aria-label="Go back to home" class="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-700 hover:text-gray-900 h-9 min-h-[36px] px-3 rounded-[10px] bg-white border border-[#d1d1d6] shadow-2xs hover:border-gray-400 active:scale-95 transition cursor-pointer">
@@ -13009,11 +13002,6 @@ function renderWishlistItemCard(p) {
     }
     if (typeof window !== 'undefined' && window.VistaraAnalytics && typeof window.VistaraAnalytics.trackInitiateCheckout === 'function') {
       window.VistaraAnalytics.trackInitiateCheckout(summary);
-    }
-    const headerMenuBtn = document.getElementById('btn-header-menu');
-    if (headerMenuBtn) {
-      headerMenuBtn.classList.add('hidden');
-      headerMenuBtn.style.display = 'none';
     }
     syncBodyModalLock();
   };
