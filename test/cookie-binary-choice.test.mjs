@@ -12,8 +12,8 @@ describe('Vistāra Krafts — Binary Cookie & Privacy Choice Suite', () => {
   const privacyHtml = fs.readFileSync(path.join(rootDir, 'privacy.html'), 'utf8');
 
   it('1. Markup Verification: index.html contains exact Binary Choice copy, buttons, and Privacy link', () => {
-    // Exact requested copy
-    const expectedCopy = 'We use cookies to personalize your atelier experience and analyze traffic. You can choose to accept all or keep only essential cookies.';
+    // Exact compact Binary Choice copy
+    const expectedCopy = 'We use cookies to improve your experience.';
     assert.ok(indexHtml.includes(expectedCopy), 'index.html must contain exact Binary Choice copy');
 
     // Banner region
