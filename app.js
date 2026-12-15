@@ -5883,35 +5883,47 @@ function renderWishlistItemCard(p) {
         ` : ''}
 
         ${failedOrders.length > 0 ? `
-          <div class="rounded-2xl bg-[#fdf4f2] border border-[#f2d6d0] p-3.5">
-            <div class="flex items-center justify-between gap-2 mb-2.5">
-              <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-[#9e3322] text-[18px]">error_outline</span>
-                <span class="text-xs font-bold uppercase tracking-wider text-[#9e3322]">Incomplete Payment (${failedOrders.length})</span>
+          <div class="rounded-2xl bg-white border border-[#eed7d2] overflow-hidden shadow-[0_1px_3px_rgba(20,25,38,0.03)]">
+            <div class="px-4 py-3 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-[#fdf4f2] text-[#9e3322] flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]">error_outline</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-primary truncate">Your failed order${failedOrders.length > 1 ? 's' : ''}</p>
+                  <p class="text-xs text-on-surface-variant">${failedOrders.length} order${failedOrders.length === 1 ? '' : 's'}</p>
+                </div>
               </div>
-              <span class="text-[11px] text-on-surface-variant">No amount charged</span>
+              ${(() => {
+                const firstFailedId = String(failedOrders[0].orderId || failedOrders[0].id || '');
+                return failedOrders.length === 1
+                  ? `<button type="button" onclick="window.openOrderDetails('${esc(firstFailedId)}')" class="px-4 py-1.5 rounded-lg border border-[#9e3322]/40 text-[#9e3322] text-xs font-semibold hover:bg-[#fdf4f2] active:scale-95 transition cursor-pointer shrink-0">View</button>`
+                  : `<button type="button" onclick="const el=document.getElementById('vk-failed-orders-list'); if(el) el.classList.toggle('hidden');" class="px-4 py-1.5 rounded-lg border border-[#9e3322]/40 text-[#9e3322] text-xs font-semibold hover:bg-[#fdf4f2] active:scale-95 transition cursor-pointer shrink-0">View</button>`;
+              })()}
             </div>
-            <div class="space-y-2">
-              ${failedOrders.slice(0, 3).map(fo => {
-                const fId = String(fo.orderId || fo.id || '');
-                const fDisplay = String(fo.orderNumber || fo.order_number || fId).replace(/^#/, '');
-                const fTotal = Number(fo.total || fo.totalAmount || 0);
-                const fDate = formatOrderShortDate(fo.createdAt || fo.created_at);
-                const firstItem = (Array.isArray(fo.items) && fo.items[0]) ? fo.items[0].productName : 'Order items';
-                return `
-                  <div onclick="window.openOrderDetails('${esc(fId)}')" class="rounded-xl bg-white border border-[#eed7d2] px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer hover:border-[#d9aba1] transition">
-                    <div class="min-w-0">
-                      <p class="text-xs font-bold text-primary truncate">${esc(firstItem)}</p>
-                      <p class="text-[11px] text-on-surface-variant mt-0.5">#${esc(fDisplay)}${fDate ? ` · ${esc(fDate)}` : ''}</p>
+            ${failedOrders.length > 1 ? `
+              <div id="vk-failed-orders-list" class="hidden border-t border-[#f3e4e1] divide-y divide-[#f3e4e1] bg-[#fdfaf9]">
+                ${failedOrders.slice(0, 5).map(fo => {
+                  const fId = String(fo.orderId || fo.id || '');
+                  const fDisplay = String(fo.orderNumber || fo.order_number || fId).replace(/^#/, '');
+                  const fTotal = Number(fo.total || fo.totalAmount || 0);
+                  const fDate = formatOrderShortDate(fo.createdAt || fo.created_at);
+                  const firstItem = (Array.isArray(fo.items) && fo.items[0]) ? fo.items[0].productName : 'Order items';
+                  return `
+                    <div onclick="window.openOrderDetails('${esc(fId)}')" class="px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#fdf4f2] transition">
+                      <div class="min-w-0">
+                        <p class="text-xs font-semibold text-primary truncate">${esc(firstItem)}</p>
+                        <p class="text-[11px] text-on-surface-variant">#${esc(fDisplay)}${fDate ? ` · ${esc(fDate)}` : ''}</p>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-xs font-bold text-primary">₹${fTotal.toLocaleString('en-IN')}</span>
+                        <span class="material-symbols-outlined text-[18px] text-[#9e3322]">chevron_right</span>
+                      </div>
                     </div>
-                    <div class="flex items-center gap-2.5 shrink-0">
-                      <span class="text-xs font-bold text-primary">₹${fTotal.toLocaleString('en-IN')}</span>
-                      <span class="material-symbols-outlined text-[18px] text-[#9e3322]">chevron_right</span>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
           </div>
         ` : ''}
 
@@ -5950,26 +5962,25 @@ function renderWishlistItemCard(p) {
               const isMenuOpen = AppState.openOrderMenuId === cleanOrderId;
 
               return `
-                <article onclick="window.openOrderDetails('${esc(cleanOrderId)}')" class="relative rounded-2xl bg-white border border-[#e6e1d8] p-4 shadow-[0_1px_3px_rgba(20,25,38,0.03)] hover:border-[#cfc7b8] transition-all cursor-pointer">
-                  <div class="flex items-start justify-between gap-3 mb-3.5">
-                    <div class="flex items-center gap-3 min-w-0">
-                      <div class="w-10 h-10 rounded-full ${statusMeta.iconBg} flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-[20px]">${statusMeta.icon}</span>
-                      </div>
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                          <h2 class="text-[15px] font-bold text-primary truncate">${esc(statusMeta.label)}</h2>
-                          ${ord.isCustom ? '<span class="px-1.5 py-0.5 rounded-md bg-[#faf5eb] text-[#9e3322] text-[10px] font-bold uppercase tracking-wider shrink-0">Custom</span>' : ''}
+                <article onclick="window.openOrderDetails('${esc(cleanOrderId)}')" class="relative rounded-2xl bg-white border border-[#e6e1d8] overflow-hidden shadow-[0_1px_3px_rgba(20,25,38,0.03)] hover:border-[#cfc7b8] transition-all cursor-pointer">
+                  <div class="p-4 pb-3.5">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-11 h-11 rounded-xl ${statusMeta.iconBg} flex items-center justify-center shrink-0">
+                          <span class="material-symbols-outlined text-[22px]">${statusMeta.icon}</span>
                         </div>
-                        <p class="text-xs text-on-surface-variant mt-0.5">${esc(shortDate || 'Recent order')}</p>
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2">
+                            <h2 class="text-[15px] sm:text-base font-bold text-primary truncate">${esc(statusMeta.label)}</h2>
+                            ${ord.isCustom ? '<span class="px-1.5 py-0.5 rounded-md bg-[#faf5eb] text-[#9e3322] text-[10px] font-bold uppercase tracking-wider shrink-0">Custom</span>' : ''}
+                          </div>
+                          <p class="text-xs text-on-surface-variant mt-0.5">₹${totalAmt.toLocaleString('en-IN')}${shortDate ? ` · ${esc(shortDate)}` : ''}</p>
+                        </div>
                       </div>
-                    </div>
 
-                    <div class="flex items-center gap-1 shrink-0">
-                      <span class="text-[15px] font-bold text-primary">₹${totalAmt.toLocaleString('en-IN')}</span>
-                      <div class="relative" onclick="event.stopPropagation()">
+                      <div class="relative shrink-0" onclick="event.stopPropagation()">
                         <button type="button" onclick="window.toggleOrderCardMenu(event, '${esc(cleanOrderId)}')" aria-label="Order options" aria-expanded="${isMenuOpen ? 'true' : 'false'}" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container-low transition cursor-pointer">
-                          <span class="material-symbols-outlined text-[19px]">more_vert</span>
+                          <span class="material-symbols-outlined text-[20px]">more_vert</span>
                         </button>
                         <div data-order-menu="${esc(cleanOrderId)}" class="${isMenuOpen ? '' : 'hidden '}absolute right-0 top-9 z-30 w-44 rounded-xl bg-white border border-[#e4dfd6] shadow-lg py-1.5 text-left">
                           <button type="button" onclick="window.openOrderDetails('${esc(cleanOrderId)}')" class="w-full px-3.5 py-2 text-xs font-medium text-primary hover:bg-surface-container-low flex items-center gap-2 cursor-pointer">
@@ -5996,45 +6007,37 @@ function renderWishlistItemCard(p) {
                         </div>
                       </div>
                     </div>
+
+                    ${thumbs.length > 0 ? `
+                      <div class="flex items-center gap-2.5 mt-3.5 overflow-hidden">
+                        ${thumbs.map((it, idx) => `
+                          <div class="relative w-14 h-14 rounded-xl border border-[#ece8e0] bg-[#faf8f4] overflow-hidden shrink-0">
+                            <img src="${esc(resolveOrderItemImage(it))}" alt="${esc(it.productName || 'Order item')}" loading="lazy" class="w-full h-full object-cover">
+                            ${idx === 3 && extraCount > 0 ? `
+                              <div class="absolute inset-0 bg-primary/70 text-white text-xs font-bold flex items-center justify-center">+${extraCount}</div>
+                            ` : ''}
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : `
+                      <p class="text-[13px] font-medium text-primary/90 truncate mt-3">${esc(firstTitle)}${extraItemsLabel ? `<span class="text-on-surface-variant font-normal">${esc(extraItemsLabel)}</span>` : ''}</p>
+                    `}
                   </div>
 
-                  ${thumbs.length > 0 ? `
-                    <div class="flex items-center gap-2.5 mb-2.5 overflow-hidden">
-                      ${thumbs.map((it, idx) => `
-                        <div class="relative w-14 h-14 rounded-xl border border-[#ece8e0] bg-[#faf8f4] overflow-hidden shrink-0">
-                          <img src="${esc(resolveOrderItemImage(it))}" alt="${esc(it.productName || 'Order item')}" loading="lazy" class="w-full h-full object-cover">
-                          ${idx === 3 && extraCount > 0 ? `
-                            <div class="absolute inset-0 bg-primary/70 text-white text-xs font-bold flex items-center justify-center">+${extraCount}</div>
-                          ` : ''}
-                        </div>
-                      `).join('')}
-                    </div>
-                  ` : ''}
-
-                  <p class="text-[13px] font-medium text-primary/90 truncate mb-3">${esc(firstTitle)}${extraItemsLabel ? `<span class="text-on-surface-variant font-normal">${esc(extraItemsLabel)}</span>` : ''}</p>
-
-                  <div class="flex flex-wrap items-center gap-2" onclick="event.stopPropagation()">
-                    ${trackUrl ? `
-                      <a href="${esc(trackUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-full bg-primary text-white text-xs font-semibold hover:bg-[#06244c] active:scale-95 transition">
-                        <span class="material-symbols-outlined text-[15px]">local_shipping</span>Track Order
-                      </a>
-                    ` : ''}
-                    ${items.length > 0 && statusMeta.key !== 'failed' ? `
-                      <button type="button" onclick="window.handleReorder('${esc(cleanOrderId)}')" class="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-full border border-[#dfd9ce] bg-[#faf8f4] hover:bg-[#f2ede4] text-primary text-xs font-semibold active:scale-95 transition cursor-pointer">
-                        <span class="material-symbols-outlined text-[15px]">replay</span>Buy Again
-                      </button>
-                    ` : ''}
-                    ${canRate && firstRatePid ? `
-                      <button type="button" onclick="window.openReviewSheet('${esc(firstRatePid)}')" class="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-full border border-[#dfd9ce] bg-white hover:bg-surface-container-low text-primary text-xs font-semibold active:scale-95 transition cursor-pointer">
-                        <span class="material-symbols-outlined text-[15px] text-amber-600">star</span>Rate Order
-                      </button>
-                    ` : ''}
-                    ${statusMeta.key === 'failed' ? `
-                      <button type="button" onclick="window.openOrderDetails('${esc(cleanOrderId)}')" class="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-full border border-[#e7c5be] bg-[#fdf4f2] text-[#9e3322] text-xs font-semibold active:scale-95 transition cursor-pointer">
-                        View Details
-                      </button>
-                    ` : ''}
-                  </div>
+                  ${(() => {
+                    const actions = [];
+                    if (trackUrl) {
+                      actions.push(`<a href="${esc(trackUrl)}" target="_blank" rel="noopener noreferrer" class="py-3 px-3 text-center text-xs sm:text-[13px] font-semibold text-primary hover:bg-[#faf8f4] transition">Track order</a>`);
+                    }
+                    if (items.length > 0 && statusMeta.key !== 'failed') {
+                      actions.push(`<button type="button" onclick="window.handleReorder('${esc(cleanOrderId)}')" class="py-3 px-3 text-center text-xs sm:text-[13px] font-semibold text-primary hover:bg-[#faf8f4] transition cursor-pointer">Reorder</button>`);
+                    }
+                    if (canRate && firstRatePid && actions.length < 2) {
+                      actions.push(`<button type="button" onclick="window.openReviewSheet('${esc(firstRatePid)}')" class="py-3 px-3 text-center text-xs sm:text-[13px] font-semibold text-primary hover:bg-[#faf8f4] transition cursor-pointer">Rate order</button>`);
+                    }
+                    if (actions.length === 0) return '';
+                    return `<div class="grid grid-flow-col auto-cols-fr border-t border-[#ede9e0] divide-x divide-[#ede9e0]" onclick="event.stopPropagation()">${actions.join('')}</div>`;
+                  })()}
                 </article>
               `;
             }).join('')}
