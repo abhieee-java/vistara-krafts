@@ -5172,9 +5172,10 @@ function renderWishlistItemCard(p) {
     const summary = Store.getCartSummary();
     const pinInfo = Store.getPincodeInfo();
     const isFreeUnlocked = summary.subtotal >= summary.freeShippingThreshold && summary.subtotal > 0;
+    const isCatalogVerifying = (typeof Store.hasCatalogSynced === 'function' && !Store.hasCatalogSynced());
 
     return `
-      <div class="route-view-enter cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 sm:py-6 gap-5">
+      <div class="cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 sm:py-6 gap-5">
         <!-- Shopping Bag Header Navigation & Title -->
         <div class="flex items-center justify-between gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">
           <div class="flex items-center gap-3 min-w-0">
@@ -5187,7 +5188,16 @@ function renderWishlistItemCard(p) {
           </div>
         </div>
 
-        ${summary.cart.length === 0 ? `
+        ${summary.cart.length === 0 && isCatalogVerifying ? `
+          <!-- Reserved-space skeleton while verifying cart & catalogue on slow network -->
+          <div id="cart-verifying-skeleton" class="min-h-[420px] grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start animate-pulse" aria-busy="true" aria-label="Verifying your bag">
+            <div class="lg:col-span-7 flex flex-col gap-3">
+              <div class="h-24 rounded-xl bg-[#efeae1]"></div>
+              <div class="h-24 rounded-xl bg-[#efeae1]"></div>
+            </div>
+            <div class="lg:col-span-5 h-56 rounded-2xl bg-[#efeae1]"></div>
+          </div>
+        ` : summary.cart.length === 0 ? `
           <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
             <div class="relative w-52 h-48 sm:w-60 sm:h-52 flex items-center justify-center shrink-0 overflow-hidden">
               <img src="./empty-cart-vk.webp" alt="Vistāra Krafts character sitting on an empty golden shopping cart with VK tag" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
@@ -5276,7 +5286,7 @@ function renderWishlistItemCard(p) {
                 return `
                 <div class="ram-card p-3 sm:p-3.5 bg-white flex flex-col gap-2 min-w-0 rounded-xl border border-[#e6e2d8]" data-cart-item-id="${esc(itemId)}" ${item.sku ? `data-item-sku="${esc(item.sku)}"` : ''}>
                   <div class="flex gap-2.5 sm:gap-3.5 min-w-0">
-                    <img src="${esc(item.image)}" alt="${esc(item.name)}" onclick="window.navigateTo('product', '${esc(item.productId)}')" class="w-14 h-14 sm:w-16 sm:h-16 rounded-lg object-cover bg-surface-container shrink-0 cursor-pointer border border-[#e4e0d8]">
+                    <img src="${esc(item.image)}" alt="${esc(item.name)}" width="64" height="64" decoding="async" onclick="window.navigateTo('product', '${esc(item.productId)}')" class="w-14 h-14 sm:w-16 sm:h-16 rounded-lg object-cover bg-surface-container shrink-0 cursor-pointer border border-[#e4e0d8]">
                     <div class="flex-1 min-w-0 flex flex-col justify-between">
                       <div>
                         <div class="flex items-start justify-between gap-1.5">
@@ -7010,6 +7020,19 @@ function renderWishlistItemCard(p) {
   // =========================================================================
   function renderActiveView(options) {
     const root = document.getElementById('app-view-root');
+    if (root && AppState.currentRoute === 'cart' && (!options || options.forceRemount !== true)) {
+      const renderedCards = Array.from(document.querySelectorAll('#cart-line-items-container [data-cart-item-id]'));
+      if (renderedCards.length > 0 && typeof Store !== 'undefined' && typeof Store.getCartSummary === 'function') {
+        const summary = Store.getCartSummary();
+        const renderedIds = renderedCards.map((el) => el.getAttribute('data-cart-item-id') || '').join('|');
+        const nextIds = (summary.cart || []).map((i) => String(i.cartItemId || i.productId || i.id || '')).join('|');
+        if (renderedIds === nextIds) {
+          reconcileCartInvoiceDom(summary);
+          updateGlobalBadges();
+          return;
+        }
+      }
+    }
     if (!root) return;
     const shouldResetScroll = Boolean(options && options.resetScroll === true);
     const preserveScroll = !shouldResetScroll;
@@ -7228,15 +7251,14 @@ function renderWishlistItemCard(p) {
         }
 
         if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(runRestore);
+          requestAnimationFrame(() => {
+            runRestore();
+            try {
+              sessionStorage.removeItem('vk_catalog_scrollY');
+              sessionStorage.removeItem('vk_last_viewed_product_id');
+            } catch (_e) {}
+          });
         }
-        setTimeout(() => {
-          runRestore();
-          try {
-            sessionStorage.removeItem('vk_catalog_scrollY');
-            sessionStorage.removeItem('vk_last_viewed_product_id');
-          } catch (_e) {}
-        }, 80);
       }
     }
 
@@ -7245,7 +7267,7 @@ function renderWishlistItemCard(p) {
       if (nextTrack) nextTrack.scrollLeft = prevGalleryScrollLeft;
     }
 
-    if (preserveScroll && prevScrollY > 0) {
+    if (preserveScroll && prevScrollY > 0 && Math.abs((window.scrollY || 0) - prevScrollY) > 2) {
       try {
         window.scrollTo({ top: prevScrollY, left: 0, behavior: 'instant' });
       } catch (_e) {
@@ -14585,10 +14607,13 @@ function renderWishlistItemCard(p) {
       localStorage.removeItem('vk_mock_users');
     } catch (_e) {}
 
-    // App strictly controls scroll restoration so browser refresh cannot jump back down on catalog
+    // Only override browser scrollRestoration for catalog back-navigation or explicit catalog reload;
+    // preserve native scroll position on refresh for Bag, Orders, Home, and PDP.
     try {
       if (typeof window !== 'undefined' && window.history && 'scrollRestoration' in window.history) {
-        window.history.scrollRestoration = 'manual';
+        const initRoute = parseHash().route;
+        const hasCatalogState = Boolean(window.history.state && window.history.state.vkCatalogPlace);
+        window.history.scrollRestoration = (initRoute === 'catalog' || hasCatalogState) ? 'manual' : 'auto';
       }
     } catch (_e) {}
 
@@ -14724,33 +14749,73 @@ function renderWishlistItemCard(p) {
       console.warn('DPDP consent init:', e);
     }
 
-    // Live store subscriptions (targeted re-renders only when the active route actually depends on changed state)
+    // Batched & coalesced store subscriptions (prevents full-page remount jumps while keeping cached UI steady)
+    let pendingViewSyncRaf = null;
+    const scheduleBatchedViewSync = () => {
+      if (pendingViewSyncRaf !== null) return;
+      const run = () => {
+        pendingViewSyncRaf = null;
+        if (AppState.currentRoute === 'cart') {
+          const renderedCards = Array.from(document.querySelectorAll('#cart-line-items-container [data-cart-item-id]'));
+          const summary = Store.getCartSummary();
+          const renderedIds = renderedCards.map((el) => el.getAttribute('data-cart-item-id') || '').join('|');
+          const nextIds = (summary.cart || []).map((i) => String(i.cartItemId || i.productId || i.id || '')).join('|');
+          if (renderedCards.length > 0 && renderedIds === nextIds) {
+            reconcileCartInvoiceDom(summary);
+            updateGlobalBadges();
+            return;
+          }
+        }
+        renderActiveView({ preserveScroll: true });
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        pendingViewSyncRaf = requestAnimationFrame(run);
+      } else {
+        run();
+      }
+    };
+
     Store.subscribe((event) => {
       if (event === 'auth_updated' || event === 'patron_profile_updated') {
         updateGlobalBadges();
         if (['orders', 'account', 'profile', 'cart', 'wishlist', 'custom-studio'].includes(AppState.currentRoute)) {
-          renderActiveView({ preserveScroll: true });
+          scheduleBatchedViewSync();
         }
       } else if (event === 'settings_updated') {
         if (Store && typeof Store.getSettings === 'function') {
           window.applyStorefrontSettings(Store.getSettings());
           updateGlobalBadges();
+          if (AppState.currentRoute === 'cart') {
+            scheduleBatchedViewSync();
+          }
+        }
+      } else if (event === 'cart_updated') {
+        updateGlobalBadges();
+        if (AppState.currentRoute === 'cart') {
+          scheduleBatchedViewSync();
         }
       }
-      if (event === 'products_updated' || event === 'catalog_sync_settled' || event === 'catalog_sync_started') {
+      if (event === 'catalog_sync_started') {
+        // Keep cached content steady; only render if a loading skeleton is waiting
+        if (AppState.currentRoute === 'cart' && document.getElementById('cart-verifying-skeleton')) {
+          scheduleBatchedViewSync();
+        }
+      } else if (event === 'products_updated' || event === 'catalog_sync_settled') {
         if (AppState.currentRoute === 'product') {
-          lastRenderedRouteKey = '';
-          handleRouteChange(false);
+          if (!Store.getProductById(AppState.currentProductId)) {
+            lastRenderedRouteKey = '';
+            handleRouteChange(false);
+          }
         } else if (!['404', '500', 'account', 'profile', 'order-confirmed'].includes(AppState.currentRoute)) {
-          renderActiveView({ preserveScroll: true });
+          scheduleBatchedViewSync();
         }
       } else if (event === 'orders_updated' || event === 'order_updated' || event === 'order_status_changed') {
         if (AppState.currentRoute === 'order-confirmed') {
           if (!document.getElementById('vk-order-confirmed-view')) {
-            renderActiveView({ preserveScroll: true });
+            scheduleBatchedViewSync();
           }
-        } else if (['orders', 'account', 'profile', 'cart'].includes(AppState.currentRoute)) {
-          renderActiveView({ preserveScroll: true });
+        } else if (['orders', 'account', 'profile'].includes(AppState.currentRoute)) {
+          scheduleBatchedViewSync();
         } else {
           updateGlobalBadges();
         }
