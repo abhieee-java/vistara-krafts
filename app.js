@@ -5990,12 +5990,12 @@ function renderWishlistItemCard(p) {
     const isAuth = typeof Store.isAuthenticated === 'function' ? Store.isAuthenticated() : false;
     const auth = (typeof Store.getAuthSession === 'function' && Store.getAuthSession()) || {};
 
-    const activeName = (isAuth ? (auth.name || profile.name) : (profile.name || '')).trim();
-    const activeEmail = (isAuth ? (auth.email || profile.email) : (profile.email || '')).trim();
-    const activePhone = (isAuth ? (auth.phone || profile.phone) : (profile.phone || '')).trim();
-    const activeAddress = (isAuth ? (auth.address || profile.defaultAddress) : (profile.defaultAddress || '')).trim();
-    const activeCity = (isAuth ? (auth.city || profile.city) : (profile.city || '')).trim();
-    const rawPin = (isAuth ? (auth.pincode || profile.pincode) : (profile.pincode || '')).trim();
+    const activeName = String((isAuth ? (auth.name || profile.name) : profile.name) || '').trim();
+    const activeEmail = String((isAuth ? (auth.email || profile.email) : profile.email) || '').trim();
+    const activePhone = String((isAuth ? (auth.phone || profile.phone) : profile.phone) || '').trim();
+    const activeAddress = String((isAuth ? (auth.address || profile.defaultAddress) : profile.defaultAddress) || '').trim();
+    const activeCity = String((isAuth ? (auth.city || profile.city) : profile.city) || '').trim();
+    const rawPin = String((isAuth ? (auth.pincode || profile.pincode) : profile.pincode) || '').trim();
     const pinMatch = activeAddress ? activeAddress.match(/\b([1-9][0-9]{5})\b/) : null;
     const activePincode = rawPin || (pinMatch ? pinMatch[1] : '');
     const userInitial = (activeName[0] || activeEmail[0] || 'V').toUpperCase();
