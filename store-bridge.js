@@ -1734,8 +1734,11 @@
       const current = this.getPatronProfile();
       const next = { ...current, ...updates };
       const resolvedAddress = updates.defaultAddress !== undefined
-        ? updates.defaultAddress
-        : (updates.address !== undefined ? updates.address : (next.defaultAddress || next.address || ''));
+        ? String(updates.defaultAddress || '').trim()
+        : (updates.address !== undefined ? String(updates.address || '').trim() : String(next.defaultAddress || next.address || '').trim());
+      const resolvedCity = updates.city !== undefined
+        ? String(updates.city || '').trim()
+        : String(next.city || '').trim();
       const pinMatch = resolvedAddress ? String(resolvedAddress).match(/\b([1-9][0-9]{5})\b/) : null;
       const resolvedPin = updates.pincode !== undefined
         ? String(updates.pincode || '').trim()
@@ -1745,6 +1748,7 @@
       }
       next.address = resolvedAddress;
       next.defaultAddress = resolvedAddress;
+      next.city = resolvedCity;
       next.pincode = resolvedPin;
       safeWrite(STORAGE_KEYS.PATRON_PROFILE, next);
       this.clearCheckoutDraft();
@@ -1758,6 +1762,7 @@
           email: next.email || (existingAuth && existingAuth.email) || 'patron@vistarakrafts.com',
           address: resolvedAddress,
           defaultAddress: resolvedAddress,
+          city: resolvedCity,
           pincode: resolvedPin,
           provider: next.provider || (existingAuth && existingAuth.provider) || 'email',
           authenticated: true
@@ -1775,6 +1780,7 @@
           name: sessionObj.name,
           phone: sessionObj.phone || '',
           address: resolvedAddress,
+          city: resolvedCity,
           pincode: resolvedPin,
           wishlist: this.getWishlist()
         });

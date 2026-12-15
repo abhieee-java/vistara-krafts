@@ -926,7 +926,12 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
         const curName = auth.name || profile.name || '';
         const curPhone = auth.phone || profile.phone || '';
         const curEmail = auth.email || profile.email || '';
-        const curAddr = auth.address || profile.defaultAddress || '';
+        const curAddr = (auth.address || profile.defaultAddress || '').trim();
+        const curCity = (auth.city || profile.city || '').trim();
+        const rawCurPin = (auth.pincode || profile.pincode || '').trim();
+        const curPinMatch = curAddr ? curAddr.match(/\b([1-9][0-9]{5})\b/) : null;
+        const curPin = rawCurPin || (curPinMatch ? curPinMatch[1] : '');
+        const curFormattedAddr = [curAddr, curCity && !curAddr.toLowerCase().includes(curCity.toLowerCase()) ? curCity : ''].filter(Boolean).join(', ') + (curPin && !curAddr.includes(curPin) ? ` - ${curPin}` : '');
 
         barModalBody.innerHTML = `
           <div class="p-3.5 rounded-xl bg-white border border-[#e4e0d8] space-y-2">
@@ -938,7 +943,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
             <p class="text-xs text-on-surface-variant break-words">${esc(curEmail)}${curPhone ? ' • ' + esc(curPhone) : ''}</p>
             <p class="text-xs text-primary bg-surface-container-low p-2.5 rounded-lg border border-[#e4e0d8] break-words">
               <strong class="block text-[10px] uppercase tracking-wider text-secondary mb-0.5">Saved Delivery Address</strong>
-              ${curAddr ? esc(curAddr) : 'No address saved yet — will be collected at checkout or below.'}
+              ${curFormattedAddr ? esc(curFormattedAddr) : 'No address saved yet — will be collected at checkout or below.'}
             </p>
           </div>
 
@@ -956,9 +961,19 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
               <label for="bar-prof-email" class="text-[11.5px] font-semibold text-primary block mb-1">Email Address *</label>
               <input id="bar-prof-email" type="email" required value="${esc(curEmail)}" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 text-[13.5px] text-primary focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition box-border leading-normal">
             </div>
-            <div>
-              <label for="bar-prof-address" class="text-[11.5px] font-semibold text-primary block mb-1">Shipping Street Address &amp; PIN *</label>
-              <input id="bar-prof-address" type="text" required value="${esc(curAddr)}" placeholder="Flat / House No., Street, City &amp; 6-Digit PIN" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 text-[13.5px] text-primary focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition box-border leading-normal">
+            <div class="flex flex-col gap-1">
+              <label for="bar-prof-address" class="text-[14px] leading-[1.3] font-semibold text-gray-800 block">Street address</label>
+              <textarea id="bar-prof-address" rows="3" required autocomplete="shipping street-address" placeholder="House no., street, locality" class="w-full min-h-[88px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-snug box-border">${esc(curAddr)}</textarea>
+            </div>
+            <div class="vk-city-pin-grid">
+              <div class="flex flex-col gap-1 min-w-0">
+                <label for="bar-prof-city" class="text-[14px] leading-[1.3] font-semibold text-gray-800 block">City</label>
+                <input id="bar-prof-city" type="text" required autocomplete="shipping address-level2" value="${esc(curCity)}" placeholder="City" class="w-full min-h-[40px] h-[40px] px-3 py-1.5 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] transition-colors outline-none box-border leading-normal">
+              </div>
+              <div class="flex flex-col gap-1 min-w-0">
+                <label for="bar-prof-pincode" class="text-[14px] leading-[1.3] font-semibold text-gray-800 block">PIN code</label>
+                <input id="bar-prof-pincode" type="text" inputmode="numeric" required maxlength="6" pattern="[1-9][0-9]{5}" autocomplete="shipping postal-code" value="${esc(curPin)}" placeholder="6 digits" class="w-full min-h-[40px] h-[40px] px-3 py-1.5 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 font-spec-numeral text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] transition-colors outline-none box-border leading-normal">
+              </div>
             </div>
             <button type="submit" style="height: 40px; min-height: 40px;" class="w-full min-h-[40px] h-10 py-2 rounded-[10px] bg-primary text-white text-[13.5px] font-semibold cursor-pointer shadow-2xs active:scale-98 transition">Save Account Details</button>
           </form>
@@ -5979,6 +5994,10 @@ function renderWishlistItemCard(p) {
     const activeEmail = (isAuth ? (auth.email || profile.email) : (profile.email || '')).trim();
     const activePhone = (isAuth ? (auth.phone || profile.phone) : (profile.phone || '')).trim();
     const activeAddress = (isAuth ? (auth.address || profile.defaultAddress) : (profile.defaultAddress || '')).trim();
+    const activeCity = (isAuth ? (auth.city || profile.city) : (profile.city || '')).trim();
+    const rawPin = (isAuth ? (auth.pincode || profile.pincode) : (profile.pincode || '')).trim();
+    const pinMatch = activeAddress ? activeAddress.match(/\b([1-9][0-9]{5})\b/) : null;
+    const activePincode = rawPin || (pinMatch ? pinMatch[1] : '');
     const userInitial = (activeName[0] || activeEmail[0] || 'V').toUpperCase();
 
     return `
@@ -6077,15 +6096,31 @@ function renderWishlistItemCard(p) {
               <input id="acc-prof-email" type="email" required value="${esc(activeEmail)}" placeholder="you@example.com" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
             </div>
 
-            <!-- Default Delivery Address & PIN -->
+            <!-- Street address (matches Checkout layout) -->
             <div class="flex flex-col gap-1">
-              <div class="flex items-center justify-between">
-                <label for="acc-prof-address" class="text-[11.5px] font-semibold text-gray-700 block">
-                  Default Delivery Address &amp; PIN Code <span class="text-[#9e3322]">*</span>
+              <div class="flex items-center justify-between gap-2">
+                <label for="acc-prof-address" class="text-[14px] leading-[1.3] font-semibold text-gray-800 block">
+                  Street address
                 </label>
-                <span class="text-[10px] text-[#266b4e] font-semibold">Express Surface / Speed Post Shipping</span>
+                <span class="text-[10px] text-[#266b4e] font-semibold">Express Surface / Speed Post</span>
               </div>
-              <input id="acc-prof-address" type="text" required value="${esc(activeAddress)}" placeholder="House/Flat No., Street, City &amp; 6-digit PIN Code" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
+              <textarea id="acc-prof-address" rows="3" required autocomplete="shipping street-address" placeholder="House no., street, locality" class="w-full min-h-[88px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-snug box-border">${esc(activeAddress)}</textarea>
+            </div>
+
+            <!-- City & PIN code (matches Checkout layout) -->
+            <div class="vk-city-pin-grid">
+              <div class="flex flex-col gap-1 min-w-0">
+                <label for="acc-prof-city" class="text-[14px] leading-[1.3] font-semibold text-gray-800 block">
+                  City
+                </label>
+                <input id="acc-prof-city" type="text" required autocomplete="shipping address-level2" value="${esc(activeCity)}" placeholder="City" class="w-full min-h-[40px] h-[40px] px-3 py-1.5 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] transition-colors outline-none box-border leading-normal">
+              </div>
+              <div class="flex flex-col gap-1 min-w-0">
+                <label for="acc-prof-pincode" class="text-[14px] leading-[1.3] font-semibold text-gray-800 block">
+                  PIN code
+                </label>
+                <input id="acc-prof-pincode" type="text" inputmode="numeric" required maxlength="6" pattern="[1-9][0-9]{5}" autocomplete="shipping postal-code" value="${esc(activePincode)}" placeholder="6 digits" class="w-full min-h-[40px] h-[40px] px-3 py-1.5 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 font-spec-numeral text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] transition-colors outline-none box-border leading-normal">
+              </div>
             </div>
 
             <!-- Save Action & Privacy Seal -->
@@ -10951,10 +10986,14 @@ function renderWishlistItemCard(p) {
     const phoneEl = document.getElementById('acc-prof-phone');
     const emailEl = document.getElementById('acc-prof-email');
     const addrEl = document.getElementById('acc-prof-address');
+    const cityEl = document.getElementById('acc-prof-city');
+    const pinEl = document.getElementById('acc-prof-pincode');
     const name = nameEl?.value.trim() || '';
     const phone = phoneEl?.value.trim() || '';
     const email = emailEl?.value.trim() || '';
     const defaultAddress = addrEl?.value.trim() || '';
+    const city = cityEl?.value.trim() || '';
+    const pincode = (pinEl?.value || '').replace(/\D/g, '').slice(0, 6);
     let hasErr = false;
     if (!name) {
       setInlineFieldError(nameEl, 'Enter your full name.');
@@ -10969,11 +11008,19 @@ function renderWishlistItemCard(p) {
       hasErr = true;
     }
     if (!defaultAddress) {
-      setInlineFieldError(addrEl, 'Enter your delivery address.');
+      setInlineFieldError(addrEl, 'Enter your street address.');
+      hasErr = true;
+    }
+    if (!city) {
+      setInlineFieldError(cityEl, 'Enter your city.');
+      hasErr = true;
+    }
+    if (!/^[1-9][0-9]{5}$/.test(pincode)) {
+      setInlineFieldError(pinEl, 'Enter a valid 6-digit PIN code.');
       hasErr = true;
     }
     if (hasErr) return;
-    Store.savePatronProfile({ name, phone, email, defaultAddress });
+    Store.savePatronProfile({ name, phone, email, defaultAddress, address: defaultAddress, city, pincode });
     if (typeof Store.clearCheckoutDraft === 'function') {
       Store.clearCheckoutDraft();
     }
@@ -11011,10 +11058,14 @@ function renderWishlistItemCard(p) {
     const phoneEl = document.getElementById('bar-prof-phone');
     const emailEl = document.getElementById('bar-prof-email');
     const addrEl = document.getElementById('bar-prof-address');
+    const cityEl = document.getElementById('bar-prof-city');
+    const pinEl = document.getElementById('bar-prof-pincode');
     const name = nameEl?.value.trim() || '';
     const phone = phoneEl?.value.trim() || '';
     const email = emailEl?.value.trim() || '';
     const defaultAddress = addrEl?.value.trim() || '';
+    const city = cityEl?.value.trim() || '';
+    const pincode = (pinEl?.value || '').replace(/\D/g, '').slice(0, 6);
     let hasErr = false;
     if (!name) {
       setInlineFieldError(nameEl, 'Enter your full name.');
@@ -11025,11 +11076,19 @@ function renderWishlistItemCard(p) {
       hasErr = true;
     }
     if (!defaultAddress) {
-      setInlineFieldError(addrEl, 'Enter your shipping address.');
+      setInlineFieldError(addrEl, 'Enter your street address.');
+      hasErr = true;
+    }
+    if (!city) {
+      setInlineFieldError(cityEl, 'Enter your city.');
+      hasErr = true;
+    }
+    if (!/^[1-9][0-9]{5}$/.test(pincode)) {
+      setInlineFieldError(pinEl, 'Enter a valid 6-digit PIN code.');
       hasErr = true;
     }
     if (hasErr) return;
-    Store.savePatronProfile({ name, phone, email, defaultAddress });
+    Store.savePatronProfile({ name, phone, email, defaultAddress, address: defaultAddress, city, pincode });
     if (typeof Store.clearCheckoutDraft === 'function') {
       Store.clearCheckoutDraft();
     }
