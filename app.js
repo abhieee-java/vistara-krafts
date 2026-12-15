@@ -963,7 +963,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
             </div>
             <div class="flex flex-col gap-1">
               <label for="bar-prof-address" class="text-[14px] leading-[1.3] font-semibold text-gray-800 block">Street address</label>
-              <textarea id="bar-prof-address" rows="2" required autocomplete="shipping street-address" placeholder="House no., street, locality" oninput="window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this)" onpaste="requestAnimationFrame(() => window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this))" style="height: 62px; overflow-y: hidden;" class="w-full min-h-[62px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-[22px] box-border">${esc(curAddr)}</textarea>
+              <textarea id="bar-prof-address" rows="1" required autocomplete="shipping street-address" placeholder="House no., street, locality" oninput="window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this)" onpaste="requestAnimationFrame(() => window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this))" style="height: 40px; overflow-y: hidden;" class="w-full min-h-[40px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-[22px] box-border">${esc(curAddr)}</textarea>
             </div>
             <div class="vk-city-pin-grid">
               <div class="flex flex-col gap-1 min-w-0">
@@ -6104,7 +6104,7 @@ function renderWishlistItemCard(p) {
                 </label>
                 <span class="text-[10px] text-[#266b4e] font-semibold">Express Surface / Speed Post</span>
               </div>
-              <textarea id="acc-prof-address" rows="2" required autocomplete="shipping street-address" placeholder="House no., street, locality" oninput="window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this)" onpaste="requestAnimationFrame(() => window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this))" style="height: 62px; overflow-y: hidden;" class="w-full min-h-[62px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-[22px] box-border">${esc(activeAddress)}</textarea>
+              <textarea id="acc-prof-address" rows="1" required autocomplete="shipping street-address" placeholder="House no., street, locality" oninput="window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this)" onpaste="requestAnimationFrame(() => window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this))" style="height: 40px; overflow-y: hidden;" class="w-full min-h-[40px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-[22px] box-border">${esc(activeAddress)}</textarea>
             </div>
 
             <!-- City & PIN code (matches Checkout layout) -->
@@ -10999,7 +10999,7 @@ function renderWishlistItemCard(p) {
 
   window.syncAutoGrowTextarea = function (el) {
     if (!el) return;
-    const minH = 62;
+    const minH = 40;
     const maxH = 132;
     el.style.height = minH + 'px';
     const contentH = el.scrollHeight + 2;
@@ -13167,11 +13167,16 @@ function renderWishlistItemCard(p) {
 
     const auth = (typeof Store.getAuthSession === 'function' && Store.getAuthSession()) || {};
     const profile = Store.getPatronProfile();
-    let name = document.getElementById('chk-name')?.value.trim() || auth.name || profile.name || '';
-    let phone = document.getElementById('chk-phone')?.value.trim() || auth.phone || profile.phone || '';
-    let address = document.getElementById('chk-address')?.value.trim() || auth.address || profile.defaultAddress || '';
-    let city = document.getElementById('chk-city')?.value.trim() || auth.city || profile.city || '';
-    let pincode = document.getElementById('chk-pincode')?.value.trim() || auth.pincode || profile.pincode || '';
+    const chkNameEl = document.getElementById('chk-name');
+    const chkPhoneEl = document.getElementById('chk-phone');
+    const chkAddressEl = document.getElementById('chk-address');
+    const chkCityEl = document.getElementById('chk-city');
+    const chkPinEl = document.getElementById('chk-pincode');
+    let name = chkNameEl ? chkNameEl.value.trim() : (auth.name || profile.name || '');
+    let phone = chkPhoneEl ? chkPhoneEl.value.trim() : (auth.phone || profile.phone || '');
+    let address = chkAddressEl ? chkAddressEl.value.trim() : (auth.address || profile.defaultAddress || '');
+    let city = chkCityEl ? chkCityEl.value.trim() : (auth.city || profile.city || '');
+    let pincode = chkPinEl ? chkPinEl.value.trim() : (auth.pincode || profile.pincode || '');
     const paymentMethod = document.getElementById('chk-payment')?.value || 'UPI Instant (GPay / PhonePe)';
     const giftWrap = false;
 

@@ -2160,17 +2160,27 @@
         };
       }
 
-      const customerName = String(checkoutDetails.name || (authSession && authSession.name) || '').trim();
-      const customerPhone = String(checkoutDetails.phone || (authSession && authSession.phone) || '').trim();
-      const rawAddress = String(checkoutDetails.address || (authSession && authSession.address) || '').trim();
-      const customerCity = String(checkoutDetails.city || (authSession && authSession.city) || '').trim();
-      const customerPincode = String(checkoutDetails.pincode || (authSession && authSession.pincode) || '').trim();
+      const customerName = checkoutDetails.name !== undefined
+        ? String(checkoutDetails.name).trim()
+        : String((authSession && authSession.name) || '').trim();
+      const customerPhone = checkoutDetails.phone !== undefined
+        ? String(checkoutDetails.phone).trim()
+        : String((authSession && authSession.phone) || '').trim();
+      const rawAddress = checkoutDetails.address !== undefined
+        ? String(checkoutDetails.address).trim()
+        : String((authSession && authSession.address) || '').trim();
+      const customerCity = checkoutDetails.city !== undefined
+        ? String(checkoutDetails.city).trim()
+        : String((authSession && authSession.city) || '').trim();
+      const customerPincode = checkoutDetails.pincode !== undefined
+        ? String(checkoutDetails.pincode).trim()
+        : String((authSession && authSession.pincode) || '').trim();
 
-      if (!customerName || !customerPhone || !rawAddress) {
+      if (!customerName || !customerPhone || !rawAddress || rawAddress.length < 5) {
         return {
           success: false,
           requiresAddress: true,
-          message: 'Please enter your delivery recipient name, mobile number, and shipping address.'
+          message: 'Please enter your complete delivery recipient name, mobile number, and street address.'
         };
       }
 

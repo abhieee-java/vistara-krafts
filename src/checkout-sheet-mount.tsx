@@ -60,7 +60,7 @@ function CheckoutSheetHost() {
   const syncAddressHeight = useCallback((el?: HTMLTextAreaElement | null) => {
     const ta = el || addressRef.current;
     if (!ta) return;
-    const minH = 62; // 2 lines (2 * 22px + 16px padding + 2px border)
+    const minH = 40; // 1 line (22px + 16px padding + 2px border)
     const maxH = 132;
     ta.style.height = `${minH}px`;
     const contentH = ta.scrollHeight + 2;
@@ -392,7 +392,7 @@ function CheckoutSheetHost() {
         <textarea
           ref={addressRef}
           id="chk-address"
-          rows={2}
+          rows={1}
           required
           autoComplete="shipping street-address"
           aria-describedby="chk-address-err"
@@ -410,8 +410,8 @@ function CheckoutSheetHost() {
             requestAnimationFrame(() => syncAddressHeight(target));
           }}
           placeholder="House no., street, locality"
-          style={{ height: "62px", overflowY: "hidden" }}
-          className="w-full min-h-[62px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-[22px] box-border"
+          style={{ height: "40px", overflowY: "hidden" }}
+          className="w-full min-h-[40px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-[22px] box-border"
         />
         <p id="chk-address-err" className="hidden text-xs text-[#9e3322] font-semibold" role="alert" />
       </div>
