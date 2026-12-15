@@ -5139,7 +5139,7 @@ function renderWishlistItemCard(p) {
         </div>
 
         ${products.length === 0 ? `
-          <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
+          <div id="vk-empty-cart-view" class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
             <div class="relative w-44 h-36 sm:w-48 sm:h-40 flex items-center justify-center shrink-0 overflow-hidden">
               <img src="./empty-wishlist-vk.webp" alt="Vistāra Krafts character reading a keepsake journal" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
@@ -5182,7 +5182,8 @@ function renderWishlistItemCard(p) {
     const summary = Store.getCartSummary();
     const pinInfo = Store.getPincodeInfo();
     const isFreeUnlocked = summary.subtotal >= summary.freeShippingThreshold && summary.subtotal > 0;
-    const isCatalogVerifying = (typeof Store.hasCatalogSynced === 'function' && !Store.hasCatalogSynced());
+    const rawCartCount = typeof Store.getCart === 'function' ? Store.getCart().length : 0;
+    const isCatalogVerifying = (rawCartCount > 0 && summary.cart.length === 0 && typeof Store.hasCatalogSynced === 'function' && !Store.hasCatalogSynced());
 
     return `
       <div class="cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-6 gap-4">
@@ -7005,12 +7006,21 @@ function renderWishlistItemCard(p) {
     const root = document.getElementById('app-view-root');
     if (root && AppState.currentRoute === 'cart' && (!options || options.forceRemount !== true)) {
       const renderedCards = Array.from(document.querySelectorAll('#cart-line-items-container [data-cart-item-id]'));
-      if (renderedCards.length > 0 && typeof Store !== 'undefined' && typeof Store.getCartSummary === 'function') {
+      if (typeof Store !== 'undefined' && typeof Store.getCartSummary === 'function') {
         const summary = Store.getCartSummary();
-        const renderedIds = renderedCards.map((el) => el.getAttribute('data-cart-item-id') || '').join('|');
-        const nextIds = (summary.cart || []).map((i) => String(i.cartItemId || i.productId || i.id || '')).join('|');
-        if (renderedIds === nextIds) {
-          reconcileCartInvoiceDom(summary);
+        if (renderedCards.length > 0) {
+          const renderedIds = renderedCards.map((el) => el.getAttribute('data-cart-item-id') || '').join('|');
+          const nextIds = (summary.cart || []).map((i) => String(i.cartItemId || i.productId || i.id || '')).join('|');
+          if (renderedIds === nextIds) {
+            reconcileCartInvoiceDom(summary);
+            updateGlobalBadges();
+            return;
+          }
+        } else if (summary.cart.length === 0 && document.getElementById('vk-empty-cart-view')) {
+          const bannerCourier = document.getElementById('cart-empty-courier-name');
+          const bannerThresh = document.getElementById('cart-empty-threshold');
+          if (bannerCourier) bannerCourier.textContent = Store.getSettings()?.defaultCourier || 'DTDC Express';
+          if (bannerThresh) bannerThresh.textContent = String(summary.freeShippingThreshold);
           updateGlobalBadges();
           return;
         }
