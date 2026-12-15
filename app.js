@@ -1145,7 +1145,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     let raw = (window.location.hash || '').replace(/^#\/?/, '');
     if (!raw && typeof window !== 'undefined' && window.location && window.location.pathname) {
       const pathClean = window.location.pathname.replace(/^\/+|\/+$/g, '');
-      const knownPrefixes = ['product/', 'order-confirmed/', 'catalog', 'cat', 'catalogue', 'cart', 'wishlist', 'orders', 'account', 'profile', 'social', 'custom-studio'];
+      const knownPrefixes = ['product/', 'order-confirmed/', 'payment-failed', 'catalog', 'cat', 'catalogue', 'cart', 'wishlist', 'orders', 'account', 'profile', 'social', 'custom-studio'];
       if (pathClean && knownPrefixes.some(pref => pathClean === pref || pathClean.startsWith(pref))) {
         raw = pathClean + (window.location.search || '');
       }
@@ -1222,7 +1222,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       }, 150);
       return;
     }
-    const validRoutes = ['home', 'catalog', 'cat', 'catalogue', 'product', 'order-confirmed', 'social', 'custom-studio', 'wishlist', 'cart', 'account', 'orders', 'profile', '404', '500'];
+    const validRoutes = ['home', 'catalog', 'cat', 'catalogue', 'product', 'order-confirmed', 'payment-failed', 'social', 'custom-studio', 'wishlist', 'cart', 'account', 'orders', 'profile', '404', '500'];
 
     if (AppState.currentRoute === 'catalog' && route !== 'catalog') {
       try {
@@ -6030,13 +6030,10 @@ function renderWishlistItemCard(p) {
             </div>
 
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 mb-0.5">
+              <div class="flex items-center gap-1.5">
                 <h1 id="patron-identity-heading" class="text-[14px] sm:text-[15px] text-gray-900 font-bold tracking-tight truncate">
                   ${esc(activeName || 'Customer Profile')}
                 </h1>
-                <span class="inline-flex items-center px-1.5 py-0.2 rounded-full ${isAuth ? 'bg-[#e8f5e9] text-[#266b4e]' : 'bg-gray-100 text-gray-600'} text-[10px] font-semibold shrink-0">
-                  ${isAuth ? 'Signed In' : 'Guest'}
-                </span>
               </div>
               <p class="text-[12px] text-gray-500 truncate leading-snug">
                 ${esc(activeEmail || activePhone || 'Sign in to sync your delivery address across devices')}
@@ -6060,8 +6057,8 @@ function renderWishlistItemCard(p) {
         </section>
 
         <!-- 2. Apple Form Card: Delivery Coordinates & Contact -->
-        <section aria-labelledby="profile-form-heading" class="p-3.5 sm:p-5 bg-white border border-[#d1d1d6] rounded-[12px] shadow-2xs flex flex-col gap-3">
-          <div class="flex items-center justify-between pb-2 border-b border-gray-100">
+        <section aria-labelledby="profile-form-heading" class="p-3 sm:p-4 bg-white border border-[#d1d1d6] rounded-[12px] shadow-2xs flex flex-col gap-2">
+          <div class="flex items-center justify-between pb-1.5 border-b border-gray-100">
             <h2 id="profile-form-heading" class="text-[12.5px] font-bold text-gray-900 tracking-tight flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[16px] text-secondary" aria-hidden="true">local_shipping</span>
               <span>Delivery Coordinates</span>
@@ -6069,37 +6066,37 @@ function renderWishlistItemCard(p) {
             <span class="text-[11px] text-gray-400 font-normal">Auto-applies at checkout</span>
           </div>
 
-          <form novalidate id="account-profile-form" onsubmit="window.saveAccountProfile(event)" class="flex flex-col gap-2.5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <form novalidate id="account-profile-form" onsubmit="window.saveAccountProfile(event)" class="flex flex-col gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <!-- Full Name -->
-              <div class="flex flex-col gap-1">
+              <div class="flex flex-col gap-0.5">
                 <label for="acc-prof-name" class="text-[11.5px] font-semibold text-gray-700 block">
                   Full Name <span class="text-[#9e3322]">*</span>
                 </label>
-                <input id="acc-prof-name" type="text" required value="${esc(activeName)}" placeholder="e.g. Meera Kapoor" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
+                <input id="acc-prof-name" type="text" required value="${esc(activeName)}" placeholder="e.g. Meera Kapoor" style="height: 38px; min-height: 38px;" class="w-full h-[38px] min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
               </div>
 
               <!-- Mobile / WhatsApp -->
-              <div class="flex flex-col gap-1">
+              <div class="flex flex-col gap-0.5">
                 <label for="acc-prof-phone" class="text-[11.5px] font-semibold text-gray-700 block">
                   Mobile Number <span class="text-[#9e3322]">*</span>
                 </label>
-                <input id="acc-prof-phone" type="tel" required value="${esc(activePhone)}" placeholder="+91 98765 43210" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 font-spec-numeral text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
+                <input id="acc-prof-phone" type="tel" required value="${esc(activePhone)}" placeholder="+91 98765 43210" style="height: 38px; min-height: 38px;" class="w-full h-[38px] min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 font-spec-numeral text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
               </div>
             </div>
 
             <!-- Email Address -->
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-0.5">
               <label for="acc-prof-email" class="text-[11.5px] font-semibold text-gray-700 block">
                 Email Address (for invoices &amp; tracking) <span class="text-[#9e3322]">*</span>
               </label>
-              <input id="acc-prof-email" type="email" required value="${esc(activeEmail)}" placeholder="you@example.com" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
+              <input id="acc-prof-email" type="email" required value="${esc(activeEmail)}" placeholder="you@example.com" style="height: 38px; min-height: 38px;" class="w-full h-[38px] min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
             </div>
 
             <!-- Street address (matches Checkout layout) -->
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-0.5">
               <div class="flex items-center justify-between gap-2">
-                <label for="acc-prof-address" class="text-[14px] leading-[1.3] font-semibold text-gray-800 block">
+                <label for="acc-prof-address" class="text-[12px] leading-[1.3] font-semibold text-gray-800 block">
                   Street address
                 </label>
                 <span class="text-[10px] text-[#266b4e] font-semibold">Express Surface / Speed Post</span>
@@ -6109,22 +6106,22 @@ function renderWishlistItemCard(p) {
 
             <!-- City & PIN code (matches Checkout layout) -->
             <div class="vk-city-pin-grid">
-              <div class="flex flex-col gap-1 min-w-0">
-                <label for="acc-prof-city" class="text-[14px] leading-[1.3] font-semibold text-gray-800 block">
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <label for="acc-prof-city" class="text-[12px] leading-[1.3] font-semibold text-gray-800 block">
                   City
                 </label>
-                <input id="acc-prof-city" type="text" required autocomplete="shipping address-level2" value="${esc(activeCity)}" placeholder="City" class="w-full min-h-[40px] h-[40px] px-3 py-1.5 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] transition-colors outline-none box-border leading-normal">
+                <input id="acc-prof-city" type="text" required autocomplete="shipping address-level2" value="${esc(activeCity)}" placeholder="City" class="w-full min-h-[38px] h-[38px] px-3 py-1.5 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] transition-colors outline-none box-border leading-normal">
               </div>
-              <div class="flex flex-col gap-1 min-w-0">
-                <label for="acc-prof-pincode" class="text-[14px] leading-[1.3] font-semibold text-gray-800 block">
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <label for="acc-prof-pincode" class="text-[12px] leading-[1.3] font-semibold text-gray-800 block">
                   PIN code
                 </label>
-                <input id="acc-prof-pincode" type="text" inputmode="numeric" required maxlength="6" pattern="[1-9][0-9]{5}" autocomplete="shipping postal-code" value="${esc(activePincode)}" placeholder="6 digits" class="w-full min-h-[40px] h-[40px] px-3 py-1.5 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 font-spec-numeral text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] transition-colors outline-none box-border leading-normal">
+                <input id="acc-prof-pincode" type="text" inputmode="numeric" required maxlength="6" pattern="[1-9][0-9]{5}" autocomplete="shipping postal-code" value="${esc(activePincode)}" placeholder="6 digits" class="w-full min-h-[38px] h-[38px] px-3 py-1.5 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 font-spec-numeral text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] transition-colors outline-none box-border leading-normal">
               </div>
             </div>
 
             <!-- Save Action & Privacy Seal -->
-            <div class="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-2 border-t border-gray-100 mt-0.5">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1.5 border-t border-gray-100">
               <div id="acc-prof-status" class="text-[11px] text-gray-500 flex items-center gap-1.5 text-center sm:text-left">
                 <span class="material-symbols-outlined text-[14px] text-[#266b4e]" aria-hidden="true">verified_user</span>
                 <span>Address securely stored under DPDP Act 2023</span>
@@ -6544,6 +6541,9 @@ function renderWishlistItemCard(p) {
     const st = String(order?.orderStatus || order?.status || '').toLowerCase().trim();
     const paySt = String(order?.paymentStatus || order?.payment_status || '').toLowerCase().trim();
     const isCancelledOrFailed = st === 'cancelled' || st === 'failed' || st === 'payment_failed' || st === 'pending_payment' || st === 'pending' || paySt === 'failed' || (paySt && paySt !== 'paid');
+    if (order && (st === 'failed' || st === 'payment_failed' || paySt === 'failed')) {
+      return renderPaymentFailedView('This payment could not be completed. No amount was captured and your bag items remain saved.');
+    }
     const isVerifiedConfirmed = Boolean(order && !order.isOfflineBackup && !isCancelledOrFailed);
 
     if (!isVerifiedConfirmed) {
@@ -6625,6 +6625,40 @@ function renderWishlistItemCard(p) {
       </div>
     `;
   }
+
+  function renderPaymentFailedView(overrideMsg = '') {
+    const msg = String(overrideMsg || AppState.paymentFailureReason || 'Your payment could not be completed. No order was placed and your bag items remain saved.').trim();
+    return `
+      <div id="vk-payment-failed-view" class="route-view-enter w-full max-w-md mx-auto px-4 sm:px-6 pt-2 pb-6 sm:pt-4 sm:pb-8 text-center flex flex-col items-center gap-3">
+        <img src="/payment-failed-vk.webp" alt="Vistāra Krafts mascot showing a failed payment" width="160" height="176" loading="eager" decoding="async" class="w-40 sm:w-44 h-auto object-contain select-none vk-mascot-enter shrink-0" />
+        <div class="space-y-1 max-w-sm">
+          <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight">Payment Not Completed</h1>
+          <p class="text-xs sm:text-sm text-on-surface-variant leading-snug pt-0.5">
+            ${esc(msg)}
+          </p>
+        </div>
+        <div class="w-full flex flex-col sm:flex-row gap-2 pt-1">
+          <button type="button" onclick="window.retryFailedPaymentCheckout()" class="flex-1 min-h-[44px] px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-95">
+            Try Payment Again
+          </button>
+          <button type="button" onclick="window.navigateTo('cart')" class="flex-1 min-h-[44px] px-5 py-2.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-primary text-primary text-xs sm:text-sm font-bold cursor-pointer transition-all active:scale-95">
+            Back to Bag
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  window.retryFailedPaymentCheckout = function () {
+    const mode = AppState.checkoutMode === 'buy_now'
+      ? 'buy_now'
+      : (AppState.checkoutMode === 'custom_studio' ? 'custom_studio' : 'cart');
+    if (typeof window.openCheckoutModal === 'function') {
+      window.openCheckoutModal(mode);
+    } else {
+      window.navigateTo('cart');
+    }
+  };
 
   window.reconcileConfirmedOrderView = async function () {
     if (Store && typeof Store.syncOrdersFromSupabase === 'function') {
@@ -7123,8 +7157,14 @@ function renderWishlistItemCard(p) {
         case 'order-confirmed':
           root.innerHTML = renderOrderConfirmedView();
           break;
+        case 'payment-failed':
+          root.innerHTML = renderPaymentFailedView();
+          break;
         case 'profile':
           root.innerHTML = renderProfileView();
+          if (typeof window.syncAutoGrowTextarea === 'function') {
+            window.syncAutoGrowTextarea(document.getElementById('acc-prof-address'));
+          }
           break;
         case 'account':
           root.innerHTML = renderAccountView();
@@ -13348,14 +13388,15 @@ function renderWishlistItemCard(p) {
         window.location.hash = `#/order-confirmed/${encodeURIComponent(AppState.confirmedOrderId || 'pending')}?reconciling=1`;
         handleRouteChange(true);
       } else if (res.paymentFailed) {
-        if (modal) modal.classList.remove('hidden');
+        AppState.paymentFailureReason = res.message || 'Your payment failed at the gateway. No order was placed and your bag items remain saved.';
+        if (typeof window.closeModalById === 'function') {
+          window.closeModalById('checkout-modal', { skipFocusRestore: true });
+        } else if (modal) {
+          modal.classList.add('hidden');
+        }
         syncBodyModalLock();
-        showPersistentCheckoutBanner(
-          'failed',
-          'Payment could not be completed',
-          res.message || 'Your payment failed at the gateway. No order was placed and your bag items remain saved.',
-          [{ label: 'Try Again', primary: true, onclick: "document.getElementById('checkout-submit-btn')?.click()" }]
-        );
+        window.location.hash = '#/payment-failed';
+        handleRouteChange(true);
       } else if (res.cancelled) {
         if (modal) modal.classList.remove('hidden');
         syncBodyModalLock();
@@ -14872,7 +14913,7 @@ function renderWishlistItemCard(p) {
             lastRenderedRouteKey = '';
             handleRouteChange(false);
           }
-        } else if (!['404', '500', 'account', 'profile', 'order-confirmed'].includes(AppState.currentRoute)) {
+        } else if (!['404', '500', 'account', 'profile', 'order-confirmed', 'payment-failed'].includes(AppState.currentRoute)) {
           scheduleBatchedViewSync();
         }
       } else if (event === 'orders_updated' || event === 'order_updated' || event === 'order_status_changed') {
