@@ -5139,7 +5139,7 @@ function renderWishlistItemCard(p) {
         </div>
 
         ${products.length === 0 ? `
-          <div id="vk-empty-cart-view" class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
+          <div id="vk-empty-wishlist-view" class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
             <div class="relative w-44 h-36 sm:w-48 sm:h-40 flex items-center justify-center shrink-0 overflow-hidden">
               <img src="./empty-wishlist-vk.webp" alt="Vistāra Krafts character reading a keepsake journal" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
@@ -5178,12 +5178,133 @@ function renderWishlistItemCard(p) {
   // =========================================================================
   // 7. CART & CHECKOUT VIEW (Single Clean Invoice Summary + Working Controls)
   // =========================================================================
+  function getCartTrendingPicksState() {
+    const allProducts = (Store && typeof Store.getProducts === 'function' ? Store.getProducts() : []) || [];
+    const products = allProducts.filter(Boolean).slice(0, 4);
+    const hasSynced = typeof Store?.hasCatalogSynced === 'function' ? Store.hasCatalogSynced() : true;
+    const syncError = typeof Store?.getCatalogSyncError === 'function' ? Store.getCatalogSyncError() : null;
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+    if (products.length > 0) {
+      return {
+        status: 'ready',
+        products,
+        sig: 'ready:' + products.map(p => `${p.id}:${p.price}:${p.image}:${p.badge || ''}`).join('|')
+      };
+    }
+    if (syncError || isOffline) {
+      return {
+        status: isOffline ? 'offline' : 'error',
+        products: [],
+        error: syncError || 'You appear to be offline.',
+        sig: isOffline ? 'offline' : 'error:' + String(syncError)
+      };
+    }
+    if (!hasSynced) {
+      return {
+        status: 'loading',
+        products: [],
+        sig: 'loading'
+      };
+    }
+    return {
+      status: 'empty',
+      products: [],
+      sig: 'empty'
+    };
+  }
+
+  function renderCartTrendingPicksInner(state) {
+    const headerHtml = `
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-secondary text-lg" aria-hidden="true">auto_awesome</span>
+          <h3 class="font-title-md text-sm sm:text-base font-bold text-primary tracking-tight">Trending Atelier Picks</h3>
+        </div>
+        <button type="button" onclick="window.navigateTo('catalog', 'all')" class="text-xs font-semibold text-secondary hover:underline cursor-pointer flex items-center gap-1">
+          <span>Explore All</span>
+          <span class="material-symbols-outlined text-sm" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+    `;
+
+    if (state.status === 'ready') {
+      return headerHtml + `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
+          ${state.products.map(p => `
+            <div onclick="window.navigateTo('product', '${esc(p.id)}')" class="ram-card p-2 sm:p-2.5 bg-white border border-[#e4e0d8] rounded-xl flex flex-col justify-between hover:shadow-sm transition-all cursor-pointer group">
+              <div class="aspect-square w-full rounded-lg bg-surface-container overflow-hidden mb-2 relative">
+                <img src="${esc(optimizeProductImgUrl(p.image, 360))}" alt="${esc(p.name)}" width="240" height="240" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[8.5px] sm:text-[9px] font-bold bg-primary/90 text-white leading-none">${esc(p.badge || 'Artisan')}</span>
+              </div>
+              <div class="flex flex-col gap-1 min-w-0">
+                <h4 class="text-xs font-semibold text-primary truncate group-hover:text-secondary transition-colors">${esc(p.name)}</h4>
+                <div class="flex items-center justify-between gap-1 mt-0.5">
+                  <span class="font-spec-numeral font-bold text-xs text-primary">${formatINR(p.price)}</span>
+                  <button type="button" onclick="event.stopPropagation(); window.addBagSuggestion('${esc(p.id)}')" aria-label="Add ${esc(p.name)} to bag" class="w-7 h-7 rounded-lg bg-primary hover:bg-primary-container text-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer" title="Quick Add">
+                    <span class="material-symbols-outlined text-sm" aria-hidden="true">add</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    if (state.status === 'loading') {
+      const skelCard = `
+        <div class="ram-card p-2 sm:p-2.5 bg-white border border-[#e4e0d8] rounded-xl flex flex-col justify-between" aria-hidden="true">
+          <div class="aspect-square w-full rounded-lg bg-[#f0ece3] mb-2 animate-pulse"></div>
+          <div class="flex flex-col gap-1 min-w-0">
+            <div class="h-4 w-4/5 rounded bg-[#ebe6dc] animate-pulse"></div>
+            <div class="flex items-center justify-between gap-1 mt-0.5">
+              <div class="h-4 w-14 rounded bg-[#ebe6dc] animate-pulse"></div>
+              <div class="w-7 h-7 rounded-lg bg-[#efeae1] animate-pulse"></div>
+            </div>
+          </div>
+        </div>
+      `;
+      return headerHtml + `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5" aria-busy="true" aria-label="Loading recommendations">
+          ${skelCard + skelCard + skelCard + skelCard}
+        </div>
+      `;
+    }
+
+    if (state.status === 'offline' || state.status === 'error') {
+      return headerHtml + `
+        <div class="p-4 rounded-xl bg-white border border-[#e4e0d8] flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+          <p class="text-xs text-on-surface-variant">
+            ${state.status === 'offline' ? 'You are offline. Reconnect to load Trending Atelier Picks.' : 'Could not load recommendations right now.'}
+          </p>
+          <button type="button" onclick="window.retryCartTrendingPicks()" class="min-h-[36px] px-4 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container border border-[#e4e0d8] text-xs font-bold text-primary cursor-pointer shrink-0">
+            Retry
+          </button>
+        </div>
+      `;
+    }
+
+    return headerHtml + `
+      <div class="p-4 rounded-xl bg-white border border-[#e4e0d8] text-center text-xs text-on-surface-variant">
+        Explore the full catalogue to discover resin kits and keepsakes.
+      </div>
+    `;
+  }
+
+  window.retryCartTrendingPicks = function () {
+    if (Store && typeof Store.syncProductsFromSupabase === 'function') {
+      Store.syncProductsFromSupabase({ force: true }).catch(() => {});
+    }
+  };
+
   function renderCartView() {
     const summary = Store.getCartSummary();
     const pinInfo = Store.getPincodeInfo();
     const isFreeUnlocked = summary.subtotal >= summary.freeShippingThreshold && summary.subtotal > 0;
     const rawCartCount = typeof Store.getCart === 'function' ? Store.getCart().length : 0;
     const isCatalogVerifying = (rawCartCount > 0 && summary.cart.length === 0 && typeof Store.hasCatalogSynced === 'function' && !Store.hasCatalogSynced());
+    const recState = getCartTrendingPicksState();
 
     return `
       <div class="cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-6 gap-4">
@@ -5200,16 +5321,35 @@ function renderWishlistItemCard(p) {
         </div>
 
         ${summary.cart.length === 0 && isCatalogVerifying ? `
-          <!-- Reserved-space skeleton while verifying cart & catalogue on slow network -->
-          <div id="cart-verifying-skeleton" class="min-h-[420px] grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start animate-pulse" aria-busy="true" aria-label="Verifying your bag">
-            <div class="lg:col-span-7 flex flex-col gap-3">
-              <div class="h-24 rounded-xl bg-[#efeae1]"></div>
-              <div class="h-24 rounded-xl bg-[#efeae1]"></div>
+          <!-- Reserved-space skeleton while verifying saved cart items against live catalogue -->
+          <div id="cart-verifying-skeleton" class="flex flex-col gap-4 animate-pulse" aria-busy="true" aria-label="Verifying your bag">
+            <div class="p-3 sm:p-3.5 rounded-2xl bg-[#f5f0e6] border border-[#e4e0d8] flex flex-col gap-2">
+              <div class="h-4 w-56 rounded bg-[#e8e1d3]"></div>
+              <div class="h-2 sm:h-2.5 w-full rounded-full bg-white/80"></div>
             </div>
-            <div class="lg:col-span-5 h-56 rounded-2xl bg-[#efeae1]"></div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+              <div class="lg:col-span-7 flex flex-col gap-3">
+                ${Array.from({ length: Math.min(Math.max(rawCartCount, 1), 4) }).map(() => `
+                  <div class="ram-card p-3 sm:p-3.5 bg-white flex flex-col gap-2 min-w-0 rounded-xl border border-[#e6e2d8]">
+                    <div class="flex gap-2.5 sm:gap-3.5 min-w-0">
+                      <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-lg bg-[#f0ece3] shrink-0"></div>
+                      <div class="flex-1 min-w-0 flex flex-col justify-between gap-2">
+                        <div class="h-4 w-3/4 rounded bg-[#ebe6dc]"></div>
+                        <div class="h-3 w-1/3 rounded bg-[#f3efe7]"></div>
+                        <div class="flex items-center justify-between pt-1.5 border-t border-[#f2eee7]">
+                          <div class="h-4 w-20 rounded bg-[#ebe6dc]"></div>
+                          <div class="h-8 w-24 rounded-xl bg-[#f0ece3]"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="lg:col-span-5 h-[320px] rounded-2xl bg-white border border-[#e6e2d8]"></div>
+            </div>
           </div>
         ` : summary.cart.length === 0 ? `
-          <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
+          <div id="vk-empty-cart-view" class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
             <div class="relative w-52 h-48 sm:w-60 sm:h-52 flex items-center justify-center shrink-0 overflow-hidden">
               <img src="./empty-cart-vk.webp" alt="Vistāra Krafts character sitting on an empty golden shopping cart with VK tag" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
@@ -5228,37 +5368,9 @@ function renderWishlistItemCard(p) {
             </button>
           </div>
 
-          <!-- Curated Popular Favorites (Eliminates Blank Area Wastage & Boosts Discovery) -->
-          <div class="flex flex-col gap-3 pt-2">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-secondary text-lg" aria-hidden="true">auto_awesome</span>
-                <h3 class="font-title-md text-sm sm:text-base font-bold text-primary tracking-tight">Trending Atelier Picks</h3>
-              </div>
-              <button type="button" onclick="window.navigateTo('catalog', 'all')" class="text-xs font-semibold text-secondary hover:underline cursor-pointer flex items-center gap-1">
-                <span>Explore All</span>
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">chevron_right</span>
-              </button>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
-              ${(Store.getProducts() || []).slice(0, 4).map(p => `
-                <div onclick="window.navigateTo('product', '${esc(p.id)}')" class="ram-card p-2 sm:p-2.5 bg-white border border-[#e4e0d8] rounded-xl flex flex-col justify-between hover:shadow-sm transition-all cursor-pointer group">
-                  <div class="aspect-square w-full rounded-lg bg-surface-container overflow-hidden mb-2 relative">
-                    <img src="${esc(optimizeProductImgUrl(p.image, 360))}" alt="${esc(p.name)}" width="240" height="240" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                    <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[8.5px] sm:text-[9px] font-bold bg-primary/90 text-white leading-none">${esc(p.badge || 'Artisan')}</span>
-                  </div>
-                  <div class="flex flex-col gap-1 min-w-0">
-                    <h4 class="text-xs font-semibold text-primary truncate group-hover:text-secondary transition-colors">${esc(p.name)}</h4>
-                    <div class="flex items-center justify-between gap-1 mt-0.5">
-                      <span class="font-spec-numeral font-bold text-xs text-primary">${formatINR(p.price)}</span>
-                      <button type="button" onclick="event.stopPropagation(); window.addBagSuggestion('${esc(p.id)}')" aria-label="Add ${esc(p.name)} to bag" class="w-7 h-7 rounded-lg bg-primary hover:bg-primary-container text-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer" title="Quick Add">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">add</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
+          <!-- Curated Popular Favorites (Targeted In-Place Updates + Reserved Skeleton Grid) -->
+          <div id="cart-trending-picks-section" data-rec-sig="${esc(recState.sig)}" class="flex flex-col gap-3 pt-2">
+            ${renderCartTrendingPicksInner(recState)}
           </div>
         ` : `
           <!-- Free Shipping Progression Strip (Architecturally Bound to Authoritative Admin Settings) -->
@@ -7017,12 +7129,22 @@ function renderWishlistItemCard(p) {
             return;
           }
         } else if (summary.cart.length === 0 && document.getElementById('vk-empty-cart-view')) {
-          const bannerCourier = document.getElementById('cart-empty-courier-name');
-          const bannerThresh = document.getElementById('cart-empty-threshold');
-          if (bannerCourier) bannerCourier.textContent = Store.getSettings()?.defaultCourier || 'DTDC Express';
-          if (bannerThresh) bannerThresh.textContent = String(summary.freeShippingThreshold);
-          updateGlobalBadges();
-          return;
+          const rawCartCount = typeof Store.getCart === 'function' ? Store.getCart().length : 0;
+          const isCatalogVerifying = (rawCartCount > 0 && typeof Store.hasCatalogSynced === 'function' && !Store.hasCatalogSynced());
+          if (!isCatalogVerifying) {
+            const bannerCourier = document.getElementById('cart-empty-courier-name');
+            const bannerThresh = document.getElementById('cart-empty-threshold');
+            if (bannerCourier) bannerCourier.textContent = Store.getSettings()?.defaultCourier || 'DTDC Express';
+            if (bannerThresh) bannerThresh.textContent = String(summary.freeShippingThreshold);
+            const recSection = document.getElementById('cart-trending-picks-section');
+            const recState = getCartTrendingPicksState();
+            if (recSection && recSection.dataset.recSig !== recState.sig) {
+              recSection.innerHTML = renderCartTrendingPicksInner(recState);
+              recSection.dataset.recSig = recState.sig;
+            }
+            updateGlobalBadges();
+            return;
+          }
         }
       }
     }
