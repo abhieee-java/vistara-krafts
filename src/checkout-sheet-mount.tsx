@@ -54,7 +54,26 @@ function CheckoutSheetHost() {
   const [inlineFooter, setInlineFooter] = useState(false);
 
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+  const addressRef = useRef<HTMLTextAreaElement | null>(null);
   const prevOpenerRef = useRef<HTMLElement | null>(null);
+
+  const syncAddressHeight = useCallback((el?: HTMLTextAreaElement | null) => {
+    const ta = el || addressRef.current;
+    if (!ta) return;
+    const minH = 62; // 2 lines (2 * 22px + 16px padding + 2px border)
+    const maxH = 132;
+    ta.style.height = `${minH}px`;
+    const contentH = ta.scrollHeight + 2;
+    const nextH = Math.min(maxH, Math.max(minH, contentH));
+    ta.style.height = `${nextH}px`;
+    ta.style.overflowY = contentH > maxH ? "auto" : "hidden";
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const raf = requestAnimationFrame(() => syncAddressHeight());
+    return () => cancelAnimationFrame(raf);
+  }, [open, address, syncAddressHeight]);
 
   const persistDraft = useCallback(
     (next: { name?: string; phone?: string; address?: string; city?: string; pincode?: string }) => {
@@ -371,8 +390,9 @@ function CheckoutSheetHost() {
           Street address
         </label>
         <textarea
+          ref={addressRef}
           id="chk-address"
-          rows={3}
+          rows={2}
           required
           autoComplete="shipping street-address"
           aria-describedby="chk-address-err"
@@ -380,11 +400,18 @@ function CheckoutSheetHost() {
           onChange={(e) => {
             const v = e.target.value;
             setAddress(v);
+            syncAddressHeight(e.currentTarget);
             clearFieldError("chk-address", "chk-address-err");
             persistDraft({ address: v });
           }}
+          onInput={(e) => syncAddressHeight(e.currentTarget)}
+          onPaste={(e) => {
+            const target = e.currentTarget;
+            requestAnimationFrame(() => syncAddressHeight(target));
+          }}
           placeholder="House no., street, locality"
-          className="w-full min-h-[88px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-snug box-border"
+          style={{ height: "62px", overflowY: "hidden" }}
+          className="w-full min-h-[62px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-[22px] box-border"
         />
         <p id="chk-address-err" className="hidden text-xs text-[#9e3322] font-semibold" role="alert" />
       </div>

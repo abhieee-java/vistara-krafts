@@ -963,7 +963,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
             </div>
             <div class="flex flex-col gap-1">
               <label for="bar-prof-address" class="text-[14px] leading-[1.3] font-semibold text-gray-800 block">Street address</label>
-              <textarea id="bar-prof-address" rows="3" required autocomplete="shipping street-address" placeholder="House no., street, locality" class="w-full min-h-[88px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-snug box-border">${esc(curAddr)}</textarea>
+              <textarea id="bar-prof-address" rows="2" required autocomplete="shipping street-address" placeholder="House no., street, locality" oninput="window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this)" onpaste="requestAnimationFrame(() => window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this))" style="height: 62px; overflow-y: hidden;" class="w-full min-h-[62px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-[22px] box-border">${esc(curAddr)}</textarea>
             </div>
             <div class="vk-city-pin-grid">
               <div class="flex flex-col gap-1 min-w-0">
@@ -6104,7 +6104,7 @@ function renderWishlistItemCard(p) {
                 </label>
                 <span class="text-[10px] text-[#266b4e] font-semibold">Express Surface / Speed Post</span>
               </div>
-              <textarea id="acc-prof-address" rows="3" required autocomplete="shipping street-address" placeholder="House no., street, locality" class="w-full min-h-[88px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-snug box-border">${esc(activeAddress)}</textarea>
+              <textarea id="acc-prof-address" rows="2" required autocomplete="shipping street-address" placeholder="House no., street, locality" oninput="window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this)" onpaste="requestAnimationFrame(() => window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this))" style="height: 62px; overflow-y: hidden;" class="w-full min-h-[62px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-[22px] box-border">${esc(activeAddress)}</textarea>
             </div>
 
             <!-- City & PIN code (matches Checkout layout) -->
@@ -10997,6 +10997,16 @@ function renderWishlistItemCard(p) {
     renderActiveView();
   };
 
+  window.syncAutoGrowTextarea = function (el) {
+    if (!el) return;
+    const minH = 62;
+    const maxH = 132;
+    el.style.height = minH + 'px';
+    const contentH = el.scrollHeight + 2;
+    el.style.height = Math.min(maxH, Math.max(minH, contentH)) + 'px';
+    el.style.overflowY = contentH > maxH ? 'auto' : 'hidden';
+  };
+
   window.saveAccountProfile = function (ev) {
     if (ev) ev.preventDefault();
     clearFormInlineErrors('account-profile-form');
@@ -12906,8 +12916,8 @@ function renderWishlistItemCard(p) {
         el.dataset.draftBound = 'true';
         el.addEventListener('input', () => {
           clearCheckoutFieldError(inputId, errId);
-          if (inputId === 'chk-address' && el.scrollHeight > 88) {
-            el.style.height = Math.min(el.scrollHeight, 132) + 'px';
+          if (inputId === 'chk-address' && typeof window.syncAutoGrowTextarea === 'function') {
+            window.syncAutoGrowTextarea(el);
           }
           persistCurrentCheckoutDraft();
         });
