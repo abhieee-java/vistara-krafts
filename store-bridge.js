@@ -1909,6 +1909,7 @@
       const customerName = String(checkoutDetails.name || (authSession && authSession.name) || '').trim();
       const customerPhone = String(checkoutDetails.phone || (authSession && authSession.phone) || '').trim();
       const rawAddress = String(checkoutDetails.address || (authSession && authSession.address) || '').trim();
+      const customerCity = String(checkoutDetails.city || (authSession && authSession.city) || '').trim();
       const customerPincode = String(checkoutDetails.pincode || (authSession && authSession.pincode) || '').trim();
 
       if (!authSession) {
@@ -1942,6 +1943,7 @@
         phone: customerPhone,
         address: customerAddress,
         defaultAddress: customerAddress,
+        city: customerCity,
         pincode: resolvedPin || this.getPincodeInfo().pin
       });
 
@@ -2153,6 +2155,7 @@
       const customerName = String(checkoutDetails.name || (authSession && authSession.name) || '').trim();
       const customerPhone = String(checkoutDetails.phone || (authSession && authSession.phone) || '').trim();
       const rawAddress = String(checkoutDetails.address || (authSession && authSession.address) || '').trim();
+      const customerCity = String(checkoutDetails.city || (authSession && authSession.city) || '').trim();
       const customerPincode = String(checkoutDetails.pincode || (authSession && authSession.pincode) || '').trim();
 
       if (!customerName || !customerPhone || !rawAddress) {
@@ -2178,6 +2181,7 @@
         phone: customerPhone,
         address: customerAddress,
         defaultAddress: customerAddress,
+        city: customerCity,
         pincode: resolvedPin || this.getPincodeInfo().pin
       });
 
@@ -2211,6 +2215,7 @@
               name: customerName,
               phone: customerPhone,
               address: customerAddress,
+              city: customerCity,
               pincode: resolvedPin || this.getPincodeInfo().pin,
               email: (authSession && authSession.email) || checkoutDetails.email,
               items: summary.cart.map(i => ({

@@ -12614,10 +12614,11 @@ function renderWishlistItemCard(p) {
     const name = document.getElementById('chk-name')?.value || '';
     const phone = document.getElementById('chk-phone')?.value || '';
     const address = document.getElementById('chk-address')?.value || '';
+    const city = document.getElementById('chk-city')?.value || '';
     const pincode = document.getElementById('chk-pincode')?.value || '';
     const paymentMethod = document.getElementById('chk-payment')?.value || 'UPI Instant (GPay / PhonePe)';
     const giftWrap = false;
-    Store.saveCheckoutDraft({ name, phone, address, pincode, paymentMethod, giftWrap });
+    Store.saveCheckoutDraft({ name, phone, address, city, pincode, paymentMethod, giftWrap });
   }
 
   function clearCheckoutFieldError(inputId, errId) {
@@ -12732,6 +12733,7 @@ function renderWishlistItemCard(p) {
     const nameEl = document.getElementById('chk-name');
     const phoneEl = document.getElementById('chk-phone');
     const addrEl = document.getElementById('chk-address');
+    const cityEl = document.getElementById('chk-city');
     const pinEl = document.getElementById('chk-pincode');
     const payEl = document.getElementById('chk-payment');
 
@@ -12739,6 +12741,7 @@ function renderWishlistItemCard(p) {
     clearCheckoutFieldError('chk-name', 'chk-name-err');
     clearCheckoutFieldError('chk-phone', 'chk-phone-err');
     clearCheckoutFieldError('chk-address', 'chk-address-err');
+    clearCheckoutFieldError('chk-city', 'chk-city-err');
     clearCheckoutFieldError('chk-pincode', 'chk-pincode-err');
 
     // 1. Authoritative Account Section Address takes strict priority over any stale cached draft
@@ -12755,16 +12758,18 @@ function renderWishlistItemCard(p) {
     const resolvedPin = accountPin || (accountAddr && pinMatch ? pinMatch[1] : '') || draft.pincode || (pinMatch ? pinMatch[1] : '') || '';
     const resolvedName = accountName || draft.name || '';
     const resolvedPhone = accountPhone || draft.phone || '';
+    const resolvedCity = (auth.city || profile.city || draft.city || '').trim();
 
     if (nameEl) nameEl.value = resolvedName;
     if (phoneEl) phoneEl.value = resolvedPhone;
     if (addrEl) {
       addrEl.value = resolvedAddr;
       addrEl.style.height = 'auto';
-      if (addrEl.scrollHeight > 52) {
-        addrEl.style.height = Math.min(addrEl.scrollHeight, 140) + 'px';
+      if (addrEl.scrollHeight > 68) {
+        addrEl.style.height = Math.min(addrEl.scrollHeight, 104) + 'px';
       }
     }
+    if (cityEl) cityEl.value = resolvedCity;
     if (pinEl) pinEl.value = resolvedPin;
     if (payEl && draft.paymentMethod) payEl.value = draft.paymentMethod;
 
@@ -12773,6 +12778,7 @@ function renderWishlistItemCard(p) {
       { inputId: 'chk-name', errId: 'chk-name-err' },
       { inputId: 'chk-phone', errId: 'chk-phone-err' },
       { inputId: 'chk-address', errId: 'chk-address-err' },
+      { inputId: 'chk-city', errId: 'chk-city-err' },
       { inputId: 'chk-pincode', errId: 'chk-pincode-err' }
     ].forEach(({ inputId, errId }) => {
       const el = document.getElementById(inputId);
@@ -12941,6 +12947,7 @@ function renderWishlistItemCard(p) {
     let name = document.getElementById('chk-name')?.value.trim() || auth.name || profile.name || '';
     let phone = document.getElementById('chk-phone')?.value.trim() || auth.phone || profile.phone || '';
     let address = document.getElementById('chk-address')?.value.trim() || auth.address || profile.defaultAddress || '';
+    let city = document.getElementById('chk-city')?.value.trim() || auth.city || profile.city || '';
     let pincode = document.getElementById('chk-pincode')?.value.trim() || auth.pincode || profile.pincode || '';
     const paymentMethod = document.getElementById('chk-payment')?.value || 'UPI Instant (GPay / PhonePe)';
     const giftWrap = false;
@@ -12980,6 +12987,14 @@ function renderWishlistItemCard(p) {
       clearCheckoutFieldError('chk-address', 'chk-address-err');
     }
 
+    if (!city || city.length < 2) {
+      setCheckoutFieldError('chk-city', 'chk-city-err', 'Please enter your city or town');
+      hasError = true;
+      if (!firstInvalidEl) firstInvalidEl = document.getElementById('chk-city');
+    } else {
+      clearCheckoutFieldError('chk-city', 'chk-city-err');
+    }
+
     if (!pincode || !/^[1-9][0-9]{5}$/.test(pincode)) {
       setCheckoutFieldError('chk-pincode', 'chk-pincode-err', 'Please enter a valid 6-digit Indian PIN code');
       hasError = true;
@@ -13005,6 +13020,7 @@ function renderWishlistItemCard(p) {
       phone,
       email: (auth && auth.email) || (studioReq && studioReq.customerEmail) || profile.email || '',
       address,
+      city,
       pincode,
       paymentMethod,
       giftWrap,

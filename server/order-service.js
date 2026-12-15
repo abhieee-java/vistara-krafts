@@ -106,6 +106,7 @@ export class OrderService {
       name,
       phone,
       address,
+      city = '',
       pincode,
       email = '',
       userId = null,
@@ -124,6 +125,7 @@ export class OrderService {
     const customerEmail = String(email || '').replace(/<[^>]*>?/gm, '').slice(0, 100).trim().toLowerCase();
     const customerPhone = String(phone || '').replace(/\D/g, '').slice(-10);
     const rawAddress = String(address || '').replace(/<[^>]*>?/gm, '').slice(0, 200).trim();
+    const customerCity = String(city || '').replace(/<[^>]*>?/gm, '').slice(0, 80).trim();
     const cleanPin = String(pincode || '').replace(/\D/g, '').slice(0, 6).trim();
     const cleanNotes = String(notes || '').replace(/<[^>]*>?/gm, '').slice(0, 250).trim();
 
@@ -340,7 +342,7 @@ export class OrderService {
       customer_email: customerEmail || 'patron@vistarakrafts.com',
       phone: customerPhone,
       address: rawAddress,
-      city: '',
+      city: customerCity,
       state: '',
       pincode: cleanPin,
       subtotal: calc.subtotal,
