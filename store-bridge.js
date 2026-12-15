@@ -2293,7 +2293,6 @@
             };
           }
 
-          if (procModal) procModal.classList.add('hidden');
           if (typeof window.clearActivePaymentTimeout === 'function') {
             window.clearActivePaymentTimeout();
           }
@@ -2318,8 +2317,19 @@
               const script = document.createElement('script');
               script.src = 'https://checkout.razorpay.com/v1/checkout.js';
               script.async = true;
-              script.onload = () => resolveScript();
-              script.onerror = () => rejectScript(new Error('Failed to load Razorpay SDK'));
+              const sdkTimeout = setTimeout(() => {
+                script.remove();
+                rejectScript(new Error('Timeout waiting for Razorpay SDK'));
+              }, 30000);
+              script.onload = () => {
+                clearTimeout(sdkTimeout);
+                resolveScript();
+              };
+              script.onerror = () => {
+                clearTimeout(sdkTimeout);
+                script.remove();
+                rejectScript(new Error('Failed to load Razorpay SDK'));
+              };
               document.head.appendChild(script);
             }).catch((err) => {
               console.warn('Razorpay on-demand load:', err);
@@ -2327,6 +2337,7 @@
           }
 
           if (typeof window.Razorpay !== 'function') {
+            if (procModal) procModal.classList.add('hidden');
             return {
               success: false,
               message: 'Razorpay payment SDK failed to load. Please verify your internet connection or ad-blocker settings and reload.'
@@ -2510,6 +2521,24 @@
               });
             }
             rzpInstance.open();
+            // open() can return before the SDK shows its checkout container.
+            // Stop watching on dismissal or when server verification takes over.
+            if (procModal) {
+              const watchUntil = performance.now() + 30000;
+              function handOffLoader() {
+                if (paymentSucceeded || procModal.classList.contains('hidden')) return;
+                const checkout = document.querySelector('.razorpay-container');
+                if (checkout?.getClientRects().length && getComputedStyle(checkout).visibility === 'visible') {
+                  procModal.classList.add('hidden');
+                } else if (performance.now() < watchUntil) {
+                  requestAnimationFrame(handOffLoader);
+                } else {
+                  // Leave the existing recovery controls available if checkout stalls.
+                  document.getElementById('pay-timeout-actions')?.classList.remove('hidden');
+                }
+              }
+              handOffLoader();
+            }
           });
         } catch (_apiErr) {
           if (procModal) procModal.classList.add('hidden');
