@@ -1840,27 +1840,45 @@
 
     getOrders() {
       const list = safeRead(STORAGE_KEYS.ORDERS, DEFAULT_ORDERS);
-      return Array.isArray(list)
-        ? list.filter(o => {
-            if (!o) return false;
-            const os = String(o.orderStatus || o.order_status || '').toLowerCase();
-            const ps = String(o.paymentStatus || o.payment_status || '').toLowerCase();
-            return os !== 'pending_payment' && os !== 'payment_failed' && ps !== 'failed';
-          })
-        : [];
+      if (!Array.isArray(list)) return [];
+      return list
+        .filter(o => {
+          if (!o) return false;
+          const os = String(o.orderStatus || o.order_status || '').toLowerCase();
+          const ps = String(o.paymentStatus || o.payment_status || '').toLowerCase();
+          return os !== 'pending_payment' && os !== 'payment_failed' && ps !== 'failed';
+        })
+        .sort((a, b) => new Date(b.created_at || b.createdAt || 0).getTime() - new Date(a.created_at || a.createdAt || 0).getTime());
+    },
+
+    getFailedPaymentOrders() {
+      const list = safeRead(STORAGE_KEYS.ORDERS, DEFAULT_ORDERS);
+      if (!Array.isArray(list)) return [];
+      return list
+        .filter(o => {
+          if (!o) return false;
+          const os = String(o.orderStatus || o.order_status || '').toLowerCase();
+          const ps = String(o.paymentStatus || o.payment_status || '').toLowerCase();
+          return os === 'payment_failed' || ps === 'failed';
+        })
+        .sort((a, b) => new Date(b.created_at || b.createdAt || 0).getTime() - new Date(a.created_at || a.createdAt || 0).getTime());
     },
 
     findOrder(query) {
       const orders = this.getOrders();
-      const q = String(query || '').trim().toLowerCase();
+      const q = String(query || '').trim().toLowerCase().replace(/^#/, '');
       if (!q) return orders;
       return orders.filter(o =>
         String(o.orderId || '').toLowerCase().includes(q) ||
-        String(o.status || '').toLowerCase().includes(q) ||
+        String(o.orderNumber || o.order_number || '').toLowerCase().includes(q) ||
+        String(o.status || o.orderStatus || '').toLowerCase().includes(q) ||
         String(o.courier || '').toLowerCase().includes(q) ||
         String(o.phone || '').toLowerCase().includes(q) ||
         String(o.customerName || '').toLowerCase().includes(q) ||
-        (Array.isArray(o.items) && o.items.some(it => String(it.name || '').toLowerCase().includes(q)))
+        (Array.isArray(o.items) && o.items.some(it =>
+          String(it.name || '').toLowerCase().includes(q) ||
+          String(it.productName || '').toLowerCase().includes(q)
+        ))
       );
     },
 
@@ -4051,6 +4069,8 @@
     Store.notify('catalog_sync_started', {});
     return syncFromSupabase({ force: true });
   };
+  Store.hasOrdersSynced = () => Boolean(lastOrdersSyncAt);
+  Store.isOrdersSyncing = () => Boolean(isSyncingOrders || inFlightOrdersPromise);
   Store.syncFromSupabase = syncFromSupabase;
 
   const IMAGE_CACHE_NAME = 'vk-product-images-v1';
