@@ -843,6 +843,7 @@
     },
 
     saveCart(cart) {
+      this._checkoutIdempotencyKey = null;
       safeWrite(STORAGE_KEYS.CART, cart);
       this.notify('cart_updated', this.getCartSummary());
     },
@@ -972,6 +973,7 @@
     },
 
     applyCoupon(code) {
+      this._checkoutIdempotencyKey = null;
       const normalized = String(code || '').trim().toUpperCase();
       if (!normalized) {
         const hadCoupon = Boolean(this.getCouponCode());

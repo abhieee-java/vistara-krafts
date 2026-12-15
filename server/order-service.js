@@ -248,10 +248,15 @@ export class OrderService {
     }
 
     // 3. Idempotency Reuse Check (prevent duplicate pending orders on retries/double-clicks)
+    const buildItemsSig = (list) => (Array.isArray(list) ? list : [])
+      .map(i => `${String(i.productId || i.id || '')}:${String(i.variantId || '')}:${Number(i.qty || 1)}`)
+      .sort()
+      .join('|');
+    const calcItemsSig = buildItemsSig(calc.items);
     const cleanIdempotencyKey = idempotencyKey ? String(idempotencyKey).trim().slice(0, 80) : null;
     if (cleanIdempotencyKey) {
       const memExisting = inMemoryOrders.get(`idem:${cleanIdempotencyKey}`);
-      if (memExisting && memExisting.payment_status !== 'paid' && Number(memExisting.total) === Number(calc.total) && memExisting.razorpay_order_id) {
+      if (memExisting && memExisting.payment_status !== 'paid' && Number(memExisting.total) === Number(calc.total) && memExisting.razorpay_order_id && buildItemsSig(memExisting.items) === calcItemsSig) {
         return {
           success: true,
           idempotentReuse: true,
@@ -279,7 +284,7 @@ export class OrderService {
       const dbExisting = await this.supabaseRequest(`orders?idempotency_key=eq.${encodeURIComponent(cleanIdempotencyKey)}&select=*`);
       if (dbExisting && Array.isArray(dbExisting.data) && dbExisting.data.length > 0) {
         const existingRow = dbExisting.data[0];
-        if (existingRow.payment_status !== 'paid' && Number(existingRow.total) === Number(calc.total) && existingRow.razorpay_order_id) {
+        if (existingRow.payment_status !== 'paid' && Number(existingRow.total) === Number(calc.total) && existingRow.razorpay_order_id && buildItemsSig(existingRow.items) === calcItemsSig) {
           inMemoryOrders.set(existingRow.order_number, existingRow);
           inMemoryOrders.set(existingRow.id, existingRow);
           inMemoryOrders.set(existingRow.razorpay_order_id, existingRow);
@@ -311,11 +316,13 @@ export class OrderService {
       }
     }
 
-    // 4. Generate Canonical Server-Side Identifiers (CSPRNG, collision-resistant)
+    // 4. Generate Canonical Server-Side Identifiers (CSPRNG, collision-resistant + retry on 23505)
     const year = new Date().getFullYear();
-    const entropy = crypto.randomBytes(4).toString('hex').toUpperCase();
-    const orderNumber = `VK-${year}-${entropy}`;
-    const uniqueId = `ord_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    const genOrderIdentifiers = () => ({
+      orderNumber: `VK-${year}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+      uniqueId: `ord_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`
+    });
+    let { orderNumber, uniqueId } = genOrderIdentifiers();
 
     // 5. Create Order on Razorpay
     const rzpOrder = await (this.razorpayService || razorpayService).createOrder({
@@ -367,11 +374,20 @@ export class OrderService {
       updated_at: nowIso
     };
 
-    // Persist to Supabase FIRST (fail-closed: never return checkout success if DB insert fails)
+    // Persist to Supabase FIRST (fail-closed: never return checkout success if DB insert fails; retry on unique key 23505)
     let persistedRecord = orderRecord;
     let supaInsert = await this.supabaseRequest('orders', 'POST', orderRecord);
-    if (supaInsert && supaInsert.error) {
+    for (let attempt = 0; attempt < 3 && supaInsert && supaInsert.error; attempt++) {
       const errStr = String(supaInsert.error);
+      if (errStr.includes('23505') || errStr.toLowerCase().includes('duplicate key')) {
+        const fresh = genOrderIdentifiers();
+        orderNumber = fresh.orderNumber;
+        uniqueId = fresh.uniqueId;
+        orderRecord.id = uniqueId;
+        orderRecord.order_number = orderNumber;
+        supaInsert = await this.supabaseRequest('orders', 'POST', orderRecord);
+        continue;
+      }
       // Graceful fallback ONLY if schema migration adding v2 columns is not yet applied
       if (errStr.includes('custom_studio_request_id') || errStr.includes('razorpay_order_id') || errStr.includes('idempotency_key') || errStr.includes('PGRST204') || errStr.includes('42703')) {
         const legacyRecord = { ...orderRecord };
@@ -381,7 +397,9 @@ export class OrderService {
           delete legacyRecord.idempotency_key;
         }
         supaInsert = await this.supabaseRequest('orders', 'POST', legacyRecord);
+        continue;
       }
+      break;
     }
 
     if (supaInsert && supaInsert.error) {

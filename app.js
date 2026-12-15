@@ -2740,7 +2740,7 @@ ${avgRating ? `
         </div>
 
         <!-- 5. Product Grid or Empty State Container (Zero-Refresh Fine-Grained DOM Mount) -->
-        <div id="catalog-products-container" class="w-full min-h-[300px] transition-opacity duration-150">
+        <div id="catalog-products-container" data-catalog-filter-key="${esc([AppState.catalogCategory, AppState.catalogSort, AppState.catalogRatioFilter, AppState.catalogMaxPrice, AppState.catalogSearch, AppState.catalogViewMode].join('|'))}" data-catalog-fingerprint="${esc([AppState.catalogCategory, AppState.catalogSort, AppState.catalogRatioFilter, AppState.catalogMaxPrice, AppState.catalogSearch, AppState.catalogViewMode, ...filtered.map(p => `${p.id}:${p.price}:${p.regularPrice}:${p.stock}:${p.inStock}:${p.name}:${p.image}`)].join('|'))}" class="w-full min-h-[300px] transition-opacity duration-150">
         ${renderCatalogProductsContent(filtered)}
 
         <!-- Progressive Infinite Scroll & Apple-Grade Shimmer Skeleton Sentinel -->
@@ -7056,6 +7056,24 @@ function renderWishlistItemCard(p) {
         const nextIds = (summary.cart || []).map((i) => String(i.cartItemId || i.productId || i.id || '')).join('|');
         if (renderedIds === nextIds) {
           reconcileCartInvoiceDom(summary);
+          updateGlobalBadges();
+          return;
+        }
+      }
+    }
+    if (root && AppState.currentRoute === 'catalog' && (!options || options.forceRemount !== true)) {
+      const catContainer = document.getElementById('catalog-products-container');
+      if (catContainer) {
+        const filtered = getFilteredCatalogProducts();
+        const filterKey = [AppState.catalogCategory, AppState.catalogSort, AppState.catalogRatioFilter, AppState.catalogMaxPrice, AppState.catalogSearch, AppState.catalogViewMode].join('|');
+        const nextFp = [filterKey, ...filtered.map(p => `${p.id}:${p.price}:${p.regularPrice}:${p.stock}:${p.inStock}:${p.name}:${p.image}`)].join('|');
+        if (catContainer.dataset.catalogFingerprint === nextFp) {
+          updateGlobalBadges();
+          return;
+        }
+        if (catContainer.dataset.catalogFilterKey === filterKey) {
+          catContainer.innerHTML = renderCatalogProductsContent(filtered);
+          catContainer.dataset.catalogFingerprint = nextFp;
           updateGlobalBadges();
           return;
         }
@@ -14645,9 +14663,8 @@ function renderWishlistItemCard(p) {
     // preserve native scroll position on refresh for Bag, Orders, Home, and PDP.
     try {
       if (typeof window !== 'undefined' && window.history && 'scrollRestoration' in window.history) {
-        const initRoute = parseHash().route;
         const hasCatalogState = Boolean(window.history.state && window.history.state.vkCatalogPlace);
-        window.history.scrollRestoration = (initRoute === 'catalog' || hasCatalogState) ? 'manual' : 'auto';
+        window.history.scrollRestoration = hasCatalogState ? 'manual' : 'auto';
       }
     } catch (_e) {}
 
