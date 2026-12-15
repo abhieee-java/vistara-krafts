@@ -225,6 +225,9 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
         window.resetGoogleOAuthButtonState();
       }
       if (id === 'checkout-modal') {
+        if (typeof window.__vkCleanupCheckoutSheet === 'function') {
+          window.__vkCleanupCheckoutSheet();
+        }
         AppState.checkoutMode = 'cart';
         AppState.buyNowItem = null;
         if (typeof syncAdaptiveNavigation === 'function') {
@@ -12764,10 +12767,6 @@ function renderWishlistItemCard(p) {
     if (phoneEl) phoneEl.value = resolvedPhone;
     if (addrEl) {
       addrEl.value = resolvedAddr;
-      addrEl.style.height = 'auto';
-      if (addrEl.scrollHeight > 68) {
-        addrEl.style.height = Math.min(addrEl.scrollHeight, 104) + 'px';
-      }
     }
     if (cityEl) cityEl.value = resolvedCity;
     if (pinEl) pinEl.value = resolvedPin;
@@ -12786,11 +12785,8 @@ function renderWishlistItemCard(p) {
         el.dataset.draftBound = 'true';
         el.addEventListener('input', () => {
           clearCheckoutFieldError(inputId, errId);
-          if (inputId === 'chk-address') {
-            el.style.height = 'auto';
-            if (el.scrollHeight > 52) {
-              el.style.height = Math.min(el.scrollHeight, 140) + 'px';
-            }
+          if (inputId === 'chk-address' && el.scrollHeight > 88) {
+            el.style.height = Math.min(el.scrollHeight, 132) + 'px';
           }
           persistCurrentCheckoutDraft();
         });
@@ -12806,12 +12802,12 @@ function renderWishlistItemCard(p) {
     const titleEl = document.getElementById('checkout-modal-title');
     const subtitleEl = document.getElementById('checkout-modal-subtitle');
     if (titleEl) {
-      titleEl.textContent = isStudioCheckout ? 'Custom Studio Checkout' : isBuyNow ? 'Instant Checkout' : 'Confirm delivery';
+      titleEl.textContent = 'Confirm delivery';
     }
     if (subtitleEl) {
       subtitleEl.textContent = isStudioCheckout
         ? `${studioReq?.pieceSnapshot?.title || 'Custom Commission'} (${studioReq?.requestNumber || ''})`
-        : isBuyNow ? 'Review shipping address for this single piece' : 'Check your address before paying';
+        : 'Check your address before paying';
       const existingBackBtn = document.getElementById('checkout-edit-personalization-btn');
       if (existingBackBtn) existingBackBtn.remove();
       if (isBuyNow && AppState.buyNowItem && Array.isArray(AppState.buyNowItem.personalization) && AppState.buyNowItem.personalization.length > 0) {
@@ -12834,29 +12830,131 @@ function renderWishlistItemCard(p) {
     const amountEl = document.getElementById('checkout-modal-payable');
     if (amountEl) amountEl.textContent = formatINR(summary.payable);
     const submitBtnText = document.getElementById('checkout-submit-btn-text');
-    if (submitBtnText) submitBtnText.textContent = `Pay ${formatINR(summary.payable)} securely`;
+    if (submitBtnText) submitBtnText.textContent = `Pay ${formatINR(summary.payable)}`;
     const itemsCountEl = document.getElementById('checkout-modal-items-count');
     if (itemsCountEl) {
-      const shipLabel = summary.shippingFee > 0 ? `Shipping ${formatINR(summary.shippingFee)}` : 'Shipping Free';
-      itemsCountEl.textContent = isStudioCheckout
-        ? `1 Custom Piece • ${shipLabel}`
-        : isBuyNow
-        ? `1 item (Instant Buy) • ${shipLabel}`
-        : `${summary.itemsCount} ${summary.itemsCount === 1 ? 'item' : 'items'} • ${shipLabel}`;
+      const shipLabel = summary.shippingFee > 0 ? `Delivery ${formatINR(summary.shippingFee)}` : 'Free delivery';
+      itemsCountEl.textContent = `${summary.itemsCount} ${summary.itemsCount === 1 ? 'item' : 'items'} · ${shipLabel}`;
     }
+
+    const prevOpener = (typeof document !== 'undefined' && document.activeElement && document.activeElement !== document.body)
+      ? document.activeElement
+      : null;
+
     if (modal) modal.classList.remove('hidden');
-    if (typeof window !== 'undefined' && window.visualViewport) {
+
+    if (typeof window !== 'undefined') {
       const formEl = document.getElementById('checkout-form');
-      const syncViewportHeight = () => {
-        if (!formEl || !modal || modal.classList.contains('hidden')) return;
-        const h = Math.max(260, Math.round(window.visualViewport.height - 16));
-        formEl.style.maxHeight = `${h}px`;
+      const scrollBody = document.getElementById('checkout-scroll-body');
+      const footerEl = document.getElementById('checkout-footer');
+      const privacyEl = document.getElementById('checkout-footer-privacy');
+      const itemsLineEl = document.getElementById('checkout-modal-items-count');
+
+      const ensureFieldVisible = (targetEl) => {
+        if (!scrollBody || !targetEl || !scrollBody.contains(targetEl)) return;
+        const group = targetEl.closest('.vk-chk-group') || targetEl;
+        const bodyRect = scrollBody.getBoundingClientRect();
+        const groupRect = group.getBoundingClientRect();
+        if (groupRect.top < bodyRect.top + 8) {
+          scrollBody.scrollTop += groupRect.top - (bodyRect.top + 8);
+        } else if (groupRect.bottom > bodyRect.bottom - 8) {
+          scrollBody.scrollTop += groupRect.bottom - (bodyRect.bottom - 8);
+        }
       };
-      syncViewportHeight();
-      if (!window.__vkCheckoutViewportBound) {
-        window.__vkCheckoutViewportBound = true;
-        window.visualViewport.addEventListener('resize', syncViewportHeight);
+      window.__vkEnsureCheckoutFieldVisible = ensureFieldVisible;
+
+      const syncCheckoutViewport = () => {
+        if (!modal || modal.classList.contains('hidden') || !formEl) return;
+        const isMobile = window.innerWidth < 640;
+        const vv = window.visualViewport;
+        if (isMobile) {
+          const availH = vv ? Math.max(240, Math.round(vv.height)) : window.innerHeight;
+          const offsetTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+          modal.style.top = `${offsetTop}px`;
+          modal.style.height = `${availH}px`;
+          modal.style.bottom = 'auto';
+          formEl.style.maxHeight = `${availH}px`;
+
+          const isKbOpen = Boolean(vv && vv.height < window.innerHeight * 0.78);
+          if (itemsLineEl) itemsLineEl.classList.toggle('hidden', isKbOpen);
+          if (privacyEl) privacyEl.classList.toggle('hidden', isKbOpen);
+
+          if (footerEl && scrollBody) {
+            const needInlineFooter = isKbOpen && availH < 430;
+            if (needInlineFooter && footerEl.parentElement !== scrollBody) {
+              footerEl.classList.remove('border-t', 'border-gray-100', 'px-4');
+              footerEl.classList.add('pt-2');
+              scrollBody.appendChild(footerEl);
+            } else if (!needInlineFooter && footerEl.parentElement !== formEl) {
+              footerEl.classList.add('border-t', 'border-gray-100', 'px-4');
+              footerEl.classList.remove('pt-2');
+              formEl.appendChild(footerEl);
+            }
+          }
+        } else {
+          modal.style.top = '';
+          modal.style.height = '';
+          modal.style.bottom = '';
+          formEl.style.maxHeight = '';
+          if (itemsLineEl) itemsLineEl.classList.remove('hidden');
+          if (privacyEl) privacyEl.classList.remove('hidden');
+          if (footerEl && formEl && footerEl.parentElement !== formEl) {
+            footerEl.classList.add('border-t', 'border-gray-100', 'px-4');
+            footerEl.classList.remove('pt-2');
+            formEl.appendChild(footerEl);
+          }
+        }
+        const activeEl = document.activeElement;
+        if (activeEl && scrollBody && scrollBody.contains(activeEl)) {
+          requestAnimationFrame(() => ensureFieldVisible(activeEl));
+        }
+      };
+
+      const onFocusIn = (ev) => {
+        const target = ev?.target;
+        if (!target || !scrollBody || !scrollBody.contains(target)) return;
+        setTimeout(() => {
+          syncCheckoutViewport();
+          ensureFieldVisible(target);
+        }, 60);
+      };
+
+      if (window.__vkCleanupCheckoutSheet) {
+        window.__vkCleanupCheckoutSheet({ skipFocusRestore: true });
       }
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncCheckoutViewport);
+        window.visualViewport.addEventListener('scroll', syncCheckoutViewport);
+      }
+      window.addEventListener('resize', syncCheckoutViewport);
+      if (scrollBody) scrollBody.addEventListener('focusin', onFocusIn);
+
+      window.__vkCleanupCheckoutSheet = (cleanOpts = {}) => {
+        if (window.visualViewport) {
+          window.visualViewport.removeEventListener('resize', syncCheckoutViewport);
+          window.visualViewport.removeEventListener('scroll', syncCheckoutViewport);
+        }
+        window.removeEventListener('resize', syncCheckoutViewport);
+        if (scrollBody) scrollBody.removeEventListener('focusin', onFocusIn);
+        if (modal) {
+          modal.style.top = '';
+          modal.style.height = '';
+          modal.style.bottom = '';
+        }
+        if (formEl) formEl.style.maxHeight = '';
+        if (itemsLineEl) itemsLineEl.classList.remove('hidden');
+        if (privacyEl) privacyEl.classList.remove('hidden');
+        if (footerEl && formEl && footerEl.parentElement !== formEl) {
+          footerEl.classList.add('border-t', 'border-gray-100', 'px-4');
+          footerEl.classList.remove('pt-2');
+          formEl.appendChild(footerEl);
+        }
+        if (!cleanOpts.skipFocusRestore && prevOpener && typeof prevOpener.focus === 'function' && document.contains(prevOpener)) {
+          try { prevOpener.focus(); } catch (_e) {}
+        }
+      };
+
+      syncCheckoutViewport();
     }
     if (typeof window !== 'undefined' && window.VistaraAnalytics && typeof window.VistaraAnalytics.trackInitiateCheckout === 'function') {
       window.VistaraAnalytics.trackInitiateCheckout(summary);
@@ -13005,7 +13103,12 @@ function renderWishlistItemCard(p) {
 
     if (hasError) {
       persistCurrentCheckoutDraft();
-      if (firstInvalidEl) firstInvalidEl.focus();
+      if (firstInvalidEl) {
+        if (typeof window.__vkEnsureCheckoutFieldVisible === 'function') {
+          window.__vkEnsureCheckoutFieldVisible(firstInvalidEl);
+        }
+        try { firstInvalidEl.focus({ preventScroll: true }); } catch (_e) { firstInvalidEl.focus(); }
+      }
       window.showToast('Incomplete Address Details', 'Please correct the highlighted fields.');
       return;
     }
