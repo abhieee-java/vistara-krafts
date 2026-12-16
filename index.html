@@ -1759,7 +1759,7 @@
   <!-- 7B. Safe Payment Processing & Gateway Verification Modal (Anti-Duplicate & Timeout Safeguard) -->
   <div id="payment-processing-modal" role="dialog" aria-modal="true" aria-labelledby="pay-proc-title" class="fixed inset-0 z-[60] bg-primary/75 backdrop-blur-md hidden flex items-center justify-center p-3 sm:p-4">
     <div class="w-full max-w-sm max-w-[calc(100vw-24px)] bg-white rounded-2xl p-6 shadow-2xl flex flex-col items-center text-center gap-4 border border-[#d4af37]/40" onclick="event.stopPropagation()">
-      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="-64 -64 128 128" width="96" height="96">
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="96" height="96">
         <defs>
           <linearGradient id="vk-pay-brass" x2="0.8" y2="1">
             <stop stop-color="#88501a"/><stop offset=".22" stop-color="#ffeba9"/><stop offset=".4" stop-color="#c28933"/><stop offset=".57" stop-color="#fff0ba"/><stop offset=".8" stop-color="#ad681a"/><stop offset="1" stop-color="#ffda86"/>
@@ -1774,27 +1774,29 @@
         </defs>
         <style>
           @media (prefers-reduced-motion:no-preference) {
-            .vk-pay-orbit {animation:vkPayRevolve 5s linear infinite;transform-origin:50% 50%;transform-box:view-box}
+            .vk-pay-orbit {animation:vkPayRevolve 5s linear infinite;transform-origin:0 0;transform-box:view-box}
             @keyframes vkPayRevolve {to{transform:rotate(360deg)}}
           }
         </style>
-        <g class="vk-pay-orbit" fill="none" stroke-width="8">
-          <ellipse rx="59" ry="23" transform="rotate(39)" stroke="url(#vk-pay-blue)"/>
-          <ellipse rx="59" ry="23" transform="rotate(-39)" stroke="url(#vk-pay-brass)"/>
-        </g>
-        <circle r="34" cy="1" fill="#9a6227"/>
-        <circle r="34" fill="url(#vk-pay-brass)"/>
-        <circle r="30" fill="url(#vk-pay-pearl)" stroke="#b87a32"/>
-        <use href="#vk-pay-inr" y="1" fill="#90511d"/>
-        <use href="#vk-pay-inr" fill="url(#vk-pay-brass)" stroke="#b57e39" stroke-width=".6"/>
-        <g class="vk-pay-orbit" fill="none">
-          <g transform="rotate(39)">
-            <path d="M-59 0A59 23 0 0 0 59 0" stroke="url(#vk-pay-blue)" stroke-width="8"/>
-            <path d="M-58 0A58 21 0 0 0 58 0" stroke="#90c1ff" opacity=".55"/>
+        <g transform="translate(64 64)">
+          <g class="vk-pay-orbit" fill="none" stroke-width="8">
+            <ellipse rx="59" ry="23" transform="rotate(39)" stroke="url(#vk-pay-blue)"/>
+            <ellipse rx="59" ry="23" transform="rotate(-39)" stroke="url(#vk-pay-brass)"/>
           </g>
-          <g transform="rotate(-39)">
-            <path d="M-59 0A59 23 0 0 0 59 0" stroke="url(#vk-pay-brass)" stroke-width="8"/>
-            <path d="M-58 0A58 21 0 0 0 58 0" stroke="#fff4c6" opacity=".75"/>
+          <circle r="34" cy="1" fill="#9a6227"/>
+          <circle r="34" fill="url(#vk-pay-brass)"/>
+          <circle r="30" fill="url(#vk-pay-pearl)" stroke="#b87a32"/>
+          <use href="#vk-pay-inr" y="1" fill="#90511d"/>
+          <use href="#vk-pay-inr" fill="url(#vk-pay-brass)" stroke="#b57e39" stroke-width=".6"/>
+          <g class="vk-pay-orbit" fill="none">
+            <g transform="rotate(39)">
+              <path d="M-59 0A59 23 0 0 0 59 0" stroke="url(#vk-pay-blue)" stroke-width="8"/>
+              <path d="M-58 0A58 21 0 0 0 58 0" stroke="#90c1ff" opacity=".55"/>
+            </g>
+            <g transform="rotate(-39)">
+              <path d="M-59 0A59 23 0 0 0 59 0" stroke="url(#vk-pay-brass)" stroke-width="8"/>
+              <path d="M-58 0A58 21 0 0 0 58 0" stroke="#fff4c6" opacity=".75"/>
+            </g>
           </g>
         </g>
       </svg>
