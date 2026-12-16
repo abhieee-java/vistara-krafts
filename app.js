@@ -10137,7 +10137,7 @@ function renderWishlistItemCard(p) {
     document.getElementById('global-pincode-modal')?.classList.add('hidden');
     syncBodyModalLock();
     updateGlobalBadges();
-    renderActiveView();
+    renderActiveView({ forceRemount: true });
   };
 
   // Story Modal Viewer
