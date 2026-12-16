@@ -3,6 +3,7 @@ module.exports = {
   content: [
     './index.html',
     './app.js',
+    './bag-view.js',
     './store-bridge.js',
     './privacy.html',
     './terms.html',
