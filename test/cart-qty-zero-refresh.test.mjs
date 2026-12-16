@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const appJsPath = path.join(__dirname, '..', 'app.js');
-const appJsContent = fs.readFileSync(appJsPath, 'utf8');
+const bagJsPath = path.join(__dirname, '..', 'bag-view.js');
+const appJsContent = fs.readFileSync(appJsPath, 'utf8') + '\n' + fs.readFileSync(bagJsPath, 'utf8');
 
 test('Cart Quantity Zero-Refresh & Luxury Wishlist Suite', async (t) => {
   await t.test('1. Invariant: handleCartQty contains ZERO calls to renderActiveView()', () => {

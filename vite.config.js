@@ -17,6 +17,7 @@ const STATIC_ASSETS = [
   'content-moderation.js',
   'analytics.js',
   'store-bridge.js',
+  'bag-view.js',
   'app.js',
   'styles.css',
   'tokens.css',

@@ -9,7 +9,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.join(__dirname, '..');
 
 test('Zero-Refresh Optimistic UI & Micro-Reconciliation Suite', async (t) => {
-  const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'bag-view.js'), 'utf8');
 
   await t.test('1. Static Code Analysis: Strict Zero-Refresh Architectural Invariants', () => {
     // 1a. Verify handleCartRemove does NOT call renderActiveView() directly
