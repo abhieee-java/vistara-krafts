@@ -15,4 +15,4 @@ Replace live dependencies with deterministic fixtures and update obsolete assert
 
 The browser smoke check uses blocked external requests and reduced motion. It does not measure real device performance, animation stability, pixel differences or live integrations. Add targeted browser tests and reviewed screenshot baselines as coverage grows.
 
-Configure branch protection in GitHub to require the two Storefront quality jobs and the existing Cloudflare build check before merging. Require human review and avoid bypasses where available. This workflow does not change repository settings or deploy production.
+The new quality jobs use continue-on-error for informational reporting. Review failed steps and logs in GitHub Actions. These jobs do not block merges. No branch protection settings are changed. The separate existing Cloudflare workflow can still upload staging previews on pull request updates.
