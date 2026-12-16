@@ -32,3 +32,31 @@ jobs:
       - name: Run tests without external network access
         run: |
           sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env NODE_ENV=test VK_ALLOW_TEST_FIXTURES=1 npm test' _ "$USER"
+
+  browser:
+    name: Mobile and desktop browser smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install browser test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/vk-qa" --no-save playwright@1.55.0
+          node "$RUNNER_TEMP/vk-qa/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Run browser smoke checks without external network access
+        run: |
+          sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env NODE_ENV=test PLAYWRIGHT_MODULE="$2" node test/browser-quality-smoke.cjs' _ "$USER" "$RUNNER_TEMP/vk-qa/node_modules/playwright"
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure-screenshots
+          path: qa-results/
+          if-no-files-found: ignore
