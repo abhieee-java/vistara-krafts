@@ -5932,6 +5932,186 @@ function renderWishlistItemCard(p) {
     if (typeof window !== 'undefined') window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
+  function renderProfileView() {
+    const profile = Store.getPatronProfile();
+    const isAuth = typeof Store.isAuthenticated === 'function' ? Store.isAuthenticated() : false;
+    const auth = (typeof Store.getAuthSession === 'function' && Store.getAuthSession()) || {};
+
+    const activeName = String((isAuth ? (auth.name || profile.name) : profile.name) || '').trim();
+    const activeEmail = String((isAuth ? (auth.email || profile.email) : profile.email) || '').trim();
+    const activePhone = String((isAuth ? (auth.phone || profile.phone) : profile.phone) || '').trim();
+    const activeAddress = String((isAuth ? (auth.address || profile.defaultAddress) : profile.defaultAddress) || '').trim();
+    const activeCity = String((isAuth ? (auth.city || profile.city) : profile.city) || '').trim();
+    const rawPin = String((isAuth ? (auth.pincode || profile.pincode) : profile.pincode) || '').trim();
+    const pinMatch = activeAddress ? activeAddress.match(/\b([1-9][0-9]{5})\b/) : null;
+    const activePincode = rawPin || (pinMatch ? pinMatch[1] : '');
+    const userInitial = (activeName[0] || activeEmail[0] || 'V').toUpperCase();
+
+    return `
+      <div class="route-view-enter flex flex-col w-full max-w-2xl mx-auto px-3.5 sm:px-6 pt-2.5 pb-3.5 sm:pt-4 sm:pb-5 gap-3">
+        <!-- Top Navigation -->
+        <nav aria-label="Profile Breadcrumb Navigation" class="flex items-center justify-between gap-3">
+          <button type="button" onclick="window.handleBackButton('home')" aria-label="Go back to home" class="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-700 hover:text-gray-900 h-9 min-h-[36px] px-3 rounded-[10px] bg-white border border-[#d1d1d6] shadow-2xs hover:border-gray-400 active:scale-95 transition cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+            <span>Home</span>
+          </button>
+          <button type="button" onclick="window.navigateTo('orders')" aria-label="View order history" class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-[#06244c] h-9 min-h-[36px] px-3 rounded-[10px] bg-white border border-[#d1d1d6] shadow-2xs hover:border-gray-400 active:scale-95 transition cursor-pointer">
+            <span class="material-symbols-outlined text-[16px] text-secondary" aria-hidden="true">package_2</span>
+            <span>My Orders</span>
+            <span class="text-xs text-gray-400">→</span>
+          </button>
+        </nav>
+
+        <!-- 1. Apple-Standard Patron Identity Card -->
+        <section aria-labelledby="patron-identity-heading" class="p-3.5 sm:p-4 bg-white border border-[#d1d1d6] rounded-[12px] shadow-2xs flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <div class="relative shrink-0">
+              <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-[#031a38] via-[#1b2f4e] to-[#775928] text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-2xs border border-white" aria-hidden="true">
+                ${esc(userInitial)}
+              </div>
+              ${isAuth ? `
+                <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#266b4e] text-white flex items-center justify-center border border-white shadow-2xs" title="Verified Customer">
+                  <span class="material-symbols-outlined text-[9px]" aria-hidden="true">check</span>
+                </span>
+              ` : ''}
+            </div>
+
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <h1 id="patron-identity-heading" class="text-[14px] sm:text-[15px] text-gray-900 font-bold tracking-tight truncate">
+                  ${esc(activeName || 'Customer Profile')}
+                </h1>
+              </div>
+              <p class="text-[12px] text-gray-500 truncate leading-snug">
+                ${esc(activeEmail || activePhone || 'Sign in to sync your delivery address across devices')}
+              </p>
+            </div>
+          </div>
+
+          <div class="shrink-0">
+            ${isAuth ? `
+              <button type="button" onclick="window.handlePatronLogout()" aria-label="Sign out of your account" class="h-8 min-h-[32px] px-2.5 rounded-[8px] bg-white hover:bg-red-50 border border-[#d1d1d6] hover:border-red-200 text-red-700 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition active:scale-95 shadow-2xs">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">logout</span>
+                <span>Sign Out</span>
+              </button>
+            ` : `
+              <button type="button" onclick="window.openCloudflareAuthModal(false)" aria-label="Sign in to your account" class="h-8 min-h-[32px] px-3 rounded-[8px] bg-primary hover:bg-[#06244c] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition active:scale-95 shadow-2xs">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">login</span>
+                <span>Sign In</span>
+              </button>
+            `}
+          </div>
+        </section>
+
+        <!-- 2. Apple Form Card: Delivery Coordinates & Contact -->
+        <section aria-labelledby="profile-form-heading" class="p-3 sm:p-4 bg-white border border-[#d1d1d6] rounded-[12px] shadow-2xs flex flex-col gap-2">
+          <div class="flex items-center justify-between pb-1.5 border-b border-gray-100">
+            <h2 id="profile-form-heading" class="text-[12.5px] font-bold text-gray-900 tracking-tight flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-secondary" aria-hidden="true">local_shipping</span>
+              <span>Delivery Coordinates</span>
+            </h2>
+            <span class="text-[11px] text-gray-400 font-normal">Auto-applies at checkout</span>
+          </div>
+
+          <form novalidate id="account-profile-form" onsubmit="window.saveAccountProfile(event)" class="flex flex-col gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <!-- Full Name -->
+              <div class="flex flex-col gap-0.5">
+                <label for="acc-prof-name" class="text-[11.5px] font-semibold text-gray-700 block">
+                  Full Name <span class="text-[#9e3322]">*</span>
+                </label>
+                <input id="acc-prof-name" type="text" required value="${esc(activeName)}" placeholder="e.g. Meera Kapoor" style="height: 38px; min-height: 38px;" class="w-full h-[38px] min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
+              </div>
+
+              <!-- Mobile / WhatsApp -->
+              <div class="flex flex-col gap-0.5">
+                <label for="acc-prof-phone" class="text-[11.5px] font-semibold text-gray-700 block">
+                  Mobile Number <span class="text-[#9e3322]">*</span>
+                </label>
+                <input id="acc-prof-phone" type="tel" required value="${esc(activePhone)}" placeholder="+91 98765 43210" style="height: 38px; min-height: 38px;" class="w-full h-[38px] min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 font-spec-numeral text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
+              </div>
+            </div>
+
+            <!-- Email Address -->
+            <div class="flex flex-col gap-0.5">
+              <label for="acc-prof-email" class="text-[11.5px] font-semibold text-gray-700 block">
+                Email Address (for invoices &amp; tracking) <span class="text-[#9e3322]">*</span>
+              </label>
+              <input id="acc-prof-email" type="email" required value="${esc(activeEmail)}" placeholder="you@example.com" style="height: 38px; min-height: 38px;" class="w-full h-[38px] min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
+            </div>
+
+            <!-- Street address (matches Checkout layout) -->
+            <div class="flex flex-col gap-0.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="acc-prof-address" class="text-[12px] leading-[1.3] font-semibold text-gray-800 block">
+                  Street address
+                </label>
+                <span class="text-[10px] text-[#266b4e] font-semibold">Express Surface / Speed Post</span>
+              </div>
+              <textarea id="acc-prof-address" rows="1" required autocomplete="shipping street-address" placeholder="House no., street, locality" oninput="window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this)" onpaste="requestAnimationFrame(() => window.syncAutoGrowTextarea && window.syncAutoGrowTextarea(this))" style="height: 40px; overflow-y: hidden;" class="w-full min-h-[40px] py-2 px-3 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] resize-none transition-colors outline-none leading-[22px] box-border">${esc(activeAddress)}</textarea>
+            </div>
+
+            <!-- City & PIN code (matches Checkout layout) -->
+            <div class="vk-city-pin-grid">
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <label for="acc-prof-city" class="text-[12px] leading-[1.3] font-semibold text-gray-800 block">
+                  City
+                </label>
+                <input id="acc-prof-city" type="text" required autocomplete="shipping address-level2" value="${esc(activeCity)}" placeholder="City" class="w-full min-h-[38px] h-[38px] px-3 py-1.5 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] transition-colors outline-none box-border leading-normal">
+              </div>
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <label for="acc-prof-pincode" class="text-[12px] leading-[1.3] font-semibold text-gray-800 block">
+                  PIN code
+                </label>
+                <input id="acc-prof-pincode" type="text" inputmode="numeric" required maxlength="6" pattern="[1-9][0-9]{5}" autocomplete="shipping postal-code" value="${esc(activePincode)}" placeholder="6 digits" class="w-full min-h-[38px] h-[38px] px-3 py-1.5 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 font-spec-numeral text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] transition-colors outline-none box-border leading-normal">
+              </div>
+            </div>
+
+            <!-- Save Action & Privacy Seal -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1.5 border-t border-gray-100">
+              <div id="acc-prof-status" class="text-[11px] text-gray-500 flex items-center gap-1.5 text-center sm:text-left">
+                <span class="material-symbols-outlined text-[14px] text-[#266b4e]" aria-hidden="true">verified_user</span>
+                <span>Address securely stored under DPDP Act 2023</span>
+              </div>
+              <button type="submit" aria-label="Save updated profile and delivery details" style="height: 40px; min-height: 40px;" class="btn-shimmer w-full sm:w-auto min-h-[40px] h-10 px-5 py-2 rounded-[10px] bg-primary text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#06244c] active:scale-[0.98] transition shadow-xs">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">save</span>
+                <span>Save Details</span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- 3. Account Settings & Deletion Request -->
+        <section id="account-settings-section" aria-labelledby="account-settings-heading" class="p-3.5 sm:p-5 bg-white border border-[#d1d1d6] rounded-[12px] shadow-2xs flex flex-col gap-3">
+          <div class="flex items-center justify-between pb-2 border-b border-gray-100">
+            <h2 id="account-settings-heading" class="text-[12.5px] font-bold text-gray-900 tracking-tight flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-[#9e3322]" aria-hidden="true">manage_accounts</span>
+              <span>Account Settings</span>
+            </h2>
+            <span class="text-[11px] text-gray-400 font-normal">Privacy &amp; Data</span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-0.5">
+              <p class="text-[13px] font-semibold text-gray-900">Delete your Vistāra Krafts account</p>
+              <p class="text-[11.5px] text-gray-500 leading-relaxed">
+                ${isAuth
+                  ? 'You will have 90 days to restore your account before permanent deletion.'
+                  : 'Sign in to manage or delete your account.'}
+              </p>
+            </div>
+            ${isAuth ? `
+              <button id="request-account-deletion-btn" type="button" onclick="window.openAccountDeletionModal()" class="min-h-[40px] px-4 py-2 rounded-[10px] bg-red-50 hover:bg-red-100 border border-red-200 text-[#9e3322] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition active:scale-95 shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">delete_forever</span>
+                <span>Request Account Deletion</span>
+              </button>
+            ` : ''}
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
   function renderAccountView() {
     return renderOrdersView();
   }
