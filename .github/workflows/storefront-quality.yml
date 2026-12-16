@@ -31,7 +31,14 @@ jobs:
       - run: npm run build
       - name: Run tests without external network access
         run: |
-          sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env NODE_ENV=test VK_ALLOW_TEST_FIXTURES=1 npm test' _ "$USER"
+          sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env NODE_ENV=test VK_ALLOW_TEST_FIXTURES=1 node test/run-ci-suites.cjs' _ "$USER"
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: storefront-test-logs
+          path: qa-results/*.log
+          if-no-files-found: ignore
 
   browser:
     name: Mobile and desktop browser smoke
