@@ -5163,12 +5163,6 @@ function renderWishlistItemCard(p) {
               <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight truncate">Wishlist</h1>
             </div>
           </div>
-          ${products.some(p => !p.isCustomOrderPiece) ? `
-            <button type="button" onclick="window.moveAllWishlistToCart(this)" class="btn-shimmer h-9 px-3.5 sm:px-4 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer shrink-0">
-              <span class="material-symbols-outlined text-sm" aria-hidden="true">shopping_bag</span>
-              <span class="hidden min-[360px]:inline">Add All to Bag</span>
-            </button>
-          ` : ''}
         </div>
 
         ${products.length === 0 ? `
@@ -11783,7 +11777,9 @@ function renderWishlistItemCard(p) {
       return;
     }
 
-    const provider = document.getElementById('cf-auth-provider')?.value || 'email';
+    const provInput = document.getElementById('cf-auth-provider');
+    if (provInput) provInput.value = 'email';
+    const provider = 'email';
     const mode = document.getElementById('cf-auth-mode')?.value || 'signin';
     const email = document.getElementById('cf-auth-email')?.value.trim() || '';
     const password = document.getElementById('cf-auth-password')?.value || '';
@@ -11842,9 +11838,16 @@ function renderWishlistItemCard(p) {
 
     try {
       isSubmittingEmailAuth = true;
+      let authData = null;
       // Live Supabase Auth Integration for Email & 6-Digit OTP Verification
       if (provider === 'email' && !window.__VK_TEST_ENV__ && typeof window.process === 'undefined') {
-        const sb = window.VistaraSupabase?.getClient?.();
+        let sb = window.VistaraSupabase?.getClient?.();
+        if (!sb && window.VistaraSupabase && typeof window.VistaraSupabase.init === 'function') {
+          for (let w = 0; w < 10 && !sb; w++) {
+            sb = window.VistaraSupabase.init() || window.VistaraSupabase.getClient?.();
+            if (!sb) await new Promise(r => setTimeout(r, 150));
+          }
+        }
         if (sb && sb.auth) {
           if (mode === 'register') {
             const { data, error } = await sb.auth.signUp({
@@ -11854,6 +11857,7 @@ function renderWishlistItemCard(p) {
                 data: { full_name: name, phone }
               }
             });
+            authData = data || null;
             if (error) {
               const msg = String(error.message || '').toLowerCase();
               if (msg.includes('password') || msg.includes('weak')) {
@@ -11894,6 +11898,7 @@ function renderWishlistItemCard(p) {
           } else {
             // Sign In mode: verify credentials with Supabase
             const { data, error } = await sb.auth.signInWithPassword({ email, password });
+            authData = data || null;
             if (error) {
               const errMsg = String(error.message || '').toLowerCase();
               if (errMsg.includes('email not confirmed') || errMsg.includes('not verified')) {
@@ -11917,7 +11922,7 @@ function renderWishlistItemCard(p) {
               }
               let friendlyMsg = error.message;
               if (errMsg.includes('invalid login credentials') || errMsg.includes('invalid credentials') || errMsg.includes('invalid password')) {
-                friendlyMsg = 'Incorrect email or password.';
+                friendlyMsg = 'Incorrect email or password. If you signed up with Google, use "Continue with Google" or "Forgot Password?" to set a password.';
               } else if (errMsg.includes('rate limit') || errMsg.includes('too many')) {
                 friendlyMsg = 'Too many sign-in attempts. Please wait 60 seconds before trying again.';
               }
@@ -11956,7 +11961,8 @@ function renderWishlistItemCard(p) {
         address,
         pincode,
         personaPreference,
-        userId: (typeof data !== 'undefined' && data?.user?.id) || '',
+        userId: (authData && authData.user && authData.user.id) || '',
+        supabaseVerified: Boolean(authData && authData.user && authData.user.id),
         credential: lastGisCredential
       });
 

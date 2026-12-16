@@ -1527,13 +1527,15 @@
           return { ok: false, valid: false, error: msg, message: msg };
         }
         const candidateVerifier = hashSecretLocal(password);
-        if (existingUser && existingUser.passwordVerifier && existingUser.passwordVerifier !== candidateVerifier) {
-          const msg = 'Incorrect password for this email account.';
-          return { ok: false, valid: false, error: msg, message: msg };
-        }
-        if (existingUser && existingUser.password && existingUser.password !== password) {
-          const msg = 'Incorrect password for this email account.';
-          return { ok: false, valid: false, error: msg, message: msg };
+        if (!payload.supabaseVerified) {
+          if (existingUser && existingUser.passwordVerifier && existingUser.passwordVerifier !== candidateVerifier) {
+            const msg = 'Incorrect password for this email account.';
+            return { ok: false, valid: false, error: msg, message: msg };
+          }
+          if (existingUser && existingUser.password && existingUser.password !== password) {
+            const msg = 'Incorrect password for this email account.';
+            return { ok: false, valid: false, error: msg, message: msg };
+          }
         }
         if (mode === 'register' && !name && !(existingUser && existingUser.name)) {
           const msg = 'Please enter your full name to create your account.';
