@@ -86,6 +86,76 @@ export function commitRateLimitEntry(key, historyMap, windowMs = RATE_LIMIT_WIND
 export function _resetRateLimitHistory() {
   ipRequestHistory.clear();
   emailRequestHistory.clear();
+  activeOtpLocks.clear();
+}
+
+const ACTIVE_OTP_LOCK_MS = 15 * 60 * 1000;
+const activeOtpLocks = new Map();
+
+export function formatRemainingDuration(seconds) {
+  const total = Math.max(1, Math.ceil(Number(seconds) || 0));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  if (mins > 0 && secs > 0) return `${mins}m ${secs}s`;
+  if (mins > 0) return `${mins}m`;
+  return `${secs}s`;
+}
+
+export function buildSupabaseServiceHeaders(key) {
+  const headers = {
+    'apikey': key,
+    'Content-Type': 'application/json'
+  };
+  if (key && !key.startsWith('sb_secret_')) {
+    headers['Authorization'] = `Bearer ${key}`;
+  }
+  return headers;
+}
+
+export async function findActiveUnexpiredLock(lockKey, inMemoryMap) {
+  const now = Date.now();
+  const cachedExpiry = inMemoryMap.get(lockKey);
+  if (cachedExpiry && cachedExpiry > now) {
+    return {
+      locked: true,
+      expiresAt: new Date(cachedExpiry).toISOString(),
+      retryAfter: Math.max(1, Math.ceil((cachedExpiry - now) / 1000))
+    };
+  }
+  if (cachedExpiry && cachedExpiry <= now) {
+    inMemoryMap.delete(lockKey);
+  }
+
+  const serviceKey = CONFIG.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey || !CONFIG.SUPABASE_URL) {
+    return { locked: false };
+  }
+
+  try {
+    const nowIso = new Date(now).toISOString();
+    const queryUrl = `${CONFIG.SUPABASE_URL}/rest/v1/email_verification_codes?email=eq.${encodeURIComponent(lockKey)}&verified_at=is.null&expires_at=gt.${encodeURIComponent(nowIso)}&select=expires_at,attempts&order=created_at.desc&limit=1`;
+    const checkRes = await fetch(queryUrl, {
+      method: 'GET',
+      headers: buildSupabaseServiceHeaders(serviceKey)
+    });
+    if (checkRes.ok) {
+      const rows = await checkRes.json();
+      const row = Array.isArray(rows) ? rows[0] : null;
+      if (row && row.expires_at && Number(row.attempts || 0) < 5) {
+        const expMs = new Date(row.expires_at).getTime();
+        if (Number.isFinite(expMs) && expMs > now) {
+          inMemoryMap.set(lockKey, expMs);
+          return {
+            locked: true,
+            expiresAt: new Date(expMs).toISOString(),
+            retryAfter: Math.max(1, Math.ceil((expMs - now) / 1000))
+          };
+        }
+      }
+    }
+  } catch (_err) {}
+
+  return { locked: false };
 }
 
 export default async function handler(req, res) {
@@ -167,6 +237,23 @@ export default async function handler(req, res) {
       });
     }
 
+    // 2a. Strict Active-Email Expiry Lock: Do not send another OTP until the current active code expires
+    const activeLock = await findActiveUnexpiredLock(email, activeOtpLocks);
+    if (activeLock.locked) {
+      res.setHeader('Retry-After', String(activeLock.retryAfter));
+      res.setHeader('X-RateLimit-Limit', '1');
+      res.setHeader('X-RateLimit-Remaining', '0');
+      return res.status(429).json({
+        success: false,
+        rateLimited: true,
+        activeEmailLock: true,
+        code: 'ACTIVE_OTP_UNEXPIRED',
+        error: `A verification code was already sent to ${email} and is still valid for ${formatRemainingDuration(activeLock.retryAfter)}. Please check your inbox or wait until it expires.`,
+        retryAfter: activeLock.retryAfter,
+        expiresAt: activeLock.expiresAt
+      });
+    }
+
     const emailCheck = evaluateRateLimit(email, emailRequestHistory);
     if (!emailCheck.allowed) {
       res.setHeader('Retry-After', String(emailCheck.retryAfter));
@@ -219,9 +306,11 @@ export default async function handler(req, res) {
       });
     }
 
-    // 5. Commit request timestamp to in-memory sliding window history
+    // 5. Commit request timestamp & active-expiry lock
     commitRateLimitEntry(clientIp, ipRequestHistory);
     commitRateLimitEntry(email, emailRequestHistory);
+    const expiresAtMs = Date.now() + ACTIVE_OTP_LOCK_MS;
+    activeOtpLocks.set(email, expiresAtMs);
 
     // 6. Dispatch the branded 6-digit OTP code email via Resend
     const emailResult = await EmailService.sendVerificationOtpEmail({
@@ -238,7 +327,9 @@ export default async function handler(req, res) {
       success: true,
       message: `A 6-digit verification code has been sent to ${email}`,
       id: emailResult.id,
-      remaining: remainingQuota
+      remaining: remainingQuota,
+      expiresAt: new Date(expiresAtMs).toISOString(),
+      expiresInSeconds: Math.floor(ACTIVE_OTP_LOCK_MS / 1000)
     });
   } catch (err) {
     console.error('[Vistāra OTP API] Dispatch error:', err);

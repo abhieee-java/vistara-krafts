@@ -2047,6 +2047,59 @@
           </form>
         </div>
 
+        <!-- PART 1.75: Password Recovery (Set New Password) Step -->
+        <div id="cf-auth-step-recovery" class="hidden flex-col justify-between gap-3 flex-1 py-1">
+          <div class="flex items-center justify-between gap-2 shrink-0">
+            <div class="w-11 h-11 shrink-0" aria-hidden="true"></div>
+            <div class="flex items-center gap-2 min-w-0">
+              <img src="./vistara-krafts-logo.jpg" alt="Vistāra Krafts Logo" width="28" height="28" loading="lazy" decoding="async" class="w-7 h-7 rounded-lg object-cover border border-[#725a19]/25 shrink-0">
+              <span class="text-xs uppercase tracking-wider text-secondary font-bold truncate">Vistāra Krafts</span>
+            </div>
+            <button type="button" aria-label="Close" onclick="window.cancelPasswordRecovery && window.cancelPasswordRecovery()" style="height: 44px; min-height: 44px; width: 44px; min-width: 44px;" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-primary flex items-center justify-center shrink-0 transition cursor-pointer">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">close</span>
+            </button>
+          </div>
+
+          <div class="text-center shrink-0 py-1">
+            <div class="w-12 h-12 rounded-full bg-secondary/10 text-secondary mx-auto flex items-center justify-center mb-2">
+              <span class="material-symbols-outlined text-2xl" aria-hidden="true">lock_reset</span>
+            </div>
+            <h3 class="font-headline-sm text-xl sm:text-2xl font-bold text-primary tracking-tight">Set New Password</h3>
+            <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">
+              Create a strong new password for <strong id="cf-auth-recovery-email-label" class="text-primary font-bold">your account</strong>.
+            </p>
+          </div>
+
+          <form novalidate method="POST" id="cf-auth-recovery-form" onsubmit="window.submitPasswordRecoveryForm(event)" class="flex flex-col gap-2.5 shrink-0">
+            <div>
+              <label for="cf-auth-recovery-password" class="text-[11.5px] font-semibold text-primary block mb-1">New Password *</label>
+              <div class="relative flex items-center">
+                <input id="cf-auth-recovery-password" type="password" required autocomplete="new-password" aria-label="New Password" placeholder="Min. 8 chars (A-Z, a-z, 0-9)" style="min-height: 40px; height: 40px;" class="w-full h-10 min-h-[40px] pl-3 pr-10 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 text-primary placeholder:text-gray-400 placeholder:text-[13px] text-[13.5px] sm:text-[14px] focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition box-border">
+                <button type="button" onclick="window.toggleRecoveryPasswordVisibility()" aria-label="Toggle new password visibility" style="height: 40px; min-height: 40px; width: 40px; min-width: 40px;" class="absolute right-0 h-10 min-h-[40px] w-10 min-w-[40px] flex items-center justify-center text-on-surface-variant hover:text-primary transition cursor-pointer">
+                  <span id="cf-auth-recovery-pwd-toggle-icon" class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+            </div>
+            <div>
+              <label for="cf-auth-recovery-confirm" class="text-[11.5px] font-semibold text-primary block mb-1">Confirm New Password *</label>
+              <input id="cf-auth-recovery-confirm" type="password" required autocomplete="new-password" aria-label="Confirm New Password" placeholder="Re-enter new password" style="min-height: 40px; height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 text-primary placeholder:text-gray-400 placeholder:text-[13px] text-[13.5px] sm:text-[14px] focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition box-border">
+            </div>
+
+            <div id="cf-auth-recovery-error-box" class="hidden rounded-[10px] bg-red-50/90 border border-red-200/80 p-3 text-xs text-red-900 transition-all duration-200 shadow-2xs">
+              <div class="flex items-start gap-2.5">
+                <span class="material-symbols-outlined text-red-600 text-base shrink-0 mt-0.5" aria-hidden="true">error</span>
+                <div class="flex-1 min-w-0">
+                  <p id="cf-auth-recovery-error" role="alert" class="font-medium leading-relaxed"></p>
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" id="cf-auth-recovery-submit-btn" style="min-height: 40px; height: 40px;" class="btn-shimmer w-full min-h-[40px] h-10 rounded-[10px] bg-primary text-white text-[13.5px] sm:text-[14px] font-semibold tracking-wide shadow-xs hover:bg-primary/95 active:scale-[0.99] transition cursor-pointer mt-0.5">
+              Update Password &amp; Sign In
+            </button>
+          </form>
+        </div>
+
         <!-- PART 2: Curation Selection (Male or Female only, shown after account is done) -->
         <div id="cf-auth-step-curation" class="hidden flex-col justify-between gap-4 flex-1 py-1">
           <!-- Top Action Bar -->

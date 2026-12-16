@@ -7572,7 +7572,17 @@ function renderWishlistItemCard(p) {
     const credStep = document.getElementById('cf-auth-step-credentials');
     const curStep = document.getElementById('cf-auth-step-curation');
     const otpStep = document.getElementById('cf-auth-step-otp');
-    if (step === 'curation') {
+    const recStep = document.getElementById('cf-auth-step-recovery');
+    if (recStep) { recStep.classList.add('hidden'); recStep.classList.remove('flex'); }
+    if (step === 'recovery') {
+      if (credStep) credStep.classList.add('hidden');
+      if (curStep) { curStep.classList.add('hidden'); curStep.classList.remove('flex'); }
+      if (otpStep) { otpStep.classList.add('hidden'); otpStep.classList.remove('flex'); }
+      if (recStep) {
+        recStep.classList.remove('hidden');
+        recStep.classList.add('flex');
+      }
+    } else if (step === 'curation') {
       if (credStep) credStep.classList.add('hidden');
       if (otpStep) { otpStep.classList.add('hidden'); otpStep.classList.remove('flex'); }
       if (curStep) {
@@ -10271,9 +10281,12 @@ function renderWishlistItemCard(p) {
 
   window.promptChangePincode = function () {
     const errEl = document.getElementById('modal-pincode-error');
-    if (errEl) {
+    if (typeof window.clearAuthError === 'function') {
+      window.clearAuthError();
+    } else if (errEl) {
       errEl.textContent = '';
       errEl.classList.add('hidden');
+      document.getElementById('cf-auth-error-box')?.classList.add('hidden');
     }
     const modal = document.getElementById('global-pincode-modal');
     if (modal) modal.classList.remove('hidden');
@@ -10304,9 +10317,12 @@ function renderWishlistItemCard(p) {
       }
       return;
     }
-    if (errEl) {
+    if (typeof window.clearAuthError === 'function') {
+      window.clearAuthError();
+    } else if (errEl) {
       errEl.textContent = '';
       errEl.classList.add('hidden');
+      document.getElementById('cf-auth-error-box')?.classList.add('hidden');
     }
     document.getElementById('global-pincode-modal')?.classList.add('hidden');
     syncBodyModalLock();
@@ -10728,9 +10744,12 @@ function renderWishlistItemCard(p) {
     const footerText = document.getElementById('cf-auth-footer-text');
     const footerBtn = document.getElementById('cf-auth-footer-btn');
     const errEl = document.getElementById('cf-auth-error');
-    if (errEl) {
+    if (typeof window.clearAuthError === 'function') {
+      window.clearAuthError();
+    } else if (errEl) {
       errEl.textContent = '';
       errEl.classList.add('hidden');
+      document.getElementById('cf-auth-error-box')?.classList.add('hidden');
     }
 
     if (isForgotAuthMode) {
@@ -10745,7 +10764,10 @@ function renderWishlistItemCard(p) {
       if (submitBtn) submitBtn.textContent = 'Send Reset Link';
       if (footerText) footerText.textContent = 'Remembered your password?';
       if (footerBtn) footerBtn.textContent = 'Sign In';
+      const currentEmail = document.getElementById('cf-auth-email')?.value.trim() || '';
+      if (typeof syncForgotResetButtonCountdown === 'function') syncForgotResetButtonCountdown(currentEmail);
     } else {
+      if (typeof stopForgotResetCountdown === 'function') stopForgotResetCountdown();
       if (socialDivider) socialDivider.classList.remove('hidden');
       if (socialRow) socialRow.classList.remove('hidden');
       window.setEmailAuthTab('signin');
@@ -10868,9 +10890,12 @@ function renderWishlistItemCard(p) {
       window.showAuthError(res.message);
       return;
     }
-    if (errEl) {
+    if (typeof window.clearAuthError === 'function') {
+      window.clearAuthError();
+    } else if (errEl) {
       errEl.textContent = '';
       errEl.classList.add('hidden');
+      document.getElementById('cf-auth-error-box')?.classList.add('hidden');
     }
     window.closeOAuthChooser();
 
@@ -10903,6 +10928,9 @@ function renderWishlistItemCard(p) {
   };
 
   window.onAuthEmailInput = function (emailInput) {
+    if (isForgotAuthMode && typeof syncForgotResetButtonCountdown === 'function') {
+      syncForgotResetButtonCountdown(emailInput);
+    }
     if (typeof Store.lookupSavedPatronByEmail !== 'function') return;
     const saved = Store.lookupSavedPatronByEmail(emailInput);
     if (!saved) return;
@@ -11046,9 +11074,12 @@ function renderWishlistItemCard(p) {
       input.classList.remove('border-red-500');
       input.value = '';
     }
-    if (errEl) {
+    if (typeof window.clearAuthError === 'function') {
+      window.clearAuthError();
+    } else if (errEl) {
       errEl.textContent = '';
       errEl.classList.add('hidden');
+      document.getElementById('cf-auth-error-box')?.classList.add('hidden');
     }
     window.showToast('Subscribed!', 'Use coupon code KRAFTFIRST for ₹150 off your order');
   };
@@ -11204,9 +11235,12 @@ function renderWishlistItemCard(p) {
 
     const googleBtn = document.getElementById('cf-oauth-google-btn');
     const errEl = document.getElementById('cf-auth-error');
-    if (errEl) {
+    if (typeof window.clearAuthError === 'function') {
+      window.clearAuthError();
+    } else if (errEl) {
       errEl.textContent = '';
       errEl.classList.add('hidden');
+      document.getElementById('cf-auth-error-box')?.classList.add('hidden');
     }
 
     if (googleBtn) {
@@ -11308,6 +11342,178 @@ function renderWishlistItemCard(p) {
   let pendingEmailOtpPayload = null;
   let otpListenersAttached = false;
   let resendCooldownTimer = null;
+  let forgotResetTimer = null;
+  let isPasswordRecoveryFlow = false;
+  let pendingRecoveryAuthSession = null;
+
+  const EMAIL_LOCK_STORAGE_KEY = 'vk_email_lock_v1';
+  const OTP_ACTIVE_LOCK_SECONDS = 15 * 60;
+  const RESET_ACTIVE_LOCK_SECONDS = 60 * 60;
+
+  function readEmailLocksMap() {
+    try {
+      const raw = localStorage.getItem(EMAIL_LOCK_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_e) {
+      return {};
+    }
+  }
+
+  function getEmailLock(kind, email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) return 0;
+    const key = `${kind}:${cleanEmail}`;
+    const map = readEmailLocksMap();
+    const expMs = Number(map[key] || 0);
+    const remainingSec = Math.ceil((expMs - Date.now()) / 1000);
+    if (remainingSec <= 0) {
+      if (map[key]) {
+        delete map[key];
+        try { localStorage.setItem(EMAIL_LOCK_STORAGE_KEY, JSON.stringify(map)); } catch (_e) {}
+      }
+      return 0;
+    }
+    return remainingSec;
+  }
+
+  function setEmailLock(kind, email, seconds) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const ttlSec = Math.max(1, Math.ceil(Number(seconds) || 0));
+    if (!cleanEmail || !ttlSec) return;
+    const map = readEmailLocksMap();
+    map[`${kind}:${cleanEmail}`] = Date.now() + ttlSec * 1000;
+    try { localStorage.setItem(EMAIL_LOCK_STORAGE_KEY, JSON.stringify(map)); } catch (_e) {}
+  }
+
+  function clearEmailLock(kind, email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) return;
+    const map = readEmailLocksMap();
+    if (map[`${kind}:${cleanEmail}`]) {
+      delete map[`${kind}:${cleanEmail}`];
+      try { localStorage.setItem(EMAIL_LOCK_STORAGE_KEY, JSON.stringify(map)); } catch (_e) {}
+    }
+  }
+
+  function formatEmailLockRemaining(seconds) {
+    const total = Math.max(1, Math.ceil(Number(seconds) || 0));
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    if (mins > 0) return `${mins}m ${String(secs).padStart(2, '0')}s`;
+    return `${secs}s`;
+  }
+
+  function syncOtpResendCountdown(email) {
+    const resendBtn = document.getElementById('cf-auth-otp-resend-btn');
+    if (resendCooldownTimer) {
+      clearInterval(resendCooldownTimer);
+      resendCooldownTimer = null;
+    }
+    if (!resendBtn) return;
+
+    const updateBtn = () => {
+      const rem = getEmailLock('otp', email);
+      if (rem > 0) {
+        resendBtn.disabled = true;
+        resendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        resendBtn.textContent = `Resend in ${formatEmailLockRemaining(rem)}`;
+        return true;
+      }
+      resendBtn.disabled = false;
+      resendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      resendBtn.textContent = 'Resend Code';
+      return false;
+    };
+
+    if (updateBtn()) {
+      resendCooldownTimer = setInterval(() => {
+        if (!updateBtn()) {
+          clearInterval(resendCooldownTimer);
+          resendCooldownTimer = null;
+        }
+      }, 1000);
+    }
+  }
+
+  function stopForgotResetCountdown() {
+    if (forgotResetTimer) {
+      clearInterval(forgotResetTimer);
+      forgotResetTimer = null;
+    }
+    const submitBtn = document.getElementById('cf-auth-submit-btn');
+    if (submitBtn && isForgotAuthMode) {
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+      submitBtn.textContent = 'Send Reset Link';
+    }
+  }
+
+  function syncForgotResetButtonCountdown(email) {
+    if (forgotResetTimer) {
+      clearInterval(forgotResetTimer);
+      forgotResetTimer = null;
+    }
+    const submitBtn = document.getElementById('cf-auth-submit-btn');
+    if (!submitBtn || !isForgotAuthMode) return;
+
+    const updateBtn = () => {
+      if (!isForgotAuthMode) return false;
+      const rem = getEmailLock('reset', email);
+      if (rem > 0) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
+        submitBtn.textContent = `Wait ${formatEmailLockRemaining(rem)}`;
+        return true;
+      }
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+      submitBtn.textContent = 'Send Reset Link';
+      return false;
+    };
+
+    if (updateBtn()) {
+      forgotResetTimer = setInterval(() => {
+        if (!updateBtn()) {
+          clearInterval(forgotResetTimer);
+          forgotResetTimer = null;
+        }
+      }, 1000);
+    }
+  }
+
+  async function dispatchVerificationOtp(email, name = '') {
+    const activeRemaining = getEmailLock('otp', email);
+    if (activeRemaining > 0) {
+      syncOtpResendCountdown(email);
+      window.showOtpError(`A verification code was already sent to ${email} and is still valid for ${formatEmailLockRemaining(activeRemaining)}. Please check your inbox or wait until it expires.`);
+      return { ok: false, locked: true, retryAfter: activeRemaining };
+    }
+
+    try {
+      const r = await fetch('/api/send-verification-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, name })
+      });
+      const resData = await r.json().catch(() => ({}));
+      if (!r.ok || resData?.rateLimited || !resData?.success) {
+        const retryAfter = Number(resData?.retryAfter || 0) || OTP_ACTIVE_LOCK_SECONDS;
+        setEmailLock('otp', email, retryAfter);
+        syncOtpResendCountdown(email);
+        window.showOtpError(resData?.error || `Please wait ${formatEmailLockRemaining(retryAfter)} before requesting another verification code.`);
+        return { ok: false, rateLimited: true, retryAfter };
+      }
+
+      const lockSeconds = Number(resData?.expiresInSeconds || 0) || OTP_ACTIVE_LOCK_SECONDS;
+      setEmailLock('otp', email, lockSeconds);
+      syncOtpResendCountdown(email);
+      return { ok: true, resData };
+    } catch (err) {
+      window.showOtpError('Unable to send verification code right now. Please check your connection and try again.');
+      return { ok: false, error: err };
+    }
+  }
 
   window.openEmailOtpStep = function (email, meta = {}) {
     pendingEmailOtpPayload = { email, ...meta };
@@ -11346,6 +11552,7 @@ function renderWishlistItemCard(p) {
       setTimeout(() => { if (typeof otpInput.focus === 'function') otpInput.focus(); }, 120);
     }
     window.clearOtpError();
+    syncOtpResendCountdown(email);
     window.showAuthStep('otp');
   };
 
@@ -11450,6 +11657,7 @@ function renderWishlistItemCard(p) {
       return;
     }
 
+    clearEmailLock('otp', email);
     const verifiedUser = typeof verifyRes !== 'undefined' ? verifyRes?.data?.user : null;
     const verifiedUserId = verifiedUser?.id || '';
     if (verifiedUserId && window.VistaraSupabase && typeof window.VistaraSupabase.upsertProfile === 'function') {
@@ -11690,66 +11898,160 @@ function renderWishlistItemCard(p) {
     const resendBtn = document.getElementById('cf-auth-otp-resend-btn');
     if (resendBtn && resendBtn.disabled) return;
 
-    if (resendBtn) {
-      resendBtn.disabled = true;
-      resendBtn.classList.add('opacity-50', 'cursor-not-allowed');
-      let countdown = 30;
-      resendBtn.textContent = `Resend in ${countdown}s`;
-      if (resendCooldownTimer) clearInterval(resendCooldownTimer);
-      resendCooldownTimer = setInterval(() => {
-        countdown--;
-        if (countdown > 0) {
-          resendBtn.textContent = `Resend in ${countdown}s`;
-        } else {
-          clearInterval(resendCooldownTimer);
-          resendCooldownTimer = null;
-          resendBtn.disabled = false;
-          resendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-          resendBtn.textContent = 'Resend Code';
+    window.clearOtpError();
+    const result = await dispatchVerificationOtp(email, name);
+    if (result && result.ok) {
+      window.showToast('Code Resent', `A fresh 6-digit verification code has been dispatched to ${email}`);
+      const sb = window.VistaraSupabase?.getClient?.();
+      if (sb && sb.auth) {
+        try {
+          await sb.auth.resend({ type: 'signup', email });
+        } catch (_e) {
+          try { if (typeof sb.auth.signInWithOtp === 'function') await sb.auth.signInWithOtp({ email }); } catch (_err) {}
         }
-      }, 1000);
+      }
+    }
+  };
+
+  window.openPasswordRecoveryModal = function (session) {
+    isPasswordRecoveryFlow = true;
+    pendingRecoveryAuthSession = session || null;
+    const modal = document.getElementById('cloudflare-auth-modal');
+    if (modal) modal.classList.remove('hidden');
+    if (typeof syncBodyModalLock === 'function') syncBodyModalLock();
+    const label = document.getElementById('cf-auth-recovery-email-label');
+    if (label) label.textContent = session?.user?.email || 'your account';
+    const pwdInput = document.getElementById('cf-auth-recovery-password');
+    const confirmInput = document.getElementById('cf-auth-recovery-confirm');
+    if (pwdInput) pwdInput.value = '';
+    if (confirmInput) confirmInput.value = '';
+    const errBox = document.getElementById('cf-auth-recovery-error-box');
+    const errEl = document.getElementById('cf-auth-recovery-error');
+    if (errEl) errEl.textContent = '';
+    if (errBox) errBox.classList.add('hidden');
+    window.showAuthStep('recovery');
+    setTimeout(() => { if (pwdInput && typeof pwdInput.focus === 'function') pwdInput.focus(); }, 120);
+  };
+
+  window.cancelPasswordRecovery = function () {
+    isPasswordRecoveryFlow = false;
+    pendingRecoveryAuthSession = null;
+    document.getElementById('cloudflare-auth-modal')?.classList.add('hidden');
+    if (typeof syncBodyModalLock === 'function') syncBodyModalLock();
+  };
+
+  window.toggleRecoveryPasswordVisibility = function () {
+    const pwdInput = document.getElementById('cf-auth-recovery-password');
+    const confirmInput = document.getElementById('cf-auth-recovery-confirm');
+    const icon = document.getElementById('cf-auth-recovery-pwd-toggle-icon');
+    if (!pwdInput) return;
+    const nextType = pwdInput.type === 'password' ? 'text' : 'password';
+    pwdInput.type = nextType;
+    if (confirmInput) confirmInput.type = nextType;
+    if (icon) icon.textContent = nextType === 'text' ? 'visibility_off' : 'visibility';
+  };
+
+  window.submitPasswordRecoveryForm = async function (ev) {
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    const pwdInput = document.getElementById('cf-auth-recovery-password');
+    const confirmInput = document.getElementById('cf-auth-recovery-confirm');
+    const errBox = document.getElementById('cf-auth-recovery-error-box');
+    const errEl = document.getElementById('cf-auth-recovery-error');
+    const submitBtn = document.getElementById('cf-auth-recovery-submit-btn');
+
+    const showRecoveryError = (msg) => {
+      if (errEl) errEl.textContent = msg;
+      if (errBox) errBox.classList.remove('hidden');
+    };
+    if (errEl) errEl.textContent = '';
+    if (errBox) errBox.classList.add('hidden');
+
+    const newPassword = pwdInput?.value || '';
+    const confirmPassword = confirmInput?.value || '';
+    const pwdRuleErr = validateStrongPassword(newPassword);
+    if (pwdRuleErr) {
+      showRecoveryError(pwdRuleErr);
+      pwdInput?.focus?.();
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showRecoveryError('Passwords do not match. Please re-enter the same password.');
+      confirmInput?.focus?.();
+      return;
     }
 
-    window.clearOtpError();
+    const origBtnHtml = submitBtn ? submitBtn.innerHTML : 'Update Password & Sign In';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0 mr-2 align-middle"></span><span>Updating Password...</span>';
+    }
 
-    // 1. Dispatch 6-digit OTP code directly to user's inbox via Resend with rate limit handling
     try {
-      fetch('/api/send-verification-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name })
-      }).then(async r => {
-        const resData = await r.json().catch(() => ({}));
-        if (!r.ok || resData?.rateLimited || !resData?.success) {
-          const waitTime = resData?.retryAfter ? Math.ceil(resData.retryAfter / 60) : 15;
-          const msg = resData?.error || `You have reached the maximum of 5 verification requests. For security and to protect against abuse, please wait ${waitTime} minutes before requesting another code.`;
-          window.showOtpError(msg);
-          if (resendCooldownTimer) {
-            clearInterval(resendCooldownTimer);
-            resendCooldownTimer = null;
-          }
-          if (resendBtn) {
-            resendBtn.disabled = true;
-            resendBtn.classList.add('opacity-50', 'cursor-not-allowed');
-            resendBtn.textContent = 'Limit reached';
-          }
-          return;
-        }
+      const sb = window.VistaraSupabase?.getClient?.();
+      let updateRes = null;
+      if (window.VistaraSupabase && typeof window.VistaraSupabase.updatePassword === 'function') {
+        updateRes = await window.VistaraSupabase.updatePassword(newPassword);
+      } else if (sb && sb.auth && typeof sb.auth.updateUser === 'function') {
+        updateRes = await sb.auth.updateUser({ password: newPassword });
+      } else {
+        throw new Error('Authentication service is unavailable.');
+      }
 
-        console.log('[Vistāra OTP] Fresh 6-digit code dispatched via Resend to', email);
-        window.showToast('Code Resent', `A fresh 6-digit verification code has been dispatched to ${email}`);
-
-        // Also trigger Supabase native resend in background if available
-        const sb = window.VistaraSupabase?.getClient?.();
-        if (sb && sb.auth) {
-          try {
-            await sb.auth.resend({ type: 'signup', email });
-          } catch (_e) {
-            try { if (typeof sb.auth.signInWithOtp === 'function') await sb.auth.signInWithOtp({ email }); } catch (_err) {}
-          }
+      if (updateRes?.error) {
+        const msg = String(updateRes.error.message || 'Unable to update password.');
+        if (/expired|invalid|session/i.test(msg)) {
+          showRecoveryError('This password reset link has expired or was already used. Please request a new reset link.');
+        } else if (/same password|different from/i.test(msg)) {
+          showRecoveryError('Your new password must be different from your previous password.');
+        } else {
+          showRecoveryError(msg);
         }
-      }).catch(err => console.warn('[Vistāra OTP] Resend dispatch notice:', err));
-    } catch (_e) {}
+        return;
+      }
+
+      const activeUser = updateRes?.data?.user || pendingRecoveryAuthSession?.user || null;
+      const userEmail = activeUser?.email || '';
+      if (userEmail) clearEmailLock('reset', userEmail);
+
+      isPasswordRecoveryFlow = false;
+      pendingRecoveryAuthSession = null;
+
+      try {
+        if (window.location.hash && (window.location.hash.includes('access_token=') || window.location.hash.includes('type=recovery'))) {
+          window.history.replaceState(null, document.title, window.location.pathname + window.location.search + '#/home');
+        }
+      } catch (_e) {}
+
+      if (userEmail && Store && typeof Store.loginPatron === 'function') {
+        const fullName = activeUser?.user_metadata?.full_name || activeUser?.user_metadata?.name || userEmail.split('@')[0];
+        Store.loginPatron({
+          provider: 'email',
+          mode: 'signin',
+          email: userEmail,
+          name: fullName,
+          password: newPassword,
+          userId: activeUser?.id || '',
+          supabaseVerified: true
+        });
+      }
+
+      window.showToast('Password Updated', 'Your password has been updated and you are now signed in.');
+      if (typeof window.finishLoginAndNavigate === 'function') {
+        window.finishLoginAndNavigate({ email: userEmail });
+      } else {
+        document.getElementById('cloudflare-auth-modal')?.classList.add('hidden');
+        if (typeof syncBodyModalLock === 'function') syncBodyModalLock();
+        if (typeof updateGlobalBadges === 'function') updateGlobalBadges();
+        if (typeof renderActiveView === 'function') renderActiveView();
+      }
+    } catch (err) {
+      showRecoveryError(err?.message || 'Unable to update password. Please try again.');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = origBtnHtml;
+      }
+    }
   };
 
   let isSubmittingEmailAuth = false;
@@ -11758,22 +12060,61 @@ function renderWishlistItemCard(p) {
     if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
     if (isForgotAuthMode) {
       const email = document.getElementById('cf-auth-email')?.value.trim() || '';
+      window.clearAuthError();
       if (!email || !isValidEmailFormat(email)) {
         setInlineFieldError('cf-auth-email', 'Enter a valid email address.');
         document.getElementById('cf-auth-email')?.focus?.();
         return;
       }
-      const sb = window.VistaraSupabase?.getClient?.();
-      if (sb && sb.auth && typeof sb.auth.resetPasswordForEmail === 'function') {
-        try {
-          const cleanPath = window.location.pathname === '/index.html' ? '/' : window.location.pathname;
-          await sb.auth.resetPasswordForEmail(email, {
-            redirectTo: window.location.origin + cleanPath
-          });
-        } catch (_e) {}
+
+      const activeResetRem = getEmailLock('reset', email);
+      if (activeResetRem > 0) {
+        syncForgotResetButtonCountdown(email);
+        window.showAuthError(`A password reset link was already sent to ${email} and is still valid for ${formatEmailLockRemaining(activeResetRem)}. Please check your inbox (and spam) or wait until it expires.`);
+        return;
       }
-      window.showToast('Recovery Link Sent', `If an account exists for ${email}, password reset instructions have been sent.`);
-      window.setAuthForgotMode(false);
+
+      const submitBtn = document.getElementById('cf-auth-submit-btn');
+      const origHtml = submitBtn ? submitBtn.innerHTML : 'Send Reset Link';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0 mr-2 align-middle"></span><span>Sending Link...</span>';
+      }
+
+      try {
+        const cleanPath = window.location.pathname === '/index.html' ? '/' : window.location.pathname;
+        const redirectTo = window.location.origin + cleanPath;
+        const res = await fetch('/api/request-password-reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, redirectTo })
+        });
+        const resData = await res.json().catch(() => ({}));
+        if (!res.ok || resData?.rateLimited || !resData?.success) {
+          const retryAfter = Number(resData?.retryAfter || 0);
+          if (retryAfter > 0) {
+            setEmailLock('reset', email, retryAfter);
+            syncForgotResetButtonCountdown(email);
+          } else if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = origHtml;
+          }
+          window.showAuthError(resData?.error || 'Unable to send password reset link right now. Please try again later.');
+          return;
+        }
+
+        const lockSeconds = Number(resData?.expiresInSeconds || 0) || RESET_ACTIVE_LOCK_SECONDS;
+        setEmailLock('reset', email, lockSeconds);
+        syncForgotResetButtonCountdown(email);
+        window.showToast('Recovery Link Sent', `If an account exists for ${email}, password reset instructions have been sent.`);
+        window.setAuthForgotMode(false);
+      } catch (_err) {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = origHtml;
+        }
+        window.showAuthError('Network error while sending reset link. Please check your connection and try again.');
+      }
       return;
     }
 
@@ -11876,23 +12217,11 @@ function renderWishlistItemCard(p) {
             }
             if (data && data.user && !data.session) {
               window.openEmailOtpStep(email, { name, phone, password });
-              // Dispatch 6-digit OTP code directly to user's inbox via Resend
-              try {
-                fetch('/api/send-verification-otp', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ email, name })
-                }).then(async r => {
-                  const resData = await r.json().catch(() => ({}));
-                  if (!r.ok || resData?.rateLimited || !resData?.success) {
-                    window.showOtpError(resData?.error || 'Rate limit reached (5 verification attempts maximum). Please wait before requesting another code.');
-                  } else if (resData?.success) {
-                    console.log('[Vistāra OTP] 6-digit verification code sent via Resend to', email);
-                  }
-                }).catch(e => console.warn('[Vistāra OTP] Dispatch notice:', e));
-              } catch (_e) {}
-
-              window.showToast('Verification Code Sent', `We sent a 6-digit OTP code to ${email}`);
+              dispatchVerificationOtp(email, name).then((otpRes) => {
+                if (otpRes && otpRes.ok) {
+                  window.showToast('Verification Code Sent', `We sent a 6-digit OTP code to ${email}`);
+                }
+              });
               return;
             }
           } else {
@@ -11903,21 +12232,12 @@ function renderWishlistItemCard(p) {
               const errMsg = String(error.message || '').toLowerCase();
               if (errMsg.includes('email not confirmed') || errMsg.includes('not verified')) {
                 window.openEmailOtpStep(email, { password });
-                // Dispatch 6-digit OTP code directly via Resend so patron receives the code immediately
-                try {
-                  fetch('/api/send-verification-otp', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email })
-                  }).then(async r => {
-                    const resData = await r.json().catch(() => ({}));
-                    if (!r.ok || resData?.rateLimited || !resData?.success) {
-                      window.showOtpError(resData?.error || 'Rate limit reached (5 verification attempts maximum). Please wait before requesting another code.');
-                    }
-                  }).catch(() => {});
-                } catch (_e) {}
-                try { await sb.auth.resend({ type: 'signup', email }); } catch (_e) {}
-                window.showToast('Verification Required', `Please enter the 6-digit OTP code sent to ${email}`);
+                dispatchVerificationOtp(email, '').then((otpRes) => {
+                  if (otpRes && otpRes.ok) {
+                    try { sb.auth.resend({ type: 'signup', email }).catch(() => {}); } catch (_e) {}
+                    window.showToast('Verification Required', `Please enter the 6-digit OTP code sent to ${email}`);
+                  }
+                });
                 return;
               }
               let friendlyMsg = error.message;
@@ -13933,6 +14253,9 @@ function renderWishlistItemCard(p) {
       }
 
       const hasAuthHash = window.location.hash && (window.location.hash.includes('access_token=') || window.location.hash.includes('error_description='));
+      if (window.location.hash && window.location.hash.includes('type=recovery')) {
+        isPasswordRecoveryFlow = true;
+      }
 
       const completePatronLogin = async (session) => {
         if (!session || !session.user || !session.user.email) return;
@@ -13995,7 +14318,8 @@ function renderWishlistItemCard(p) {
             userId: u.id,
             memberTier,
             loyaltyPoints,
-            wishlist
+            wishlist,
+            supabaseVerified: true
           });
 
           if (typeof Store.syncOrdersFromSupabase === 'function') {
@@ -14122,6 +14446,12 @@ function renderWishlistItemCard(p) {
       if (typeof sb.auth.getSession === 'function') {
         sb.auth.getSession().then(async ({ data, error }) => {
           if (data && data.session) {
+            if (isPasswordRecoveryFlow) {
+              if (typeof window.openPasswordRecoveryModal === 'function') {
+                window.openPasswordRecoveryModal(data.session);
+              }
+              return;
+            }
             await processSupabaseSession(data.session);
             await verifySupabaseSessionActive(sb);
           } else if ((error || !data || !data.session) && Store && typeof Store.isAuthenticated === 'function' && Store.isAuthenticated()) {
@@ -14132,6 +14462,19 @@ function renderWishlistItemCard(p) {
 
       if (typeof sb.auth.onAuthStateChange === 'function') {
         sb.auth.onAuthStateChange((event, session) => {
+          if (event === 'PASSWORD_RECOVERY') {
+            isPasswordRecoveryFlow = true;
+            if (typeof window.openPasswordRecoveryModal === 'function') {
+              window.openPasswordRecoveryModal(session);
+            }
+            return;
+          }
+          if (isPasswordRecoveryFlow && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+            if (session && typeof window.openPasswordRecoveryModal === 'function') {
+              window.openPasswordRecoveryModal(session);
+            }
+            return;
+          }
           if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
             if (session) processSupabaseSession(session);
           } else if (event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && !session)) {

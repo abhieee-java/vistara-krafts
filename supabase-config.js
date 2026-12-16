@@ -139,6 +139,14 @@
       return await sb.auth.resend({ type, email });
     },
 
+    async updatePassword(newPassword) {
+      const sb = this.getClient();
+      if (!this.isConfigured() || !sb || !sb.auth || typeof sb.auth.updateUser !== 'function') {
+        return { data: null, error: { message: 'Authentication service is unavailable.' } };
+      }
+      return await sb.auth.updateUser({ password: String(newPassword || '') });
+    },
+
     async signOut(options) {
       const sb = this.getClient();
       if (!this.isConfigured() || !sb) {
