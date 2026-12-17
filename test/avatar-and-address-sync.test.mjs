@@ -115,6 +115,48 @@ test('2. Avatar-only sync makes zero DB/API requests; address/city/pincode chang
   assert.equal(upsertCalls[0].pincode, '781028');
 });
 
+test('2b. loginPatron never re-appends PIN code to street address across devices', () => {
+  const { Store, upsertCalls } = setupStoreSandbox();
+  Store.loginPatron({
+    provider: 'google',
+    mode: 'signin',
+    email: 'cross.device@example.com',
+    name: 'Meera Borah',
+    userId: '33333333-3333-4333-8333-333333333333',
+    address: 'House 41, Beltola',
+    city: 'Guwahati',
+    pincode: '781028',
+    supabaseVerified: true
+  });
+
+  const session = Store.getAuthSession();
+  const profile = Store.getPatronProfile();
+  assert.equal(session.address, 'House 41, Beltola');
+  assert.equal(profile.defaultAddress, 'House 41, Beltola');
+  assert.equal(profile.pincode, '781028');
+  assert.equal(upsertCalls.length, 1);
+  assert.equal(upsertCalls[0].address, 'House 41, Beltola, Guwahati');
+  assert.equal(upsertCalls[0].pincode, '781028');
+
+  // Legacy trailing "- PIN" in address is also stripped cleanly on login
+  upsertCalls.length = 0;
+  Store.loginPatron({
+    provider: 'email',
+    mode: 'signin',
+    email: 'legacy.pin@example.com',
+    password: 'StrongPassword1',
+    name: 'Legacy User',
+    userId: '44444444-4444-4444-8444-444444444444',
+    address: 'Zoo Road Tiniali - 781024',
+    city: 'Guwahati',
+    pincode: '781024',
+    supabaseVerified: true
+  });
+  assert.equal(Store.getPatronProfile().defaultAddress, 'Zoo Road Tiniali');
+  assert.equal(Store.getPatronProfile().pincode, '781024');
+  assert.equal(upsertCalls[0].address, 'Zoo Road Tiniali, Guwahati');
+});
+
 test('3. app.js renders Google avatar with alphabet fallback and no storage duplication', () => {
   const appCode = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
   assert.ok(appCode.includes('resolveUserAvatarUrl'), 'resolveUserAvatarUrl helper must exist');

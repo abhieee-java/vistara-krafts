@@ -10533,7 +10533,8 @@ function renderWishlistItemCard(p) {
     const name = nameEl?.value.trim() || '';
     const phone = phoneEl?.value.trim() || '';
     const email = emailEl?.value.trim() || '';
-    const defaultAddress = addrEl?.value.trim() || '';
+    const rawDefaultAddress = addrEl?.value.trim() || '';
+    const defaultAddress = rawDefaultAddress.replace(/\s*-\s*[1-9][0-9]{5}\s*$/, '').trim() || rawDefaultAddress;
     const city = cityEl?.value.trim() || '';
     const pincode = (pinEl?.value || '').replace(/\D/g, '').slice(0, 6);
     let hasErr = false;
@@ -10605,7 +10606,8 @@ function renderWishlistItemCard(p) {
     const name = nameEl?.value.trim() || '';
     const phone = phoneEl?.value.trim() || '';
     const email = emailEl?.value.trim() || '';
-    const defaultAddress = addrEl?.value.trim() || '';
+    const rawDefaultAddress = addrEl?.value.trim() || '';
+    const defaultAddress = rawDefaultAddress.replace(/\s*-\s*[1-9][0-9]{5}\s*$/, '').trim() || rawDefaultAddress;
     const city = cityEl?.value.trim() || '';
     const pincode = (pinEl?.value || '').replace(/\D/g, '').slice(0, 6);
     let hasErr = false;
@@ -14330,8 +14332,8 @@ function renderWishlistItemCard(p) {
                 if (profile.full_name) fullName = profile.full_name;
                 if (profile.phone) phone = profile.phone;
                 if (profile.address) {
-                  address = profile.address;
                   const cleanNoPin = String(profile.address).replace(/\s*-\s*[1-9][0-9]{5}\s*$/, '').trim();
+                  address = cleanNoPin;
                   const commaIdx = cleanNoPin.lastIndexOf(',');
                   if (commaIdx > 0) {
                     const possibleCity = cleanNoPin.slice(commaIdx + 1).trim();

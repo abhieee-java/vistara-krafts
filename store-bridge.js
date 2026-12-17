@@ -1551,9 +1551,7 @@
         this.verifyPincode(resolvedPin);
       }
       const cleanAddrBase = address ? address.replace(/\s*-\s*[1-9][0-9]{5}\s*$/, '').trim() : '';
-      const fullAddress = (cleanAddrBase && resolvedPin && !cleanAddrBase.includes(resolvedPin))
-        ? `${cleanAddrBase} - ${resolvedPin}`
-        : address;
+      const fullAddress = cleanAddrBase || address;
 
       // Resolve persona preference (masculine / feminine / all)
       const rawGender = payload.personaPreference || payload.gender || (existingUser && existingUser.personaPreference) || (existingUser && existingUser.gender) || 'all';
@@ -1632,12 +1630,15 @@
       if (global.VistaraSupabase && typeof global.VistaraSupabase.upsertProfile === 'function') {
         const authUserId = payload.userId || (existingUser && existingUser.userId);
         if (authUserId) {
+          const dbAddress = (fullAddress && resolvedCity && !fullAddress.toLowerCase().includes(resolvedCity.toLowerCase()))
+            ? `${fullAddress}, ${resolvedCity}`
+            : fullAddress;
           global.VistaraSupabase.upsertProfile({
             id: authUserId,
             email,
             full_name: name,
             phone,
-            address: fullAddress,
+            address: dbAddress,
             pincode: resolvedPin,
             wishlist: mergedWishlist
           }).catch(() => {});
@@ -1978,9 +1979,7 @@
         this.verifyPincode(resolvedPin);
       }
       const cleanAddressBase = rawAddress.replace(/\s*-\s*[1-9][0-9]{5}\s*$/, '').trim();
-      const customerAddress = (resolvedPin && !cleanAddressBase.includes(resolvedPin))
-        ? `${cleanAddressBase} - ${resolvedPin}`
-        : rawAddress;
+      const customerAddress = cleanAddressBase || rawAddress;
 
       // Save shipping address to patron profile for future 1-click checkouts
       this.savePatronProfile({
@@ -2227,9 +2226,7 @@
         this.verifyPincode(resolvedPin);
       }
       const cleanAddressBase = rawAddress.replace(/\s*-\s*[1-9][0-9]{5}\s*$/, '').trim();
-      const customerAddress = (resolvedPin && !cleanAddressBase.includes(resolvedPin))
-        ? `${cleanAddressBase} - ${resolvedPin}`
-        : rawAddress;
+      const customerAddress = cleanAddressBase || rawAddress;
 
       this.savePatronProfile({
         name: customerName,
