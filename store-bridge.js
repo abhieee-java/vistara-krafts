@@ -1574,6 +1574,13 @@
       const mergedWishlist = Array.from(new Set([...savedUserWishlist, ...guestWishlist, ...payloadWishlist])).filter(Boolean);
       safeWrite(STORAGE_KEYS.WISHLIST, mergedWishlist);
 
+      const resolvedAvatar = payload.avatar !== undefined
+        ? String(payload.avatar || '').trim()
+        : String((existingUser && existingUser.avatar) || '').trim();
+      const resolvedCity = payload.city !== undefined
+        ? String(payload.city || '').trim()
+        : String((existingUser && existingUser.city) || '').trim();
+
       edgeSessionToken = 'vk_cf_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
       const userRecord = {
         id: payload.userId || (existingUser && existingUser.id) || ('usr_' + Date.now().toString(36)),
@@ -1581,8 +1588,10 @@
         email,
         name,
         phone,
+        avatar: resolvedAvatar,
         address: fullAddress,
         defaultAddress: fullAddress,
+        city: resolvedCity,
         pincode: resolvedPin,
         gender: normalizedPref,
         personaPreference: normalizedPref,
@@ -1780,30 +1789,40 @@
           };
           safeWrite(STORAGE_KEYS.REGISTERED_USERS, registeredUsers);
         }
-        Promise.resolve(callCloudflareEdge('/auth/profile', 'PUT', {
-          name: sessionObj.name,
-          phone: sessionObj.phone || '',
-          address: resolvedAddress,
-          city: resolvedCity,
-          pincode: resolvedPin,
-          wishlist: this.getWishlist()
-        })).catch((err) => {
-          console.warn('[StorefrontBridge] Profile edge sync failed:', err?.message || err);
-        });
-        if (global.VistaraSupabase && typeof global.VistaraSupabase.upsertProfile === 'function') {
-          const authUserId = (existingAuth && existingAuth.userId) || sessionObj.userId;
-          if (authUserId) {
-            Promise.resolve(global.VistaraSupabase.upsertProfile({
-              id: authUserId,
-              email: sessionObj.email,
-              full_name: sessionObj.name,
-              phone: sessionObj.phone || '',
-              address: resolvedAddress,
-              pincode: resolvedPin,
-              wishlist: this.getWishlist()
-            })).catch((err) => {
-              console.warn('[StorefrontBridge] Supabase profile upsert failed:', err?.message || err);
-            });
+        const isAvatarOnlySync = Object.keys(updates || {}).length === 1 && updates.avatar !== undefined;
+        if (!isAvatarOnlySync) {
+          Promise.resolve(callCloudflareEdge('/auth/profile', 'PUT', {
+            name: sessionObj.name,
+            phone: sessionObj.phone || '',
+            address: resolvedAddress,
+            city: resolvedCity,
+            pincode: resolvedPin,
+            wishlist: this.getWishlist()
+          })).catch((err) => {
+            console.warn('[StorefrontBridge] Profile edge sync failed:', err?.message || err);
+          });
+          if (global.VistaraSupabase && typeof global.VistaraSupabase.upsertProfile === 'function') {
+            const authUserId = (existingAuth && existingAuth.userId) || sessionObj.userId;
+            if (authUserId) {
+              const dbAddress = (resolvedAddress && resolvedCity && !resolvedAddress.toLowerCase().includes(resolvedCity.toLowerCase()))
+                ? `${resolvedAddress}, ${resolvedCity}`
+                : resolvedAddress;
+              Promise.resolve(global.VistaraSupabase.upsertProfile({
+                id: authUserId,
+                email: sessionObj.email,
+                full_name: sessionObj.name,
+                phone: sessionObj.phone || '',
+                address: dbAddress,
+                pincode: resolvedPin,
+                wishlist: this.getWishlist()
+              })).then((res) => {
+                if (res && res.error) {
+                  console.warn('[StorefrontBridge] Supabase profile upsert error:', res.error.message || res.error);
+                }
+              }).catch((err) => {
+                console.warn('[StorefrontBridge] Supabase profile upsert failed:', err?.message || err);
+              });
+            }
           }
         }
         this.notify('auth_updated', sessionObj);

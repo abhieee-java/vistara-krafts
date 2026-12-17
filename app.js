@@ -794,6 +794,25 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     }).join('');
   }
 
+  function resolveUserAvatarUrl(auth, profile) {
+    const raw = String((auth && auth.avatar) || (profile && profile.avatar) || '').trim();
+    if (/^https:\/\//i.test(raw)) return raw;
+    return '';
+  }
+
+  function renderUserAvatarHtml({ avatarUrl, initial, alt, containerClass, fallbackClass }) {
+    const safeInitial = esc(initial || 'V');
+    if (avatarUrl) {
+      return `
+        <div class="${containerClass} relative overflow-hidden shrink-0">
+          <img src="${esc(avatarUrl)}" alt="${esc(alt || 'Profile photo')}" referrerpolicy="no-referrer" decoding="async" class="w-full h-full object-cover" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';">
+          <span style="display:none" class="${fallbackClass} w-full h-full items-center justify-center" aria-hidden="true">${safeInitial}</span>
+        </div>
+      `;
+    }
+    return `<div class="${containerClass} ${fallbackClass} flex items-center justify-center shrink-0" aria-hidden="true">${safeInitial}</div>`;
+  }
+
   // Sync Header, Bottom Nav Badges & Top-Bar Account Drawer Slots
   function updateGlobalBadges() {
     const summary = Store.getCartSummary();
@@ -850,10 +869,18 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
         const addrText = auth.address || profile.defaultAddress || '';
         const userFullName = displayName || auth.name || profile.name || auth.email || 'Patron';
         const userInitial = (userFullName[0] || 'V').toUpperCase();
+        const avatarUrl = resolveUserAvatarUrl(auth, profile);
+        const drawerAvatarHtml = renderUserAvatarHtml({
+          avatarUrl,
+          initial: userInitial,
+          alt: userFullName,
+          containerClass: 'w-10 h-10 rounded-full shadow-2xs',
+          fallbackClass: 'bg-primary text-white font-bold text-sm'
+        });
         drawerSlot.innerHTML = `
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-10 h-10 rounded-full bg-primary text-white font-bold flex items-center justify-center text-sm shrink-0 shadow-2xs">${esc(userInitial)}</div>
+              ${drawerAvatarHtml}
               <div class="min-w-0">
                 <p class="text-sm font-bold text-primary truncate mt-0.5" title="${esc(userFullName)}">${esc(userFullName)}</p>
                 ${auth.email ? `<p class="text-[11px] text-on-surface-variant truncate">${esc(auth.email)}</p>` : ''}
@@ -5940,6 +5967,14 @@ function renderWishlistItemCard(p) {
     const pinMatch = activeAddress ? activeAddress.match(/\b([1-9][0-9]{5})\b/) : null;
     const activePincode = rawPin || (pinMatch ? pinMatch[1] : '');
     const userInitial = (activeName[0] || activeEmail[0] || 'V').toUpperCase();
+    const profileAvatarUrl = resolveUserAvatarUrl(auth, profile);
+    const profileAvatarHtml = renderUserAvatarHtml({
+      avatarUrl: profileAvatarUrl,
+      initial: userInitial,
+      alt: activeName || 'Patron',
+      containerClass: 'w-10 h-10 sm:w-11 sm:h-11 rounded-full shadow-2xs border border-white',
+      fallbackClass: 'bg-gradient-to-br from-[#031a38] via-[#1b2f4e] to-[#775928] text-white font-bold text-sm sm:text-base'
+    });
 
     return `
       <div class="route-view-enter flex flex-col w-full max-w-2xl mx-auto px-3.5 sm:px-6 pt-2.5 pb-3.5 sm:pt-4 sm:pb-5 gap-3">
@@ -5960,9 +5995,7 @@ function renderWishlistItemCard(p) {
         <section aria-labelledby="patron-identity-heading" class="p-3.5 sm:p-4 bg-white border border-[#d1d1d6] rounded-[12px] shadow-2xs flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0 flex-1">
             <div class="relative shrink-0">
-              <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-[#031a38] via-[#1b2f4e] to-[#775928] text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-2xs border border-white" aria-hidden="true">
-                ${esc(userInitial)}
-              </div>
+              ${profileAvatarHtml}
               ${isAuth ? `
                 <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#266b4e] text-white flex items-center justify-center border border-white shadow-2xs" title="Verified Customer">
                   <span class="material-symbols-outlined text-[9px]" aria-hidden="true">check</span>
@@ -14273,10 +14306,17 @@ function renderWishlistItemCard(p) {
         }
 
         const currentPatron = typeof Store.getAuthSession === 'function' ? Store.getAuthSession() : (typeof Store.getPatronSession === 'function' ? Store.getPatronSession() : null);
+        const metaAvatar = String(u.user_metadata?.avatar_url || u.user_metadata?.picture || '').trim();
+        if (currentPatron && currentPatron.email === u.email && metaAvatar && currentPatron.avatar !== metaAvatar) {
+          if (typeof Store.savePatronProfile === 'function') {
+            Store.savePatronProfile({ avatar: metaAvatar });
+          }
+        }
         if (!currentPatron || currentPatron.email !== u.email) {
           let fullName = u.user_metadata?.full_name || u.user_metadata?.name || '';
           let phone = u.user_metadata?.phone || '';
           let address = '';
+          let city = '';
           let pincode = '';
           let memberTier = 'Verified Vistāra Patron';
           let loyaltyPoints = 250;
@@ -14292,7 +14332,18 @@ function renderWishlistItemCard(p) {
                 }
                 if (profile.full_name) fullName = profile.full_name;
                 if (profile.phone) phone = profile.phone;
-                if (profile.address) address = profile.address;
+                if (profile.address) {
+                  address = profile.address;
+                  const cleanNoPin = String(profile.address).replace(/\s*-\s*[1-9][0-9]{5}\s*$/, '').trim();
+                  const commaIdx = cleanNoPin.lastIndexOf(',');
+                  if (commaIdx > 0) {
+                    const possibleCity = cleanNoPin.slice(commaIdx + 1).trim();
+                    if (possibleCity && possibleCity.length <= 40 && !/\d/.test(possibleCity)) {
+                      city = possibleCity;
+                      address = cleanNoPin.slice(0, commaIdx).trim();
+                    }
+                  }
+                }
                 if (profile.pincode) pincode = profile.pincode;
                 if (profile.member_tier) memberTier = profile.member_tier;
                 if (profile.loyalty_points) loyaltyPoints = profile.loyalty_points;
@@ -14313,6 +14364,7 @@ function renderWishlistItemCard(p) {
             name: fullName,
             phone,
             address,
+            city,
             pincode,
             avatar,
             userId: u.id,
