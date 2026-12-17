@@ -13,7 +13,6 @@ import downloadHandler from './api/download.js';
 const STATIC_ASSETS = [
   'supabase-config.js',
   'supabase-client.js',
-  'cloudinary-config.js',
   'content-moderation.js',
   'analytics.js',
   'store-bridge.js',
@@ -110,7 +109,7 @@ export default defineConfig({
       'Cache-Control': 'no-cache, no-store, must-revalidate'
     }
   },
-  envPrefix: ['VITE_', 'SUPABASE_', 'CLOUDINARY_'],
+  envPrefix: ['VITE_', 'SUPABASE_'],
   resolve: {
     alias: {
       '@': path.resolve(process.cwd(), '.')

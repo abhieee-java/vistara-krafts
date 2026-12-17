@@ -23,8 +23,7 @@ function isProductOrStoreImageRequest(request, url) {
   const isStoragePath =
     path.startsWith('/cdn-assets/') ||
     path.startsWith('/storage/') ||
-    url.hostname.endsWith('.supabase.co') && path.includes('/storage/v1/object/') ||
-    url.hostname.includes('res.cloudinary.com');
+    url.hostname.endsWith('.supabase.co') && path.includes('/storage/v1/object/');
   const hasImgExt = /\.(?:avif|webp|png|jpe?g|gif|svg)(?:$|\?)/i.test(url.href);
 
   return isImgDest || isStoragePath || hasImgExt;

@@ -1528,8 +1528,8 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     `;
   }
 
-  // Helper: Route Storage / Cloudinary images for optimal edge CDN & viewport sizing
-  function optimizeProductImgUrl(rawUrl, targetWidth = 480) {
+  // Helper: Route Supabase Storage images through edge CDN proxy
+  function optimizeProductImgUrl(rawUrl) {
     if (!rawUrl || typeof rawUrl !== 'string') return '';
     let url = rawUrl.trim();
     const supaMarker = 'niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/';
@@ -1539,9 +1539,6 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
         const idx = url.indexOf(supaMarker);
         url = '/cdn-assets/' + url.slice(idx + supaMarker.length);
       }
-    }
-    if (url.includes('res.cloudinary.com') && typeof window !== 'undefined' && window.VistaraCloudinary && typeof window.VistaraCloudinary.optimize === 'function') {
-      return window.VistaraCloudinary.optimize(url, { width: targetWidth, crop: 'limit', quality: 'auto', format: 'auto' });
     }
     return url;
   }

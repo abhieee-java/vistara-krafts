@@ -137,8 +137,6 @@ vm.createContext(sandbox);
 
 const supabaseConfigCode = fs.readFileSync(path.join(ROOT, 'supabase-config.js'), 'utf8');
 vm.runInContext(supabaseConfigCode, sandbox);
-const cloudinaryConfigCode = fs.readFileSync(path.join(ROOT, 'cloudinary-config.js'), 'utf8');
-vm.runInContext(cloudinaryConfigCode, sandbox);
 
 const bridgeCode = fs.readFileSync(path.join(ROOT, 'store-bridge.js'), 'utf8');
 vm.runInContext(bridgeCode, sandbox);
@@ -890,7 +888,6 @@ test('Decisions 2, 3 & 4: 2-Step Auth vs Checkout Address, 1-Click Google/Apple 
   assert.ok(indexHtml.includes('id="cloudflare-auth-modal"'), 'index.html must include #cloudflare-auth-modal');
   assert.ok(indexHtml.includes('id="account-bar-modal"'), 'index.html must include top-bar #account-bar-modal');
   assert.ok(indexHtml.includes('./supabase-config.js'), 'index.html must load ./supabase-config.js');
-  assert.ok(indexHtml.includes('./cloudinary-config.js'), 'index.html must load ./cloudinary-config.js');
 
   // Decision 4: Verify zero technical/developer jargon in customer-facing HTML/JS
   assert.ok(!indexHtml.includes('Cloudflare Edge Identity'), 'index.html must not expose Cloudflare Edge Identity label');
@@ -906,8 +903,8 @@ test('Decisions 2, 3 & 4: 2-Step Auth vs Checkout Address, 1-Click Google/Apple 
   assert.ok(indexHtml.includes('id="chk-address"') && indexHtml.includes('value=""'), '#chk-address must have empty default value=""');
   assert.ok(indexHtml.includes('id="chk-pincode"') && indexHtml.includes('value=""'), '#chk-pincode must have empty default value=""');
 
-  // 2. Verify Supabase & Cloudinary Full-Stack Framework files exist
-  ['supabase-config.js', 'cloudinary-config.js', 'supabase/schema.sql', 'supabase_schema.sql'].forEach(rel => {
+  // 2. Verify Supabase Full-Stack Framework files exist
+  ['supabase-config.js', 'supabase/schema.sql', 'supabase_schema.sql'].forEach(rel => {
     assert.ok(fs.existsSync(path.join(ROOT, rel)), `Backend framework file ${rel} must exist`);
   });
 
@@ -1401,7 +1398,7 @@ test('QA Audit & UX Reliability: Accessible Back Navigation on Subpages, Custom 
   sandbox.window.navigateTo('home');
 });
 
-// Async test for Supabase PostgreSQL Schema, Supabase Auth Integration & Cloudinary Media Storage Suite
+// Async test for Supabase PostgreSQL Schema & Supabase Auth Integration Suite
 try {
   const fs = await import('node:fs');
   const path = await import('node:path');
@@ -1456,21 +1453,10 @@ try {
   const signOutRes = await sb.auth.signOut();
   assert.strictEqual(signOutRes.error, null);
 
-  // 3. Verify Cloudinary Media Storage Adapter (cloudinary-config.js)
-  await import('./cloudinary-config.js');
-  const cld = globalThis.VistaraCloudinary;
-  assert.ok(cld && cld.optimize, 'Cloudinary adapter must provide optimize() method');
-  assert.ok(cld.uploadImage, 'Cloudinary adapter must provide uploadImage() method');
-
-  // Test Cloudinary transformation URL generator
-  const sampleCldUrl = 'https://res.cloudinary.com/vistara-krafts/image/upload/v1/products/varmala.jpg';
-  const optimizedUrl = cld.optimize(sampleCldUrl, { width: 800, quality: 'auto', format: 'auto' });
-  assert.ok(optimizedUrl.includes('f_auto,q_auto,w_800'), 'Cloudinary optimize must inject f_auto,q_auto,w_800 transforms');
-
-  console.log('✅ PASS: Supabase PostgreSQL Schema, Supabase Auth Integration & Cloudinary Media Storage Suite');
+  console.log('✅ PASS: Supabase PostgreSQL Schema & Supabase Auth Integration Suite');
   passed++;
 } catch (err) {
-  console.error('❌ FAIL: Supabase / Cloudinary integration test');
+  console.error('❌ FAIL: Supabase integration test');
   console.error('   ', err.message);
   failed++;
 }

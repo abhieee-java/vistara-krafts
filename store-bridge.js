@@ -35,7 +35,7 @@
     STUDIO_PIECES: 'ram_vk_studio_pieces_v1'
   };
 
-  // Verified studio & product photography from Cloudinary CDN
+  // Verified studio & product photography from Supabase Storage CDN
   const IMAGES = {
     logoVistara: './vistara-krafts-logo.jpg',
     logoPotry: './vistara-krafts-logo.jpg',
@@ -59,7 +59,7 @@
     bookmarkMold: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/mould_bookmark_6in.webp',
     leafMold: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/leaf_mould_1.webp',
     smallFlowers: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/small_flowers_03.webp',
-    // Backwards-compatible aliases pointing to official Cloudinary photography
+    // Backwards-compatible aliases pointing to official studio photography
     floralCube: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/small_flowers_03.webp',
     jewelryBezel: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/uv_resin_25g_box.webp',
     coasterSet: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/agate_mould_single.webp',
@@ -435,12 +435,6 @@
       anonKey: global.SUPABASE_ANON_KEY || 'sb_publishable_gK22Lr7xNqKI7VFAfnsQTA_7UD0S2iu',
       status: 'connected',
       tables: ['profiles', 'products', 'orders', 'inventory_logs', 'payments', 'settings']
-    },
-    cloudinary: {
-      cloudName: (global.VistaraCloudinary && global.VistaraCloudinary.config && global.VistaraCloudinary.config.cloudName) || 'ecugysfd',
-      uploadPreset: (global.VistaraCloudinary && global.VistaraCloudinary.config && global.VistaraCloudinary.config.uploadPreset) || 'sxr8cHma94PzeXQGH85s_1yT8FY',
-      cdnUrl: 'https://res.cloudinary.com/ecugysfd',
-      status: 'cloudinary_cdn_ready'
     },
     adminHostBridge: {
       channelName: 'resin_art_memories_admin_push',

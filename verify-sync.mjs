@@ -9,8 +9,6 @@ const STOREFRONT_URL = 'http://localhost:3000';
 const ADMIN_URL = 'http://localhost:3001';
 const SUPABASE_URL = 'https://niamxrskqhjvzwxomxrx.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_gK22Lr7xNqKI7VFAfnsQTA_7UD0S2iu';
-const CLOUDINARY_CLOUD_NAME = 'ecugysfd';
-const CLOUDINARY_PRESET = 'sxr8cHma94PzeXQGH85s_1yT8FY';
 
 function fetchHttp(url) {
   return new Promise((resolve, reject) => {
@@ -55,12 +53,7 @@ async function run() {
   console.log(`[Admin Portal] Local port 3001 status: ${adminRes.status} (Length: ${adminRes.data.length} bytes)`);
   if (adminRes.status !== 200) throw new Error('Admin Portal not accessible on port 3001');
 
-  // 3. Verify Cloudinary Configuration
-  const sampleRes = await fetchHttps(`https://res.cloudinary.com/${CLOUDINARY_CLOUD_NAME}/image/upload/sample.jpg`);
-  console.log(`[Cloudinary CDN] Sample image delivery for cloud '${CLOUDINARY_CLOUD_NAME}': HTTP ${sampleRes.status}`);
-  if (sampleRes.status !== 200) throw new Error(`Cloudinary cloud '${CLOUDINARY_CLOUD_NAME}' not reachable`);
-
-  // 4. Verify Live Supabase Connection
+  // 3. Verify Live Supabase Connection
   const initialProducts = await fetchHttps(`${SUPABASE_URL}/rest/v1/products?select=id,sku,name,is_active`, {
     headers: {
       'apikey': SUPABASE_KEY,

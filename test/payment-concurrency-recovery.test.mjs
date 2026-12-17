@@ -383,7 +383,7 @@ await test('CASE 4: Two buyers compete for the last unit (Atomic Postgres lock p
       status: 'active',
       featured: false,
       is_customizable: false,
-      image: 'https://res.cloudinary.com/ecugysfd/image/upload/v1/test.jpg',
+      image: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/test.jpg',
       gallery: [],
       variants: [],
       specs: {},
