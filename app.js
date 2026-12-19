@@ -12274,7 +12274,7 @@ function renderWishlistItemCard(p) {
               }
               let friendlyMsg = error.message;
               if (errMsg.includes('invalid login credentials') || errMsg.includes('invalid credentials') || errMsg.includes('invalid password')) {
-                friendlyMsg = 'Incorrect email or password. If you signed up with Google, use "Continue with Google" or "Forgot Password?" to set a password.';
+                friendlyMsg = 'Invalid email or password. Try Google sign-in or reset your password.';
               } else if (errMsg.includes('rate limit') || errMsg.includes('too many')) {
                 friendlyMsg = 'Too many sign-in attempts. Please wait 60 seconds before trying again.';
               }
