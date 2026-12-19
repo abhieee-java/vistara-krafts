@@ -2018,7 +2018,8 @@
           <form novalidate method="POST" id="cf-auth-otp-form" onsubmit="window.submitEmailOtp(event)" class="flex flex-col gap-3 shrink-0">
             <div>
               <label for="cf-auth-otp-input" class="text-[11.5px] font-semibold text-primary block mb-1 text-center">Enter 6-Digit Code</label>
-              <input id="cf-auth-otp-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" required autocomplete="one-time-code" placeholder="123456" style="min-height: 42px; height: 42px;" class="w-full h-10 min-h-[40px] px-3 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 text-primary text-center font-mono text-lg tracking-[0.4em] font-bold focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition box-border">
+              <div id="cf-auth-otp-sigil-root" class="w-full py-0.5"></div>
+              <input id="cf-auth-otp-input" type="hidden" value="">
             </div>
 
             <!-- Human-Friendly OTP Error Banner -->

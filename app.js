@@ -11656,38 +11656,30 @@ function renderWishlistItemCard(p) {
     const otpInput = document.getElementById('cf-auth-otp-input');
     if (otpInput) {
       otpInput.value = '';
-      if (!otpListenersAttached) {
-        otpListenersAttached = true;
-        // Auto-advance / Auto-submit on typing all 6 digits
-        otpInput.addEventListener('input', () => {
-          const digits = otpInput.value.replace(/\D/g, '').slice(0, 6);
-          if (otpInput.value !== digits) otpInput.value = digits;
-          if (digits.length === 6) {
-            window.clearOtpError();
-            setTimeout(() => {
-              if (otpInput.value.length === 6) window.submitEmailOtp();
-            }, 60);
-          }
-        });
-        // Auto-paste clean-up and auto-submit
-        otpInput.addEventListener('paste', (e) => {
-          e.preventDefault();
-          const paste = (e.clipboardData || window.clipboardData)?.getData('text') || '';
-          const digits = paste.replace(/\D/g, '').slice(0, 6);
-          if (digits) {
-            otpInput.value = digits;
-            if (digits.length === 6) {
-              window.clearOtpError();
-              setTimeout(() => window.submitEmailOtp(), 60);
-            }
-          }
-        });
-      }
-      setTimeout(() => { if (typeof otpInput.focus === 'function') otpInput.focus(); }, 120);
+    }
+    const submitBtn = document.getElementById('cf-auth-otp-submit-btn');
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Verify & Continue';
     }
     window.clearOtpError();
     syncOtpResendCountdown(email);
     window.showAuthStep('otp');
+
+    const initSigil = () => {
+      if (typeof window.__vkSetOtpValue === 'function') window.__vkSetOtpValue('');
+      if (typeof window.__vkSetOtpPhase === 'function') window.__vkSetOtpPhase('idle');
+      setTimeout(() => {
+        if (typeof window.__vkFocusOtp === 'function') window.__vkFocusOtp();
+      }, 120);
+    };
+    if (typeof window.__vkSetOtpPhase === 'function') {
+      initSigil();
+    } else if (typeof window.__vkLoadSigilOtp === 'function') {
+      window.__vkLoadSigilOtp().then(() => {
+        requestAnimationFrame(initSigil);
+      }).catch(() => {});
+    }
   };
 
   window.submitEmailOtp = async function (ev) {
@@ -11697,11 +11689,13 @@ function renderWishlistItemCard(p) {
     const token = (otpInput?.value || '').trim();
 
     if (!token || token.length < 6) {
+      if (typeof window.__vkSetOtpPhase === 'function') window.__vkSetOtpPhase('error');
       window.showOtpError('Please enter the complete 6-digit code sent to your email.');
       return;
     }
 
     window.clearOtpError();
+    if (typeof window.__vkSetOtpPhase === 'function') window.__vkSetOtpPhase('checking');
 
     if (submitBtn) {
       submitBtn.disabled = true;
@@ -11787,10 +11781,16 @@ function renderWishlistItemCard(p) {
       } else if (lower.includes('too many') || lower.includes('attempts')) {
         friendlyOtpError = 'Too many incorrect attempts. For your security, this code was locked. Tap "Resend Code" below to receive a fresh one.';
       }
+      if (typeof window.__vkSetOtpPhase === 'function') window.__vkSetOtpPhase('error');
       window.showOtpError(friendlyOtpError);
       return;
     }
 
+    if (typeof window.__vkSetOtpPhase === 'function') window.__vkSetOtpPhase('ok');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Verified';
+    }
     clearEmailLock('otp', email);
     const verifiedUser = typeof verifyRes !== 'undefined' ? verifyRes?.data?.user : null;
     const verifiedUserId = verifiedUser?.id || '';
@@ -11839,24 +11839,33 @@ function renderWishlistItemCard(p) {
 
     window.showToast('Email verified', `Welcome, ${res.session.name || 'friend'}.`);
 
-    const shouldOpenCheckout = AppState.pendingCheckoutAfterAuth;
-    if (shouldOpenCheckout) {
-      AppState.pendingCheckoutAfterAuth = false;
-      document.getElementById('cloudflare-auth-modal')?.classList.add('hidden');
-      syncBodyModalLock();
-      updateGlobalBadges();
-      renderActiveView();
-      window.openCheckoutModal();
-      return;
-    }
+    const finishAfterSeal = () => {
+      const shouldOpenCheckout = AppState.pendingCheckoutAfterAuth;
+      if (shouldOpenCheckout) {
+        AppState.pendingCheckoutAfterAuth = false;
+        document.getElementById('cloudflare-auth-modal')?.classList.add('hidden');
+        syncBodyModalLock();
+        updateGlobalBadges();
+        renderActiveView();
+        window.openCheckoutModal();
+        return;
+      }
 
-    if (typeof window.finishLoginAndNavigate === 'function') {
-      window.finishLoginAndNavigate(res.session);
+      if (typeof window.finishLoginAndNavigate === 'function') {
+        window.finishLoginAndNavigate(res.session);
+      } else {
+        document.getElementById('cloudflare-auth-modal')?.classList.add('hidden');
+        syncBodyModalLock();
+        updateGlobalBadges();
+        renderActiveView();
+      }
+    };
+
+    const prefersReduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof window.__vkSetOtpPhase === 'function' && !prefersReduced) {
+      setTimeout(finishAfterSeal, 1500);
     } else {
-      document.getElementById('cloudflare-auth-modal')?.classList.add('hidden');
-      syncBodyModalLock();
-      updateGlobalBadges();
-      renderActiveView();
+      finishAfterSeal();
     }
   };
 

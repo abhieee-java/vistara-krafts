@@ -47,6 +47,7 @@ declare global {
     navigateTo?: (route: string, param?: string) => void;
     __vkLoadReviewSheet?: () => Promise<unknown>;
     __vkLoadCheckoutSheet?: () => Promise<unknown>;
+    __vkLoadSigilOtp?: () => Promise<unknown>;
     Store?: {
       getCartSummary?: () => { itemsCount?: number };
     };
@@ -60,6 +61,13 @@ if (typeof window !== "undefined") {
       reviewSheetLoadPromise = import("./review-sheet-mount.tsx");
     }
     return reviewSheetLoadPromise;
+  };
+  let sigilOtpLoadPromise: Promise<unknown> | null = null;
+  window.__vkLoadSigilOtp = () => {
+    if (!sigilOtpLoadPromise) {
+      sigilOtpLoadPromise = import("./sigil-otp-mount");
+    }
+    return sigilOtpLoadPromise;
   };
   let checkoutSheetLoadPromise: Promise<unknown> | null = null;
   window.__vkLoadCheckoutSheet = () => {
