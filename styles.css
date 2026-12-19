@@ -174,7 +174,7 @@ input::-ms-reveal,
 /* Accessible 2px Focus Ring with Offset (Brand Antique Brass) */
 a:focus-visible,
 button:focus-visible,
-input:focus-visible,
+input:not(.ui-otp__input):focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible,

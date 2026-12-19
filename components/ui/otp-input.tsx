@@ -635,7 +635,9 @@ const css = /* css */ `
   margin: 0;
   padding: 0;
   border: 0;
-  outline: none;
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
   background: transparent;
   color: transparent;
   -webkit-text-fill-color: transparent;
@@ -645,6 +647,8 @@ const css = /* css */ `
   cursor: text;
   appearance: none;
 }
+.ui-otp__input:focus,
+.ui-otp__input:focus-visible { outline: none !important; outline-offset: 0 !important; box-shadow: none !important; }
 .ui-otp__input::selection { background: transparent; }
 .ui-otp__input:-webkit-autofill { -webkit-box-shadow: 0 0 0 100px transparent inset; transition: background-color 9999s; }
 .ui-otp__input[readonly], .ui-otp__input:disabled { cursor: default; }
