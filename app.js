@@ -11863,7 +11863,7 @@ function renderWishlistItemCard(p) {
 
     const prefersReduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (typeof window.__vkSetOtpPhase === 'function' && !prefersReduced) {
-      setTimeout(finishAfterSeal, 1500);
+      setTimeout(finishAfterSeal, 1200);
     } else {
       finishAfterSeal();
     }

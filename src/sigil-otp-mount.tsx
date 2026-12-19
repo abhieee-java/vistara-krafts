@@ -1,20 +1,27 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import SigilOtpField, { type OtpPhase } from "@/components/ui/sigil-otp-field";
+import { OtpInput, type OtpStatus } from "@/components/ui/otp-input";
 
 declare global {
   interface Window {
     __vkSetOtpValue?: (val: string) => void;
-    __vkSetOtpPhase?: (phase: OtpPhase, errorMessage?: string) => void;
+    __vkSetOtpPhase?: (phase: OtpStatus | string, errorMessage?: string) => void;
     __vkFocusOtp?: () => void;
     clearOtpError?: () => void;
     submitEmailOtp?: (ev?: Event) => void;
   }
 }
 
-function SigilOtpBridge() {
+function mapToOtpStatus(raw: string): OtpStatus {
+  if (raw === "checking" || raw === "verifying") return "verifying";
+  if (raw === "ok" || raw === "success") return "success";
+  if (raw === "error") return "error";
+  return "idle";
+}
+
+function OtpInputBridge() {
   const [value, setValue] = useState("");
-  const [phase, setPhase] = useState<OtpPhase>("idle");
+  const [status, setStatus] = useState<OtpStatus>("idle");
 
   const syncHiddenInput = useCallback((nextVal: string) => {
     const hidden = document.getElementById("cf-auth-otp-input") as HTMLInputElement | null;
@@ -27,13 +34,13 @@ function SigilOtpBridge() {
       setValue(clean);
       syncHiddenInput(clean);
     };
-    window.__vkSetOtpPhase = (nextPhase: OtpPhase) => {
-      setPhase(nextPhase);
+    window.__vkSetOtpPhase = (nextPhase: OtpStatus | string) => {
+      setStatus(mapToOtpStatus(String(nextPhase || "idle")));
     };
     window.__vkFocusOtp = () => {
-      const firstInput = document.querySelector("#cf-auth-otp-sigil-root .sg-input") as HTMLInputElement | null;
-      if (firstInput && typeof firstInput.focus === "function") {
-        firstInput.focus({ preventScroll: true });
+      const el = document.querySelector("#cf-auth-otp-sigil-root .ui-otp__input") as HTMLInputElement | null;
+      if (el && typeof el.focus === "function") {
+        el.focus({ preventScroll: true });
       }
     };
     return () => {
@@ -44,25 +51,19 @@ function SigilOtpBridge() {
   }, [syncHiddenInput]);
 
   const handleChange = useCallback(
-    (nextVal: string) => {
-      const clean = nextVal.replace(/\D/g, "").slice(0, 6);
-      setValue(clean);
-      syncHiddenInput(clean);
-      if (clean.length === 0) {
-        setPhase("idle");
-      } else {
-        setPhase("filling");
+    (code: string) => {
+      setValue(code);
+      syncHiddenInput(code);
+      // Only reset error when the user types again, not when clearOnError empties the field
+      if (status === "error" && code) {
+        setStatus("idle");
+        if (typeof window.clearOtpError === "function") {
+          window.clearOtpError();
+        }
       }
     },
-    [syncHiddenInput],
+    [status, syncHiddenInput],
   );
-
-  const handleTypingAfterError = useCallback(() => {
-    setPhase("filling");
-    if (typeof window.clearOtpError === "function") {
-      window.clearOtpError();
-    }
-  }, []);
 
   const handleComplete = useCallback(
     (code: string) => {
@@ -78,32 +79,37 @@ function SigilOtpBridge() {
   );
 
   return (
-    <SigilOtpField
+    <OtpInput
       length={6}
+      separator={false}
+      numeric
+      align="center"
       value={value}
+      status={status}
+      clearOnError
+      successLabel="Verified"
       onChange={handleChange}
-      phase={phase}
-      onTypingAfterError={handleTypingAfterError}
       onComplete={handleComplete}
-      ariaLabel="6-digit verification code"
+      disabled={status === "verifying" || status === "success"}
+      autoFocus
     />
   );
 }
 
-let sigilOtpRoot: Root | null = null;
-export function mountSigilOtp() {
+let otpInputRoot: Root | null = null;
+export function mountOtpInput() {
   const container = document.getElementById("cf-auth-otp-sigil-root");
   if (!container) return;
-  if (!sigilOtpRoot) {
-    sigilOtpRoot = createRoot(container);
-    sigilOtpRoot.render(
+  if (!otpInputRoot) {
+    otpInputRoot = createRoot(container);
+    otpInputRoot.render(
       <React.StrictMode>
-        <SigilOtpBridge />
+        <OtpInputBridge />
       </React.StrictMode>,
     );
   }
 }
 
 if (typeof window !== "undefined") {
-  mountSigilOtp();
+  mountOtpInput();
 }
