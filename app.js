@@ -5950,6 +5950,71 @@ function renderWishlistItemCard(p) {
     if (typeof window !== 'undefined') window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
+  let currentSupabaseUser = null;
+  let isLinkingGoogleAccount = false;
+
+  const GOOGLE_ICON_SVG = `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>`;
+
+  window.handleConnectGoogleAccount = async function () {
+    if (isLinkingGoogleAccount) return;
+    const sb = window.VistaraSupabase?.getClient?.();
+    if (!sb || !sb.auth || typeof sb.auth.linkIdentity !== 'function') {
+      if (typeof window.showToast === 'function') {
+        window.showToast('Could not connect Google account. Please try again.');
+      }
+      return;
+    }
+
+    isLinkingGoogleAccount = true;
+    const btn = document.getElementById('connect-google-account-btn');
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('opacity-75', 'cursor-wait');
+      btn.innerHTML = `${GOOGLE_ICON_SVG}<span>Connecting...</span>`;
+    }
+
+    try {
+      sessionStorage.setItem('vk_route_before_auth', '#/profile');
+      sessionStorage.setItem('vk_google_link_pending', '1');
+    } catch (_e) {}
+
+    try {
+      const cleanPath = window.location.pathname === '/index.html' ? '/' : window.location.pathname;
+      const redirectTo = window.location.origin + cleanPath;
+      const { error } = await sb.auth.linkIdentity({
+        provider: 'google',
+        options: { redirectTo }
+      });
+      if (error) {
+        try { sessionStorage.removeItem('vk_google_link_pending'); } catch (_e) {}
+        isLinkingGoogleAccount = false;
+        const msg = String(error.message || error.code || '').toLowerCase();
+        const isAlreadyLinked = error.code === 'identity_already_exists' || msg.includes('identity_already_exists') || msg.includes('already linked') || msg.includes('already exists');
+        if (typeof window.showToast === 'function') {
+          window.showToast(
+            isAlreadyLinked
+              ? 'This Google account is already linked to another Vistāra Krafts account.'
+              : 'Could not connect Google account. Please try again.'
+          );
+        }
+        renderActiveView({ preserveScroll: true });
+      }
+    } catch (err) {
+      try { sessionStorage.removeItem('vk_google_link_pending'); } catch (_e) {}
+      isLinkingGoogleAccount = false;
+      const msg = String(err?.message || err?.code || '').toLowerCase();
+      const isAlreadyLinked = msg.includes('identity_already_exists') || msg.includes('already linked') || msg.includes('already exists');
+      if (typeof window.showToast === 'function') {
+        window.showToast(
+          isAlreadyLinked
+            ? 'This Google account is already linked to another Vistāra Krafts account.'
+            : 'Could not connect Google account. Please try again.'
+        );
+      }
+      renderActiveView({ preserveScroll: true });
+    }
+  };
+
   function renderProfileView() {
     const profile = Store.getPatronProfile();
     const isAuth = typeof Store.isAuthenticated === 'function' ? Store.isAuthenticated() : false;
@@ -6013,12 +6078,7 @@ function renderWishlistItemCard(p) {
           </div>
 
           <div class="shrink-0">
-            ${isAuth ? `
-              <button type="button" onclick="window.handlePatronLogout()" aria-label="Sign out of your account" class="h-8 min-h-[32px] px-2.5 rounded-[8px] bg-white hover:bg-red-50 border border-[#d1d1d6] hover:border-red-200 text-red-700 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition active:scale-95 shadow-2xs">
-                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">logout</span>
-                <span>Sign Out</span>
-              </button>
-            ` : `
+            ${isAuth ? '' : `
               <button type="button" onclick="window.openCloudflareAuthModal(false)" aria-label="Sign in to your account" class="h-8 min-h-[32px] px-3 rounded-[8px] bg-primary hover:bg-[#06244c] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition active:scale-95 shadow-2xs">
                 <span class="material-symbols-outlined text-[14px]" aria-hidden="true">login</span>
                 <span>Sign In</span>
@@ -6104,6 +6164,48 @@ function renderWishlistItemCard(p) {
             </div>
           </form>
         </section>
+
+        ${isAuth ? (() => {
+          const googleIdentity = currentSupabaseUser?.identities?.find((id) => id.provider === 'google');
+          const hasGoogle = Boolean(googleIdentity);
+          const linkedGoogleEmail = googleIdentity?.identity_data?.email || currentSupabaseUser?.email || activeEmail || '';
+          return `
+        <!-- Connected Accounts -->
+        <section id="connected-accounts-section" aria-labelledby="connected-accounts-heading" class="p-3.5 sm:p-5 bg-white border border-[#d1d1d6] rounded-[12px] shadow-2xs flex flex-col gap-3">
+          <div class="flex items-center justify-between pb-2 border-b border-gray-100">
+            <h2 id="connected-accounts-heading" class="text-[12.5px] font-bold text-gray-900 tracking-tight flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-secondary" aria-hidden="true">link</span>
+              <span>Connected Accounts</span>
+            </h2>
+            <span class="text-[11px] text-gray-400 font-normal">Sign-in &amp; Security</span>
+          </div>
+          ${hasGoogle ? `
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-9 h-9 rounded-full bg-[#faf8f5] border border-[#e6e2d8] flex items-center justify-center shrink-0">
+                  ${GOOGLE_ICON_SVG}
+                </span>
+                <div class="min-w-0">
+                  <p class="text-[13px] font-semibold text-gray-900">Google Account</p>
+                  ${linkedGoogleEmail ? `<p class="text-[11.5px] text-gray-500 truncate">${esc(linkedGoogleEmail)}</p>` : ''}
+                </div>
+              </div>
+              <span class="shrink-0 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#266b4e] text-[11px] font-semibold">Connected</span>
+            </div>
+          ` : `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p class="text-[12px] text-gray-600 leading-relaxed">
+                Link your Google account for faster, safer sign-in. Your orders and address stay on this same account.
+              </p>
+              <button id="connect-google-account-btn" type="button" onclick="window.handleConnectGoogleAccount()" ${isLinkingGoogleAccount ? 'disabled' : ''} style="height: 40px; min-height: 40px;" class="w-full sm:w-auto min-h-[40px] h-10 px-4 py-2 rounded-[10px] bg-primary hover:bg-[#06244c] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition active:scale-[0.98] shadow-xs shrink-0 ${isLinkingGoogleAccount ? 'opacity-75 cursor-wait' : ''}">
+                ${GOOGLE_ICON_SVG}
+                <span>${isLinkingGoogleAccount ? 'Connecting...' : 'Connect Google Account'}</span>
+              </button>
+            </div>
+          `}
+        </section>
+          `;
+        })() : ''}
 
         <!-- 3. Account Settings & Deletion Request -->
         <section id="account-settings-section" aria-labelledby="account-settings-heading" class="p-3.5 sm:p-5 bg-white border border-[#d1d1d6] rounded-[12px] shadow-2xs flex flex-col gap-3">
@@ -14323,6 +14425,32 @@ function renderWishlistItemCard(p) {
           window.openPasswordRecoveryError('This reset link is invalid or has already been used. Please request a new reset link.');
         }
       } else if (oauthError || oauthErrorDesc) {
+        const wasGoogleLinkPending = (() => {
+          try {
+            if (sessionStorage.getItem('vk_google_link_pending') === '1') {
+              sessionStorage.removeItem('vk_google_link_pending');
+              return true;
+            }
+          } catch (_e) {}
+          return false;
+        })();
+        if (wasGoogleLinkPending) {
+          isLinkingGoogleAccount = false;
+          const rawLinkErr = String(oauthErrorDesc || oauthErrorCode || oauthError || '').toLowerCase();
+          const isAlreadyLinked = oauthErrorCode === 'identity_already_exists' || rawLinkErr.includes('identity_already_exists') || rawLinkErr.includes('already linked') || rawLinkErr.includes('already exists');
+          if (typeof window.showToast === 'function') {
+            window.showToast(
+              isAlreadyLinked
+                ? 'This Google account is already linked to another Vistāra Krafts account.'
+                : 'Could not connect Google account. Please try again.'
+            );
+          }
+          try {
+            const cleanSearch = window.location.search.replace(/[?&]error[^&]*/g, '').replace(/^&/, '?');
+            window.history.replaceState(null, document.title, window.location.pathname + cleanSearch + '#/profile');
+          } catch (_e) {}
+          if (typeof renderActiveView === 'function') renderActiveView({ preserveScroll: true });
+        } else {
         console.warn('[Vistāra Auth] OAuth callback error detected:', { error: oauthError, description: oauthErrorDesc });
         const isExpiredOtp = String(oauthErrorDesc || oauthErrorCode || '').toLowerCase().includes('expired') ||
                              String(oauthErrorDesc || '').toLowerCase().includes('link is invalid') ||
@@ -14357,6 +14485,7 @@ function renderWishlistItemCard(p) {
           const cleanHash = window.location.hash.replace(/[#&]error[^&]*/g, '').replace(/^&/, '#');
           window.history.replaceState(null, document.title, window.location.pathname + cleanSearch + cleanHash);
         } catch (_e) {}
+        }
       }
 
       const hasAuthHash = window.location.hash && (window.location.hash.includes('access_token=') || window.location.hash.includes('error_description='));
@@ -14367,6 +14496,20 @@ function renderWishlistItemCard(p) {
       const completePatronLogin = async (session) => {
         if (!session || !session.user || !session.user.email) return;
         const u = session.user;
+        currentSupabaseUser = u;
+        try {
+          if (sessionStorage.getItem('vk_google_link_pending') === '1') {
+            sessionStorage.removeItem('vk_google_link_pending');
+            isLinkingGoogleAccount = false;
+            const hasGoogleNow = Boolean(u.identities?.some((id) => id.provider === 'google'));
+            if (hasGoogleNow && typeof window.showToast === 'function') {
+              window.showToast('Google account connected. You can now sign in with Google.');
+            }
+            if (typeof renderActiveView === 'function' && (window.location.hash || '').startsWith('#/profile')) {
+              renderActiveView({ preserveScroll: true });
+            }
+          }
+        } catch (_e) {}
 
         // Strict account suspension check on session processing
         if (window.VistaraSupabase && typeof window.VistaraSupabase.fetchProfile === 'function') {
@@ -14578,6 +14721,7 @@ function renderWishlistItemCard(p) {
       if (typeof sb.auth.getSession === 'function') {
         sb.auth.getSession().then(async ({ data, error }) => {
           if (data && data.session) {
+            currentSupabaseUser = data.session.user || currentSupabaseUser;
             if (isPasswordRecoveryFlow) {
               if (typeof window.openPasswordRecoveryModal === 'function') {
                 window.openPasswordRecoveryModal(data.session);
@@ -14610,8 +14754,15 @@ function renderWishlistItemCard(p) {
             return;
           }
           if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-            if (session) processSupabaseSession(session);
+            if (session) {
+              currentSupabaseUser = session.user || currentSupabaseUser;
+              processSupabaseSession(session);
+              if (typeof renderActiveView === 'function' && (window.location.hash || '').startsWith('#/profile')) {
+                renderActiveView({ preserveScroll: true });
+              }
+            }
           } else if (event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && !session)) {
+            if (event === 'SIGNED_OUT') currentSupabaseUser = null;
             clearStaleSupabaseAuth(event, sb);
           }
         });
