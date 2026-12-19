@@ -14386,6 +14386,9 @@ function renderWishlistItemCard(p) {
             Store.savePatronProfile({ avatar: metaAvatar });
           }
         }
+        if (currentPatron && currentPatron.email === u.email) {
+          if (typeof updateGlobalBadges === 'function') updateGlobalBadges();
+        }
         if (!currentPatron || currentPatron.email !== u.email) {
           let fullName = u.user_metadata?.full_name || u.user_metadata?.name || '';
           let phone = u.user_metadata?.phone || '';
@@ -14521,10 +14524,15 @@ function renderWishlistItemCard(p) {
       let isClearingStaleAuth = false;
       const clearStaleSupabaseAuth = async (reason, sbClient) => {
         if (isClearingStaleAuth) return;
+        if (isSubmittingEmailAuth || isPasswordRecoveryFlow) return;
+        const curHash = (typeof window !== 'undefined' && window.location && window.location.hash) || '';
+        const curSearch = (typeof window !== 'undefined' && window.location && window.location.search) || '';
+        if (curHash.includes('access_token=') || curSearch.includes('code=')) return;
+        const wasAuthenticated = Boolean(Store && typeof Store.isAuthenticated === 'function' && Store.isAuthenticated());
+        if (!wasAuthenticated) return;
         isClearingStaleAuth = true;
         try {
-          const wasAuthenticated = Boolean(Store && typeof Store.isAuthenticated === 'function' && Store.isAuthenticated());
-          if (wasAuthenticated && typeof Store.logoutPatron === 'function') {
+          if (typeof Store.logoutPatron === 'function') {
             Store.logoutPatron({ keepSupabaseSession: true });
           }
           if (sbClient && sbClient.auth && typeof sbClient.auth.signOut === 'function') {
@@ -14532,10 +14540,8 @@ function renderWishlistItemCard(p) {
               await sbClient.auth.signOut({ scope: 'local' });
             } catch (_localSignOutErr) {}
           }
-          if (wasAuthenticated) {
-            if (typeof updateGlobalBadges === 'function') updateGlobalBadges();
-            if (typeof renderActiveView === 'function') renderActiveView({ preserveScroll: true });
-          }
+          if (typeof updateGlobalBadges === 'function') updateGlobalBadges();
+          if (typeof renderActiveView === 'function') renderActiveView({ preserveScroll: true });
           console.info('[Vistāra Auth] Reconciled signed-out state:', reason);
         } finally {
           isClearingStaleAuth = false;
@@ -14579,8 +14585,10 @@ function renderWishlistItemCard(p) {
               return;
             }
             await processSupabaseSession(data.session);
-            await verifySupabaseSessionActive(sb);
-          } else if ((error || !data || !data.session) && Store && typeof Store.isAuthenticated === 'function' && Store.isAuthenticated()) {
+            if (!isSubmittingEmailAuth) {
+              await verifySupabaseSessionActive(sb);
+            }
+          } else if ((error || !data || !data.session) && !isSubmittingEmailAuth && Store && typeof Store.isAuthenticated === 'function' && Store.isAuthenticated()) {
             await clearStaleSupabaseAuth('missing_supabase_session', sb);
           }
         }).catch(err => console.warn('[Vistāra Auth] getSession error:', err));
