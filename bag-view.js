@@ -529,7 +529,7 @@
     if (delta > 0) {
       const maxStock = item.stockQuantity || 10;
       if (item.qty >= maxStock) {
-        window.showToast('Maximum Artisan Stock Reached', `Only ${maxStock} units available for this handcrafted batch.`, {
+        window.showToast('Maximum quantity reached', `Only ${maxStock} available.`, {
           type: 'warning',
           icon: 'inventory_2'
         });
@@ -772,7 +772,7 @@
     }, 220);
 
     // 5. Toast Feedback
-    window.showToast('Item Removed from Bag', '', {
+    window.showToast('Removed from your bag', '', {
       type: 'info',
       icon: 'remove_shopping_cart'
     });
@@ -804,7 +804,7 @@
       } catch (err) {
         console.warn('[Cart Removal] Background Supabase deletion notice:', err);
         if (err && err.message && (err.message.includes('Failed to fetch') || err.message.includes('network'))) {
-          window.showToast('Could not remove item. Please check your connection.', '', {
+          window.showToast('Could not remove item', 'Check your connection and try again.', {
             type: 'error',
             icon: 'wifi_off'
           });
@@ -818,7 +818,7 @@
       getStore().removeOutOfStockItems();
       updateGlobalBadges();
       renderActiveView();
-      window.showToast('Out-of-Stock Items Removed', 'Your shopping bag has been refreshed.', {
+      window.showToast('Items removed', 'Out-of-stock items were removed from your bag.', {
         type: 'info',
         icon: 'cleaning_services'
       });
@@ -833,7 +833,7 @@
     updateGlobalBadges();
     renderActiveView();
     const prod = getStore().getProductById(productId);
-    window.showToast('Saved for Later', prod ? (prod.shortName || prod.name) : 'Moved item to your Wishlist', {
+    window.showToast('Moved to your wishlist', prod ? (prod.shortName || prod.name) : '', {
       type: 'success',
       icon: 'bookmark',
       action: {

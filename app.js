@@ -3885,7 +3885,7 @@ ${avgRating ? `
           ? AppState.studioRequestSubmitted
           : (AppState.myStudioRequests || []).find(r => r.id === requestIdOrObj || r.requestNumber === requestIdOrObj));
     if (!req) {
-      window.showToast('Enquiry Not Found', 'Please refresh Custom Studio and try again.');
+      window.showToast('Enquiry not found', 'Please refresh the page and try again.');
       return;
     }
     AppState.studioRequestModalOpen = false;
@@ -7490,7 +7490,7 @@ function renderWishlistItemCard(p) {
     const prod = Store.getProductById(productId);
     if (!prod) return;
     if (prod.inStock === false) {
-      window.showToast('Item Out of Stock', 'This piece is currently unavailable.');
+      window.showToast('Out of stock', 'This item is out of stock.');
       return;
     }
     const varState = AppState.cardVarieties[productId] || { colorIdx: 0, shapeIdx: 0, sizeIdx: 0 };
@@ -7647,8 +7647,8 @@ function renderWishlistItemCard(p) {
     AppState.feedPersona = valid;
     updateGlobalBadges();
     renderActiveView();
-    const label = valid === 'masculine' ? 'Curated for Him 👔' : 'Curated for Her 🌸';
-    window.showToast(label, 'Your catalog feed is now personalized.');
+    const label = valid === 'masculine' ? 'Selected for Him' : 'Selected for Her';
+    window.showToast(label, 'Your preferences have been updated.');
     if (AppState.pendingCheckoutAfterAuth) {
       AppState.pendingCheckoutAfterAuth = false;
       window.openCheckoutModal();
@@ -7866,7 +7866,7 @@ function renderWishlistItemCard(p) {
     if (out) {
       out.textContent = `~${res.totalGrams}g total (Part A: ${res.partAGrams}g + Part B: ${res.partBGrams}g) for ${l}×${w}×${d}cm`;
     }
-    window.showToast(`Calculated: ~${res.totalGrams}g Required`, `Part A: ${res.partAGrams}g Resin + Part B: ${res.partBGrams}g Hardener`);
+    window.showToast(`About ${res.totalGrams}g needed`, `${res.partAGrams}g Resin + ${res.partBGrams}g Hardener`);
   };
 
   // Atelier Home Promotional Carousel Controller
@@ -8833,7 +8833,7 @@ function renderWishlistItemCard(p) {
     renderActiveView({ preserveScroll: true });
     const prod = Store.getProductById(AppState.currentProductId);
     const v = prod && prod.variants && prod.variants[idx];
-    if (v) window.showToast(`Selected ${v.label}`, `${formatINR(v.price)} • ${v.unitPrice || 'Artisan Edition'}`);
+    if (v) window.showToast(`Selected ${v.label}`, `${formatINR(v.price)}${v.unitPrice ? ' • ' + v.unitPrice : ''}`);
   };
 
   window.setPdpCustomNote = function (val) {
@@ -8887,7 +8887,7 @@ function renderWishlistItemCard(p) {
     const prod = Store.getProductById(AppState.currentProductId);
     const maxStock = (prod && prod.stockQuantity) ? prod.stockQuantity : 10;
     if (delta > 0 && AppState.pdpQty >= maxStock) {
-      window.showToast('Maximum Artisan Stock Reached', `Only ${maxStock} units available for this handcrafted batch.`, {
+      window.showToast('Maximum quantity reached', `Only ${maxStock} available.`, {
         type: 'warning',
         icon: 'inventory_2'
       });
@@ -9025,7 +9025,7 @@ function renderWishlistItemCard(p) {
   window.buyNowPdp = function () {
     const prod = Store.getProductById(AppState.currentProductId);
     if (!prod || prod.inStock === false) {
-      window.showToast('Item Out of Stock', 'This piece is currently unavailable.');
+      window.showToast('Out of stock', 'This item is out of stock.');
       return;
     }
     const item = window.getCurrentPdpCartItem();
@@ -9134,7 +9134,7 @@ function renderWishlistItemCard(p) {
     const prod = Store.getProductById(AppState.customOrderProductId);
     if (!prod) return;
     if (Object.values(AppState.customOrderUploading || {}).some(Boolean)) {
-      window.showToast('Upload in Progress', 'Please wait for your photo upload to finish.');
+      window.showToast('Upload in progress', 'Please wait for your photo to finish uploading.');
       return;
     }
 
@@ -9284,7 +9284,7 @@ function renderWishlistItemCard(p) {
       const url = await Store.resolveCustomOrderFileUrl(filePath);
       if (url) window.open(url, '_blank', 'noopener,noreferrer');
     } catch (err) {
-      window.showToast('Unable to Open Photo', (err && err.message) ? String(err.message) : 'Please sign in to view this private photo.');
+      window.showToast('Unable to open photo', (err && err.message) ? String(err.message) : 'Please sign in to view this photo.');
     }
   };
 
@@ -9459,7 +9459,7 @@ function renderWishlistItemCard(p) {
         window.openCloudflareAuthModal(false);
       }
       if (typeof window.showToast === 'function') {
-        window.showToast('Verified Customers Only', 'Please sign in with your purchase account to leave a review.');
+        window.showToast('Sign in required', 'Please sign in with the account used to buy this item.');
       }
       return;
     }
@@ -9475,7 +9475,7 @@ function renderWishlistItemCard(p) {
         noticeEl.classList.remove('hidden');
       }
       if (typeof window.showToast === 'function') {
-        window.showToast('Verified Buyers Only', 'Only customers who purchased this item can leave a review.');
+        window.showToast('Buyers only', 'Only customers who bought this item can leave a review.');
       }
       return;
     }
@@ -9751,14 +9751,14 @@ function renderWishlistItemCard(p) {
     const updated = Store.toggleLikePost(postId);
     renderActiveView();
     if (updated && updated.liked) {
-      window.showToast('Liked @resin.art.memories Reel ❤️', `${updated.likes.toLocaleString('en-IN')} likes`);
+      window.showToast('Post liked', `${updated.likes.toLocaleString('en-IN')} likes`);
     }
   };
 
   window.handleSocialSave = function (postId) {
     const updated = Store.toggleSavePost(postId);
     renderActiveView();
-    window.showToast(updated && updated.saved ? 'Post Saved to Bookmarks' : 'Removed from Bookmarks');
+    window.showToast(updated && updated.saved ? 'Saved post' : 'Removed saved post');
   };
 
   window.handleSocialComment = function (postId, formEl) {
@@ -9768,7 +9768,7 @@ function renderWishlistItemCard(p) {
     if (typeof window !== 'undefined' && window.ContentModeration) {
       const check = window.ContentModeration.moderateContent(rawText, { vertical: 'comment' });
       if (!check.isSafe) {
-        window.showToast('Notice', check.reason || 'Please remove inappropriate language or links.');
+        window.showToast('Check your message', check.reason || 'Please remove inappropriate words or links.');
         return;
       }
       Store.addComment(postId, '@patron.collector', check.cleanText);
@@ -9777,7 +9777,7 @@ function renderWishlistItemCard(p) {
     }
     input.value = '';
     renderActiveView();
-    window.showToast('Comment Posted!', 'Shared on @resin.art.memories community wall');
+    window.showToast('Comment posted', 'Your comment is now visible.');
   };
 
   // =========================================================================
@@ -9918,11 +9918,11 @@ function renderWishlistItemCard(p) {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      window.showToast('Invalid File Format', 'Please upload a JPG, PNG, or WebP photo.');
+      window.showToast('Unsupported file type', 'Please upload a JPG, PNG, or WebP photo.');
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
-      window.showToast('File Too Large', 'Maximum image size is 20MB.');
+      window.showToast('File too large', 'Please choose an image under 20MB.');
       return;
     }
 
@@ -9982,13 +9982,13 @@ function renderWishlistItemCard(p) {
         b.photoName = file.name;
         b.photoSizeKb = b.itemPhotoSizeKb;
         b.uploadingItemPhoto = false;
-        window.showToast('Item Photo Uploaded!', `${file.name} saved for artisan review.`);
+        window.showToast('Photo uploaded successfully', `${file.name} has been added.`);
       } else {
         b.referencePhotoUrl = finalUrl;
         b.referencePhotoName = file.name;
         b.referencePhotoSizeKb = Math.round(file.size / 1024);
         b.uploadingRefPhoto = false;
-        window.showToast('Design Reference Uploaded!', `${file.name} saved as style inspiration.`);
+        window.showToast('Reference photo uploaded', `${file.name} has been added.`);
       }
     } catch (err) {
       console.error('[CustomKeepsake] Upload error:', err);
@@ -9998,7 +9998,7 @@ function renderWishlistItemCard(p) {
         b.uploadingRefPhoto = false;
       }
       b.uploadError = 'We could not upload your photo. Please check your connection and try again.';
-      window.showToast('Upload Issue', b.uploadError);
+      window.showToast('Upload failed', b.uploadError);
     }
     updateCustomBuilderView();
   };
@@ -10126,7 +10126,7 @@ function renderWishlistItemCard(p) {
       b.ledBase = true;
     }
     renderActiveView();
-    window.showToast('Package Applied!', 'Loaded configuration.');
+    window.showToast('Package selected', 'Your package details are ready.');
   };
 
   window.updateCustomBuilder = function (field, label, priceVal) {
@@ -10242,7 +10242,7 @@ function renderWishlistItemCard(p) {
     });
 
     updateGlobalBadges();
-    window.showToast('Custom Keepsake Added to Bag!', `${formatINR(total)} • Doorstep pickup slot reserved`);
+    window.showToast('Added to bag', `${formatINR(total)} • Pickup details saved`);
     window.navigateTo('cart');
   };
 
@@ -10502,7 +10502,7 @@ function renderWishlistItemCard(p) {
     document.getElementById('share-memory-modal')?.classList.add('hidden');
     syncBodyModalLock();
     window.navigateTo('social');
-    window.showToast('Your Memory is Live!', 'Published to @resin.art.memories community feed');
+    window.showToast('Post shared', 'Your photo is now visible to others.');
   };
 
   // Customer Account, Order Lookup, Mockup Approval & GST Invoice Handlers
@@ -10570,7 +10570,7 @@ function renderWishlistItemCard(p) {
     AppState.editingAccountProfile = false;
     updateGlobalBadges();
     renderActiveView();
-    window.showToast('Profile Saved!', `${name} • Delivery address updated`);
+    window.showToast('Profile saved', 'Your details have been saved.');
   };
 
   // Top-Bar Account & Saved Shipping Popup Drawer Controllers
@@ -10638,7 +10638,7 @@ function renderWishlistItemCard(p) {
     }
     updateGlobalBadges();
     renderActiveView();
-    window.showToast('Account & Shipping Updated!', `${name} • Saved to session`);
+    window.showToast('Details saved', 'Your details have been saved.');
   };
 
   // Authentication Controllers (Step 1: 1-Click Google, Apple, or Email Sign-In / Create Account)
@@ -10939,12 +10939,12 @@ function renderWishlistItemCard(p) {
       AppState.feedPersona = Store.getPersonaPreference() || personaPreference;
       updateGlobalBadges();
       renderActiveView();
-      window.showToast(`Signed in as ${res.session.name}`, `Verified via Google`);
+      window.showToast(`Signed in as ${res.session.name}`, 'Signed in with Google.');
       window.openCheckoutModal();
       return;
     }
 
-    window.showToast(`Signed in as ${res.session.name}! ✨`, `Verified via Google`);
+    window.showToast(`Signed in as ${res.session.name}`, 'Signed in with Google.');
     if (typeof window.finishLoginAndNavigate === 'function') {
       window.finishLoginAndNavigate(res.session);
     } else {
@@ -11113,7 +11113,7 @@ function renderWishlistItemCard(p) {
       errEl.classList.add('hidden');
       document.getElementById('cf-auth-error-box')?.classList.add('hidden');
     }
-    window.showToast('Subscribed!', 'Use coupon code KRAFTFIRST for ₹150 off your order');
+    window.showToast('You’re subscribed', 'Use code KRAFTFIRST for ₹150 off.');
   };
 
   window.showAuthError = function (msg) {
@@ -11333,7 +11333,7 @@ function renderWishlistItemCard(p) {
             errEl.classList.remove('hidden');
           }
           if (typeof window.showToast === 'function') {
-            window.showToast('Google Sign-In Error', friendlyError);
+            window.showToast('Sign-in failed', friendlyError);
           }
         }
       } catch (err) {
@@ -11735,7 +11735,7 @@ function renderWishlistItemCard(p) {
       try { Store.syncOrdersFromSupabase(); } catch (_e) {}
     }
 
-    window.showToast('Email Verified! ✨', `Welcome, ${res.session.name || 'Friend'}`);
+    window.showToast('Email verified', `Welcome, ${res.session.name || 'friend'}.`);
 
     const shouldOpenCheckout = AppState.pendingCheckoutAfterAuth;
     if (shouldOpenCheckout) {
@@ -11933,7 +11933,7 @@ function renderWishlistItemCard(p) {
     window.clearOtpError();
     const result = await dispatchVerificationOtp(email, name);
     if (result && result.ok) {
-      window.showToast('Code Resent', `A fresh 6-digit verification code has been dispatched to ${email}`);
+      window.showToast('Code sent', `A new 6-digit code has been sent to ${email}.`);
       const sb = window.VistaraSupabase?.getClient?.();
       if (sb && sb.auth) {
         try {
@@ -12067,7 +12067,7 @@ function renderWishlistItemCard(p) {
         });
       }
 
-      window.showToast('Password Updated', 'Your password has been updated and you are now signed in.');
+      window.showToast('Password updated', 'You are now signed in with your new password.');
       if (typeof window.finishLoginAndNavigate === 'function') {
         window.finishLoginAndNavigate({ email: userEmail });
       } else {
@@ -12138,7 +12138,7 @@ function renderWishlistItemCard(p) {
         const lockSeconds = Number(resData?.expiresInSeconds || 0) || RESET_ACTIVE_LOCK_SECONDS;
         setEmailLock('reset', email, lockSeconds);
         syncForgotResetButtonCountdown(email);
-        window.showToast('Recovery Link Sent', `If an account exists for ${email}, password reset instructions have been sent.`);
+        window.showToast('Reset link sent', `Check ${email} for password reset instructions.`);
         window.setAuthForgotMode(false);
       } catch (_err) {
         if (submitBtn) {
@@ -12251,7 +12251,7 @@ function renderWishlistItemCard(p) {
               window.openEmailOtpStep(email, { name, phone, password });
               dispatchVerificationOtp(email, name).then((otpRes) => {
                 if (otpRes && otpRes.ok) {
-                  window.showToast('Verification Code Sent', `We sent a 6-digit OTP code to ${email}`);
+                  window.showToast('Code sent', `A 6-digit code has been sent to ${email}.`);
                 }
               });
               return;
@@ -12267,7 +12267,7 @@ function renderWishlistItemCard(p) {
                 dispatchVerificationOtp(email, '').then((otpRes) => {
                   if (otpRes && otpRes.ok) {
                     try { sb.auth.resend({ type: 'signup', email }).catch(() => {}); } catch (_e) {}
-                    window.showToast('Verification Required', `Please enter the 6-digit OTP code sent to ${email}`);
+                    window.showToast('Verify your email', `Enter the 6-digit code sent to ${email}.`);
                   }
                 });
                 return;
@@ -12338,12 +12338,12 @@ function renderWishlistItemCard(p) {
         AppState.feedPersona = Store.getPersonaPreference() || personaPreference;
         updateGlobalBadges();
         renderActiveView();
-        window.showToast(`Signed in as ${res.session.name}`, `Verified via ${provider.toUpperCase()}`);
+        window.showToast(`Signed in as ${res.session.name}`, `Signed in with ${provider === 'google' ? 'Google' : 'email'}.`);
         window.openCheckoutModal();
         return;
       }
 
-      window.showToast(mode === 'register' ? `Account Created, ${res.session.name}! ✨` : `Signed in as ${res.session.name}! ✨`);
+      window.showToast(mode === 'register' ? 'Account created' : 'Signed in', `Welcome, ${res.session.name}.`);
       if (typeof window.finishLoginAndNavigate === 'function') {
         window.finishLoginAndNavigate(res.session);
       } else {
@@ -12389,7 +12389,7 @@ function renderWishlistItemCard(p) {
     syncBodyModalLock();
     updateGlobalBadges();
     renderActiveView();
-    window.showToast('Signed Out', 'You are now browsing in Guest Mode');
+    window.showToast('Signed out', "You're signed out.");
     const sb = window.VistaraSupabase?.getClient?.();
     if (sb && sb.auth && typeof sb.auth.signOut === 'function') {
       try {
@@ -12426,7 +12426,7 @@ function renderWishlistItemCard(p) {
     updateGlobalBadges();
     renderActiveView();
     if (updated) {
-      window.showToast(`Order #${orderId} Layout Approved! ✨`, 'Moved to Stage 4: Multi-Layer Crystal Resin Pour');
+      window.showToast('Layout approved', `Order #${orderId} is moving to the next step.`);
     }
   };
 
@@ -12539,7 +12539,7 @@ function renderWishlistItemCard(p) {
       }
     });
     updateGlobalBadges();
-    window.showToast(`Reordered #${orderId} Items to Bag!`);
+    window.showToast('Items added', `Items from #${orderId} are back in your bag.`);
     window.navigateTo('cart');
   };
 
@@ -12646,12 +12646,12 @@ function renderWishlistItemCard(p) {
     }
 
     if (summary.itemsCount === 0) {
-      window.showToast(isBuyNow ? 'Item Unavailable for Instant Checkout' : 'Your Bag is Empty');
+      window.showToast(isBuyNow ? 'Item unavailable' : 'Your bag is empty');
       return;
     }
 
     if (summary.hasOutOfStock) {
-      window.showToast('Out-of-Stock Items in Bag', 'Please remove out-of-stock items to continue to checkout.');
+      window.showToast('Out of stock items', 'Remove out-of-stock items to check out.');
       return;
     }
 
@@ -12726,12 +12726,12 @@ function renderWishlistItemCard(p) {
             window.VistaraAnalytics.trackInitiateCheckout(summary);
           }
         } else if (typeof window.showToast === 'function') {
-          window.showToast('Checkout Unavailable', 'Please try again in a moment.');
+          window.showToast('Checkout unavailable', 'Please try again in a moment.');
         }
       }).catch((err) => {
         console.error('Lazy checkout load failed:', err);
         if (typeof window.showToast === 'function') {
-          window.showToast('Unable to Open Checkout', 'Please check your connection and tap Checkout again.');
+          window.showToast('Checkout unavailable', 'Check your connection and try again.');
         }
       });
       return;
@@ -13114,7 +13114,7 @@ function renderWishlistItemCard(p) {
         }
         try { firstInvalidEl.focus({ preventScroll: true }); } catch (_e) { firstInvalidEl.focus(); }
       }
-      window.showToast('Incomplete Address Details', 'Please correct the highlighted fields.');
+      window.showToast('Check your address', 'Please fix the highlighted fields.');
       return;
     }
 
@@ -13304,7 +13304,7 @@ function renderWishlistItemCard(p) {
         submitBtn.disabled = false;
         submitBtn.classList.remove('opacity-70', 'cursor-not-allowed');
       }
-      window.showToast('Payment / Network Issue', 'We could not complete your transaction right now. Your cart & draft address are safely preserved.');
+      window.showToast('Payment failed', 'We couldn’t complete payment. Your bag and address are saved.');
     }
   };
 
@@ -13342,7 +13342,7 @@ function renderWishlistItemCard(p) {
       }
     }
     syncBodyModalLock();
-    window.showToast('Payment Cancelled', 'Your bag items and address entries are preserved.');
+    window.showToast('Payment cancelled', 'Your bag and address are still saved.');
   };
 
   // Network Offline / Online Monitor with Retry and Auto-Recovery
@@ -13398,12 +13398,12 @@ function renderWishlistItemCard(p) {
     if (isConnected) {
       hideOfflineBanner();
       wasNetworkOffline = false;
-      window.showToast('Connection Restored', 'Back online. Syncing your cart with the server.');
+      window.showToast('Back online', "You're back online. Your bag is updating.");
       if (Store && typeof Store.syncPendingEdgeState === 'function') {
         Store.syncPendingEdgeState();
       }
     } else {
-      window.showToast('Still Offline', 'Internet connection not detected yet. Operating in local resilient cache mode.');
+      window.showToast('Still offline', "You're offline. Some changes may not sync yet.");
     }
   };
 
@@ -13413,7 +13413,7 @@ function renderWishlistItemCard(p) {
     const handleOffline = () => {
       wasNetworkOffline = true;
       showOfflineBanner();
-      window.showToast('Offline Mode', 'Changes saved locally. Bag will sync once reconnected.', {
+      window.showToast('Offline', "You're offline. Some changes may not sync yet.", {
         type: 'offline',
         icon: 'wifi_off',
         duration: 3500
@@ -13424,7 +13424,7 @@ function renderWishlistItemCard(p) {
       hideOfflineBanner();
       if (wasNetworkOffline) {
         wasNetworkOffline = false;
-        window.showToast('Back Online', 'Reconnected. Your cart and orders are up to date.', {
+        window.showToast('Back online', "You're back online. Your bag has been updated.", {
           type: 'online',
           icon: 'wifi',
           duration: 3000
@@ -13508,7 +13508,7 @@ function renderWishlistItemCard(p) {
       }
     });
     renderActiveView();
-    window.showToast('New Edition Live!', 'Rose-Gold Lotus Clock added to catalog');
+    window.showToast('New item added', 'Rose-Gold Lotus Clock is now available.');
   };
 
   window.simulateExternalAdminPush = window.simulateExternalStudioPush;
@@ -13570,7 +13570,7 @@ function renderWishlistItemCard(p) {
     }
     const banner = document.getElementById('dpdp-consent-banner');
     if (banner) banner.classList.add('hidden');
-    window.showToast('Preferences Saved', 'All cookies accepted. Full atelier experience and analytics enabled.');
+    window.showToast('Preferences saved', 'Your preferences have been saved.');
   };
 
   window.acceptEssentialCookies = function () {
@@ -13580,7 +13580,7 @@ function renderWishlistItemCard(p) {
     }
     const banner = document.getElementById('dpdp-consent-banner');
     if (banner) banner.classList.add('hidden');
-    window.showToast('Essential Cookies Only', 'Advertising & analytics disabled. Cart, wishlist & auth remain active.');
+    window.showToast('Essential cookies only', 'Optional tracking is off. Shopping still works normally.');
   };
 
   window.acceptDpdpBanner = function (choice = 'all') {
@@ -13615,7 +13615,7 @@ function renderWishlistItemCard(p) {
     window.closeModalById('dpdp-preferences-modal');
     const banner = document.getElementById('dpdp-consent-banner');
     if (banner) banner.classList.add('hidden');
-    window.showToast('Preferences Saved', 'Privacy and cookie preferences updated.');
+    window.showToast('Preferences saved', 'Your preferences have been saved.');
   };
 
   window.withdrawDpdpConsent = function () {
@@ -13629,7 +13629,7 @@ function renderWishlistItemCard(p) {
     if (marketingEl) marketingEl.checked = false;
 
     window.closeModalById('dpdp-preferences-modal');
-    window.showToast('Consents Withdrawn', 'Optional tracking & processing consents have been revoked.');
+    window.showToast('Privacy updated', 'Your privacy choices have been updated.');
   };
 
   window.toggleDpdpNoticeLang = function (lang) {
@@ -13753,7 +13753,7 @@ function renderWishlistItemCard(p) {
     });
 
     window.renderDpdpTickets();
-    window.showToast('Grievance Ticket Raised', `Ticket ${ticket.ticketId} assigned (7-Day SLA)`);
+    window.showToast('Request submitted', `Your request has been submitted (${ticket.ticketId}).`);
     if (detailsEl) detailsEl.value = '';
     // Re-populate verified patron fields if authenticated
     window.populateDpdpGrievanceForm();
@@ -13809,7 +13809,7 @@ function renderWishlistItemCard(p) {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    window.showToast('Data Export Complete', 'Downloaded your DPDP Act 2023 summary file.');
+    window.showToast('Download ready', 'Your data is ready to download.');
   };
 
   window.eraseDpdpUserData = function () {
@@ -13820,7 +13820,7 @@ function renderWishlistItemCard(p) {
     window.closeModalById('dpdp-grievance-modal');
     const banner = document.getElementById('dpdp-consent-banner');
     if (banner) banner.classList.remove('hidden');
-    window.showToast('Personal Data Erased', 'Your local session profile & saved items were cleared.');
+    window.showToast('Data cleared', 'Your saved information has been cleared.');
   };
 
   // Global Escape key listener + Keyboard Tab Focus Trap inside active modals
@@ -14079,8 +14079,8 @@ function renderWishlistItemCard(p) {
       window.navigateTo('home');
       if (typeof window.showToast === 'function') {
         window.showToast(
-          'Account Deletion Scheduled',
-          `Your 90-day countdown has started (${data.remaining_days || 90} days to restore). You have been signed out.`
+          'Account deletion scheduled',
+          `You have ${data.remaining_days || 90} days to restore it. You're signed out.`
         );
       }
     } catch (err) {
@@ -14189,7 +14189,7 @@ function renderWishlistItemCard(p) {
       pendingRecoveryResumeFn = null;
 
       if (typeof window.showToast === 'function') {
-        window.showToast('Account Restored ✨', 'Your deletion request has been cancelled and full access is restored.');
+        window.showToast('Account restored', 'Your account is active again.');
       }
       if (typeof resumeFn === 'function' && session) {
         await resumeFn(session);
@@ -14223,7 +14223,7 @@ function renderWishlistItemCard(p) {
     if (typeof updateGlobalBadges === 'function') updateGlobalBadges();
     if (typeof renderActiveView === 'function') renderActiveView();
     if (typeof window.showToast === 'function') {
-      window.showToast('Deletion Remains Scheduled', 'Your account remains scheduled for deletion. You have been signed out.');
+      window.showToast('Account deletion scheduled', "Your account will still be deleted. You're signed out.");
     }
   };
 
@@ -14266,7 +14266,7 @@ function renderWishlistItemCard(p) {
           errEl.classList.remove('hidden');
         }
         if (typeof window.showToast === 'function') {
-          window.showToast(isExpiredOtp ? 'Verification Link Notice' : 'Sign-In Notice', userMsg);
+          window.showToast(isExpiredOtp ? 'Link expired' : 'Sign-in failed', userMsg);
         }
 
         if (isExpiredOtp) {
@@ -14393,7 +14393,7 @@ function renderWishlistItemCard(p) {
           }
 
           if (typeof window.showToast === 'function') {
-            window.showToast('Welcome! ✨', `Signed in as ${fullName}`);
+            window.showToast('Signed in', `Welcome, ${fullName}.`);
           }
           if (typeof window.finishLoginAndNavigate === 'function') {
             window.finishLoginAndNavigate({ name: fullName, email: u.email });
@@ -14433,7 +14433,7 @@ function renderWishlistItemCard(p) {
               try { await sb.auth.signOut(); } catch (_e) {}
               if (Store && typeof Store.logoutPatron === 'function') Store.logoutPatron();
               if (typeof window.showToast === 'function') {
-                window.showToast('Recovery Period Expired', 'Your 90-day recovery window has ended and your account is being permanently removed.');
+                window.showToast('Recovery period ended', 'Your account recovery period has ended.');
               }
               return;
             }
@@ -14698,7 +14698,7 @@ function renderWishlistItemCard(p) {
               handleRouteChange(true);
             });
           } else {
-            window.showToast('Payment Not Confirmed', 'Missing payment signature. Your cart has been preserved.');
+            window.showToast('Payment not confirmed', 'We could not verify payment. Your bag is still saved.');
           }
         }
       }
