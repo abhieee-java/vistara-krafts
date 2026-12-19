@@ -153,3 +153,79 @@ test('2. Password reset endpoint enforces active-expiry lock and handles Supabas
     CONFIG.SUPABASE_SERVICE_ROLE_KEY = origServiceKey;
   }
 });
+
+test('3. Branded password reset email uses vistarakrafts.com/reset-password and never exposes supabase.co', async () => {
+  _resetPasswordResetHistory();
+  const originalFetch = globalThis.fetch;
+  const origServiceKey = CONFIG.SUPABASE_SERVICE_ROLE_KEY;
+  const origResendKey = CONFIG.RESEND_API_KEY;
+  const originalSendReset = EmailService.sendPasswordResetEmail;
+
+  CONFIG.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_test_key';
+  CONFIG.RESEND_API_KEY = 're_test_key';
+
+  const sentEmails = [];
+  EmailService.sendPasswordResetEmail = async (payload) => {
+    sentEmails.push(payload);
+    return { success: true, id: 'mock_reset_email_id' };
+  };
+
+  let mockUserFound = true;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('is_customer_blocked')) {
+      return new Response(JSON.stringify(false), { status: 200 });
+    }
+    if (u.includes('/auth/v1/admin/generate_link')) {
+      if (!mockUserFound) {
+        return new Response(JSON.stringify({ msg: 'User not found' }), { status: 404 });
+      }
+      return new Response(JSON.stringify({
+        hashed_token: 'abc123hashedtoken',
+        user_metadata: { full_name: 'Priya Das' }
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify([]), { status: 200 });
+  };
+
+  try {
+    // Untrusted redirect origin must be rewritten to vistarakrafts.com/reset-password
+    const res1 = createMockRes();
+    await requestPasswordResetHandler({
+      method: 'POST',
+      headers: { 'cf-connecting-ip': '198.51.100.30' },
+      body: { email: 'priya@example.com', redirectTo: 'https://evil.example.com/phish' }
+    }, res1);
+
+    assert.equal(res1.statusCode, 200);
+    assert.equal(res1.body.success, true);
+    assert.equal(sentEmails.length, 1);
+    assert.equal(sentEmails[0].resetUrl, 'https://www.vistarakrafts.com/reset-password?token_hash=abc123hashedtoken&type=recovery');
+    assert.ok(!sentEmails[0].resetUrl.includes('supabase.co'));
+
+    // HTML & plain-text email templates must contain branded URL and zero supabase.co links
+    const html = EmailService.buildPasswordResetEmailHtml({ name: 'Priya', resetUrl: sentEmails[0].resetUrl });
+    const text = EmailService.buildPasswordResetEmailText({ name: 'Priya', resetUrl: sentEmails[0].resetUrl });
+    assert.ok(html.includes('https://www.vistarakrafts.com/reset-password?token_hash=abc123hashedtoken&type=recovery'));
+    assert.ok(!html.includes('supabase.co'));
+    assert.ok(text.includes('https://www.vistarakrafts.com/reset-password?token_hash=abc123hashedtoken&type=recovery'));
+    assert.ok(!text.includes('supabase.co'));
+
+    // Anti-enumeration: unknown email returns generic 200 without sending email
+    mockUserFound = false;
+    const resUnknown = createMockRes();
+    await requestPasswordResetHandler({
+      method: 'POST',
+      headers: { 'cf-connecting-ip': '198.51.100.31' },
+      body: { email: 'nobody@example.com', redirectTo: 'https://www.vistarakrafts.com/reset-password' }
+    }, resUnknown);
+    assert.equal(resUnknown.statusCode, 200);
+    assert.equal(resUnknown.body.success, true);
+    assert.equal(sentEmails.length, 1, 'Unknown email must not dispatch a reset email');
+  } finally {
+    globalThis.fetch = originalFetch;
+    CONFIG.SUPABASE_SERVICE_ROLE_KEY = origServiceKey;
+    CONFIG.RESEND_API_KEY = origResendKey;
+    EmailService.sendPasswordResetEmail = originalSendReset;
+  }
+});

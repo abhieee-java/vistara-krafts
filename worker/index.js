@@ -494,11 +494,12 @@ export default {
       return applySecurityAndCacheHeaders(proxyRes, pathname, url, env, { applyCacheRules: false });
     }
 
-    // 6. Auth & SPA entry rewrites (/verify, /confirm, /auth/*)
+    // 6. Auth & SPA entry rewrites (/verify, /confirm, /reset-password, /auth/*)
     if (
       pathname === '/' ||
       pathname === '/verify' ||
       pathname === '/confirm' ||
+      pathname === '/reset-password' ||
       pathname === '/auth' ||
       pathname.startsWith('/auth/')
     ) {

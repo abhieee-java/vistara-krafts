@@ -20,6 +20,7 @@
       "/storage/*",
       "/verify",
       "/confirm",
+      "/reset-password",
       "/auth/*",
       "/about",
       "/privacy",

@@ -830,6 +830,124 @@ Guwahati, Assam, India
   }
 
   /**
+   * Builds the responsive branded HTML password reset email for Vistāra Krafts.
+   * Uses only the branded vistarakrafts.com/reset-password URL (never raw supabase.co URLs).
+   */
+  static buildPasswordResetEmailHtml({ name, resetUrl, expiresMinutes = 60, siteUrl = 'https://www.vistarakrafts.com' }) {
+    const safeName = String(name || 'there').trim().replace(/[<>]/g, '');
+    const safeUrl = String(resetUrl || `${siteUrl}/reset-password`).trim();
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Reset Your Password — Vistāra Krafts</title>
+</head>
+<body style="margin:0;padding:24px 12px;background:#faf8f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1c1b18;">
+  <table width="100%" cellpadding="0" cellspacing="0" align="center" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e6e2d8;border-radius:16px;overflow:hidden;">
+    <tr>
+      <td style="background:#031a38;padding:24px 28px;text-align:center;">
+        <div style="color:#ffffff;font-size:20px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;">Vistāra Krafts</div>
+        <div style="color:#c4a482;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;margin-top:4px;">Password Reset</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:32px 28px;">
+        <h1 style="margin:0 0 12px;font-size:22px;color:#031a38;font-weight:700;">Reset your password</h1>
+        <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#44423c;">Hi ${safeName},</p>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44423c;">We received a request to reset the password for your Vistāra Krafts account. Tap the button below to choose a new password.</p>
+        <table cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 24px;">
+          <tr>
+            <td align="center" style="background:#031a38;border-radius:10px;">
+              <a href="${safeUrl}" style="display:inline-block;padding:14px 28px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;letter-spacing:0.02em;">Reset Password</a>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#6e6a61;">This link is valid for <strong>${expiresMinutes} minutes</strong> and can only be used once.</p>
+        <p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:#6e6a61;">If you did not ask to reset your password, you can safely ignore this email.</p>
+        <div style="border-top:1px solid #edeae2;padding-top:16px;font-size:12px;line-height:1.5;color:#8a857b;word-break:break-all;">
+          If the button doesn’t work, copy and paste this link into your browser:<br>
+          <a href="${safeUrl}" style="color:#031a38;">${safeUrl}</a>
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td style="background:#faf8f5;padding:16px 28px;text-align:center;font-size:12px;color:#8a857b;border-top:1px solid #edeae2;">
+        Vistāra Krafts • Guwahati, Assam • <a href="${siteUrl}" style="color:#031a38;text-decoration:none;">vistarakrafts.com</a>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+  }
+
+  /**
+   * Builds the plain-text fallback for the password reset email.
+   */
+  static buildPasswordResetEmailText({ name, resetUrl, expiresMinutes = 60 }) {
+    const safeName = String(name || 'there').trim();
+    return [
+      `Hi ${safeName},`,
+      '',
+      'We received a request to reset the password for your Vistāra Krafts account.',
+      '',
+      'Reset your password using this link:',
+      resetUrl,
+      '',
+      `This link is valid for ${expiresMinutes} minutes and can only be used once.`,
+      '',
+      'If you did not request a password reset, you can safely ignore this email.',
+      '',
+      '— Vistāra Krafts',
+      'https://www.vistarakrafts.com'
+    ].join('\n');
+  }
+
+  /**
+   * Sends the branded password reset email via Resend API from security@vistarakrafts.com.
+   */
+  static async sendPasswordResetEmail({ email, name, resetUrl }) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new Error('A valid recipient email address is required.');
+    }
+    if (!resetUrl || !/^https?:\/\//i.test(resetUrl)) {
+      throw new Error('A valid password reset URL is required.');
+    }
+    if (!CONFIG.RESEND_API_KEY) {
+      throw new Error('Resend API key is not configured on the server.');
+    }
+
+    const htmlContent = this.buildPasswordResetEmailHtml({
+      name,
+      resetUrl,
+      expiresMinutes: 60,
+      siteUrl: CONFIG.SITE_URL || 'https://www.vistarakrafts.com'
+    });
+    const textContent = this.buildPasswordResetEmailText({
+      name,
+      resetUrl,
+      expiresMinutes: 60
+    });
+    const subject = 'Reset your Vistāra Krafts password';
+
+    const dispatched = await this.dispatchResend({
+      purpose: 'security',
+      to: email,
+      subject,
+      html: htmlContent,
+      text: textContent
+    });
+
+    console.log(`[EmailService] Password reset email sent via Resend to ${email} (ID: ${dispatched.id})`);
+    return {
+      success: true,
+      id: dispatched.id,
+      from: dispatched.from,
+      to: email
+    };
+  }
+
+  /**
    * Sends confirmed order summary from orders@vistarakrafts.com (idempotent per order).
    */
   static async sendOrderConfirmationEmail({ order, siteUrl = CONFIG.SITE_URL || 'https://vistarakrafts.com' }) {

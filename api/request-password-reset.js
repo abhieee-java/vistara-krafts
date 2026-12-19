@@ -1,4 +1,5 @@
 import { CONFIG } from '../server/config.js';
+import { EmailService } from '../server/email-service.js';
 import {
   extractClientIp,
   evaluateRateLimit,
@@ -21,22 +22,27 @@ export function _resetPasswordResetHistory() {
 }
 
 function sanitizeRedirectTo(rawRedirect) {
+  const defaultOrigin = String(CONFIG.SITE_URL || 'https://www.vistarakrafts.com')
+    .replace(/\/+$/, '')
+    .replace(/^https:\/\/vistarakrafts\.com$/i, 'https://www.vistarakrafts.com');
+  const defaultUrl = `${defaultOrigin}/reset-password`;
   if (typeof rawRedirect !== 'string' || !rawRedirect.trim()) {
-    return `${CONFIG.SITE_URL || 'https://www.vistarakrafts.com'}/`;
+    return defaultUrl;
   }
   try {
     const parsed = new URL(rawRedirect.trim());
+    if (parsed.origin === 'https://www.vistarakrafts.com' || parsed.origin === 'https://vistarakrafts.com') {
+      return 'https://www.vistarakrafts.com/reset-password';
+    }
     if (
-      parsed.origin === 'https://www.vistarakrafts.com' ||
-      parsed.origin === 'https://vistarakrafts.com' ||
       parsed.hostname.endsWith('.workers.dev') ||
       parsed.hostname === 'localhost' ||
       parsed.hostname === '127.0.0.1'
     ) {
-      return parsed.origin + parsed.pathname;
+      return `${parsed.origin}/reset-password`;
     }
   } catch (_e) {}
-  return `${CONFIG.SITE_URL || 'https://www.vistarakrafts.com'}/`;
+  return defaultUrl;
 }
 
 export default async function handler(req, res) {
@@ -131,46 +137,95 @@ export default async function handler(req, res) {
       });
     }
 
-    // 4. Trigger Supabase Auth recovery email
-    const recoverRes = await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/recover`, {
-      method: 'POST',
-      headers: {
-        'apikey': CONFIG.SUPABASE_ANON_KEY,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        email,
-        redirect_to: redirectTo
-      })
-    });
+    // 4. Generate branded recovery link (vistarakrafts.com/reset-password) via Admin API + Resend when configured
+    const canSendBrandedEmail = Boolean(CONFIG.SUPABASE_SERVICE_ROLE_KEY && CONFIG.RESEND_API_KEY);
+    let sentViaBrandedEmail = false;
 
-    if (!recoverRes.ok) {
-      const errText = await recoverRes.text();
-      let errJson = {};
-      try { errJson = JSON.parse(errText); } catch (_e) {}
-      const rawMsg = String(errJson.msg || errJson.error_description || errJson.message || errText || '').trim();
+    if (canSendBrandedEmail) {
+      const genRes = await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/admin/generate_link`, {
+        method: 'POST',
+        headers: buildSupabaseServiceHeaders(CONFIG.SUPABASE_SERVICE_ROLE_KEY),
+        body: JSON.stringify({
+          type: 'recovery',
+          email,
+          options: {
+            redirect_to: redirectTo
+          }
+        })
+      });
 
-      if (recoverRes.status === 429 || /rate limit|too many|security purposes|once every/i.test(rawMsg)) {
-        const retryHeader = Number(recoverRes.headers.get('retry-after') || 0);
-        const retryAfter = retryHeader > 0 ? retryHeader : 60;
-        const expMs = Date.now() + retryAfter * 1000;
-        activeResetLocks.set(lockKey, expMs);
-        res.setHeader('Retry-After', String(retryAfter));
-        return res.status(429).json({
+      if (!genRes.ok) {
+        const errText = await genRes.text();
+        let errJson = {};
+        try { errJson = JSON.parse(errText); } catch (_e) {}
+        const rawMsg = String(errJson.msg || errJson.error_description || errJson.message || errText || '').trim();
+        // Anti-enumeration: if account doesn't exist, return generic 200 without revealing it
+        if (genRes.status === 404 || /user not found|not found/i.test(rawMsg)) {
+          sentViaBrandedEmail = true;
+        } else {
+          return res.status(genRes.status >= 400 && genRes.status < 500 ? genRes.status : 500).json({
+            success: false,
+            error: 'Unable to send password reset email right now. Please try again shortly.'
+          });
+        }
+      } else {
+        const linkData = await genRes.json().catch(() => ({}));
+        const hashedToken = linkData.hashed_token || linkData.properties?.hashed_token || '';
+        const recipientName = linkData.user_metadata?.full_name || linkData.user_metadata?.name || '';
+        if (hashedToken) {
+          const brandedResetUrl = `${redirectTo}?token_hash=${encodeURIComponent(hashedToken)}&type=recovery`;
+          await EmailService.sendPasswordResetEmail({
+            email,
+            name: recipientName,
+            resetUrl: brandedResetUrl
+          });
+          sentViaBrandedEmail = true;
+        }
+      }
+    }
+
+    // Fallback: Supabase native /auth/v1/recover pointing to branded redirect_to
+    if (!sentViaBrandedEmail) {
+      const recoverRes = await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/recover`, {
+        method: 'POST',
+        headers: {
+          'apikey': CONFIG.SUPABASE_ANON_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email,
+          redirect_to: redirectTo
+        })
+      });
+
+      if (!recoverRes.ok) {
+        const errText = await recoverRes.text();
+        let errJson = {};
+        try { errJson = JSON.parse(errText); } catch (_e) {}
+        const rawMsg = String(errJson.msg || errJson.error_description || errJson.message || errText || '').trim();
+
+        if (recoverRes.status === 429 || /rate limit|too many|security purposes|once every/i.test(rawMsg)) {
+          const retryHeader = Number(recoverRes.headers.get('retry-after') || 0);
+          const retryAfter = retryHeader > 0 ? retryHeader : 60;
+          const expMs = Date.now() + retryAfter * 1000;
+          activeResetLocks.set(lockKey, expMs);
+          res.setHeader('Retry-After', String(retryAfter));
+          return res.status(429).json({
+            success: false,
+            rateLimited: true,
+            activeEmailLock: true,
+            code: 'SUPABASE_RATE_LIMITED',
+            error: `A reset email was recently requested. Please wait ${formatRemainingDuration(retryAfter)} before requesting another link.`,
+            retryAfter,
+            expiresAt: new Date(expMs).toISOString()
+          });
+        }
+
+        return res.status(recoverRes.status >= 400 && recoverRes.status < 500 ? recoverRes.status : 500).json({
           success: false,
-          rateLimited: true,
-          activeEmailLock: true,
-          code: 'SUPABASE_RATE_LIMITED',
-          error: `A reset email was recently requested. Please wait ${formatRemainingDuration(retryAfter)} before requesting another link.`,
-          retryAfter,
-          expiresAt: new Date(expMs).toISOString()
+          error: rawMsg || 'Unable to send password reset email right now. Please try again shortly.'
         });
       }
-
-      return res.status(recoverRes.status >= 400 && recoverRes.status < 500 ? recoverRes.status : 500).json({
-        success: false,
-        error: rawMsg || 'Unable to send password reset email right now. Please try again shortly.'
-      });
     }
 
     // 5. Commit active lock (in-memory + persistent Supabase record)

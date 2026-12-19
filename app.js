@@ -11955,14 +11955,50 @@ function renderWishlistItemCard(p) {
     if (label) label.textContent = session?.user?.email || 'your account';
     const pwdInput = document.getElementById('cf-auth-recovery-password');
     const confirmInput = document.getElementById('cf-auth-recovery-confirm');
-    if (pwdInput) pwdInput.value = '';
-    if (confirmInput) confirmInput.value = '';
+    const submitBtn = document.getElementById('cf-auth-recovery-submit-btn');
+    if (pwdInput) { pwdInput.value = ''; pwdInput.disabled = false; pwdInput.closest('div')?.parentElement?.classList.remove('hidden'); }
+    if (confirmInput) { confirmInput.value = ''; confirmInput.disabled = false; confirmInput.closest('div')?.classList.remove('hidden'); }
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Update Password & Sign In';
+      submitBtn.onclick = null;
+    }
     const errBox = document.getElementById('cf-auth-recovery-error-box');
     const errEl = document.getElementById('cf-auth-recovery-error');
     if (errEl) errEl.textContent = '';
     if (errBox) errBox.classList.add('hidden');
     window.showAuthStep('recovery');
     setTimeout(() => { if (pwdInput && typeof pwdInput.focus === 'function') pwdInput.focus(); }, 120);
+  };
+
+  window.openPasswordRecoveryError = function (message) {
+    isPasswordRecoveryFlow = false;
+    pendingRecoveryAuthSession = null;
+    const modal = document.getElementById('cloudflare-auth-modal');
+    if (modal) modal.classList.remove('hidden');
+    if (typeof syncBodyModalLock === 'function') syncBodyModalLock();
+    const label = document.getElementById('cf-auth-recovery-email-label');
+    if (label) label.textContent = 'your account';
+    const pwdInput = document.getElementById('cf-auth-recovery-password');
+    const confirmInput = document.getElementById('cf-auth-recovery-confirm');
+    const submitBtn = document.getElementById('cf-auth-recovery-submit-btn');
+    if (pwdInput) { pwdInput.value = ''; pwdInput.disabled = true; pwdInput.closest('div')?.parentElement?.classList.add('hidden'); }
+    if (confirmInput) { confirmInput.value = ''; confirmInput.disabled = true; confirmInput.closest('div')?.classList.add('hidden'); }
+    const errBox = document.getElementById('cf-auth-recovery-error-box');
+    const errEl = document.getElementById('cf-auth-recovery-error');
+    if (errEl) errEl.textContent = message || 'This reset link is invalid or has already been used. Please request a new reset link.';
+    if (errBox) errBox.classList.remove('hidden');
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Request a New Reset Link';
+      submitBtn.onclick = function (e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        submitBtn.onclick = null;
+        window.showAuthStep('credentials');
+        window.setAuthForgotMode(true);
+      };
+    }
+    window.showAuthStep('recovery');
   };
 
   window.cancelPasswordRecovery = function () {
@@ -12114,8 +12150,7 @@ function renderWishlistItemCard(p) {
       }
 
       try {
-        const cleanPath = window.location.pathname === '/index.html' ? '/' : window.location.pathname;
-        const redirectTo = window.location.origin + cleanPath;
+        const redirectTo = window.location.origin + '/reset-password';
         const res = await fetch('/api/request-password-reset', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -14242,12 +14277,52 @@ function renderWishlistItemCard(p) {
       const urlParams = new URLSearchParams(window.location.search);
       const hashString = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
       const hashParams = new URLSearchParams(hashString);
+      const isResetPasswordRoute = window.location.pathname === '/reset-password';
+      const recoveryTokenHash = urlParams.get('token_hash') || hashParams.get('token_hash') || '';
+      const recoveryLinkType = urlParams.get('type') || hashParams.get('type') || '';
 
       const oauthErrorDesc = urlParams.get('error_description') || hashParams.get('error_description');
       const oauthErrorCode = urlParams.get('error_code') || hashParams.get('error_code');
       const oauthError = urlParams.get('error') || hashParams.get('error');
 
-      if (oauthError || oauthErrorDesc) {
+      // 1a. Branded /reset-password route verification (token_hash stays on vistarakrafts.com)
+      if (isResetPasswordRoute || (recoveryTokenHash && recoveryLinkType === 'recovery')) {
+        const hasImplicitRecoveryHash = window.location.hash && window.location.hash.includes('access_token=') && window.location.hash.includes('type=recovery');
+        if (recoveryTokenHash && recoveryLinkType === 'recovery') {
+          isPasswordRecoveryFlow = true;
+          try { window.history.replaceState(null, document.title, '/#/home'); } catch (_e) {}
+          if (typeof sb.auth.verifyOtp === 'function') {
+            sb.auth.verifyOtp({ token_hash: recoveryTokenHash, type: 'recovery' }).then(({ data, error }) => {
+              if (error || !data || !data.session) {
+                const rawMsg = String(error?.message || '').toLowerCase();
+                const isExpired = rawMsg.includes('expired') || String(error?.code || '').includes('expired');
+                const msg = isExpired
+                  ? 'This reset link has expired. Please request a new reset link.'
+                  : 'This reset link is invalid or has already been used. Please request a new reset link.';
+                window.openPasswordRecoveryError(msg);
+                return;
+              }
+              window.openPasswordRecoveryModal(data.session);
+            }).catch(() => {
+              window.openPasswordRecoveryError('This reset link is invalid or has already been used. Please request a new reset link.');
+            });
+          } else {
+            window.openPasswordRecoveryError('Unable to verify reset link right now. Please request a new reset link.');
+          }
+        } else if (oauthError || oauthErrorDesc) {
+          try { window.history.replaceState(null, document.title, '/#/home'); } catch (_e) {}
+          const rawDesc = String(oauthErrorDesc || oauthErrorCode || '').toLowerCase();
+          const isExpired = rawDesc.includes('expired') || oauthErrorCode === 'otp_expired';
+          window.openPasswordRecoveryError(
+            isExpired
+              ? 'This reset link has expired. Please request a new reset link.'
+              : 'This reset link is invalid or has already been used. Please request a new reset link.'
+          );
+        } else if (!hasImplicitRecoveryHash) {
+          try { window.history.replaceState(null, document.title, '/#/home'); } catch (_e) {}
+          window.openPasswordRecoveryError('This reset link is invalid or has already been used. Please request a new reset link.');
+        }
+      } else if (oauthError || oauthErrorDesc) {
         console.warn('[Vistāra Auth] OAuth callback error detected:', { error: oauthError, description: oauthErrorDesc });
         const isExpiredOtp = String(oauthErrorDesc || oauthErrorCode || '').toLowerCase().includes('expired') ||
                              String(oauthErrorDesc || '').toLowerCase().includes('link is invalid') ||
