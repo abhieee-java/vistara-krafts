@@ -10,6 +10,7 @@ import sendWelcomeEmailHandler from '../api/send-welcome-email.js';
 import sendVerificationOtpHandler from '../api/send-verification-otp.js';
 import verifyEmailOtpHandler from '../api/verify-email-otp.js';
 import requestPasswordResetHandler from '../api/request-password-reset.js';
+import registerUserHandler from '../api/register-user.js';
 import customStudioPiecesHandler from '../api/custom-studio-pieces.js';
 import customStudioRequestsHandler from '../api/custom-studio-requests.js';
 import customStudioUploadHandler from '../api/custom-studio-upload.js';
@@ -32,6 +33,7 @@ const API_ROUTES = new Map([
   ['/api/send-verification-otp', sendVerificationOtpHandler],
   ['/api/verify-email-otp', verifyEmailOtpHandler],
   ['/api/request-password-reset', requestPasswordResetHandler],
+  ['/api/register-user', registerUserHandler],
   ['/api/custom-studio/pieces', customStudioPiecesHandler],
   ['/api/custom-studio/requests', customStudioRequestsHandler],
   ['/api/custom-studio/upload', customStudioUploadHandler],
@@ -152,7 +154,7 @@ function checkEdgeRateLimit(request, pathname) {
   let group = 'default';
   let maxRequests = 40;
   const windowMs = 60 * 1000;
-  if (pathname === '/api/send-verification-otp' || pathname === '/api/verify-email-otp' || pathname === '/api/request-password-reset') {
+  if (pathname === '/api/send-verification-otp' || pathname === '/api/verify-email-otp' || pathname === '/api/request-password-reset' || pathname === '/api/register-user') {
     group = 'otp';
     maxRequests = 15;
   } else if (pathname === '/api/create-order' || pathname === '/api/verify-payment' || pathname === '/api/payment-failed') {

@@ -12036,14 +12036,6 @@ function renderWishlistItemCard(p) {
     const result = await dispatchVerificationOtp(email, name);
     if (result && result.ok) {
       window.showToast('Code sent', `A new 6-digit code has been sent to ${email}.`);
-      const sb = window.VistaraSupabase?.getClient?.();
-      if (sb && sb.auth) {
-        try {
-          await sb.auth.resend({ type: 'signup', email });
-        } catch (_e) {
-          try { if (typeof sb.auth.signInWithOtp === 'function') await sb.auth.signInWithOtp({ email }); } catch (_err) {}
-        }
-      }
     }
   };
 
@@ -12360,39 +12352,34 @@ function renderWishlistItemCard(p) {
         }
         if (sb && sb.auth) {
           if (mode === 'register') {
-            const { data, error } = await sb.auth.signUp({
-              email,
-              password,
-              options: {
-                data: { full_name: name, phone }
-              }
+            // Create unconfirmed user via server Admin API so Supabase NEVER sends its built-in confirmation link email.
+            // Only our branded 6-digit OTP email (/api/send-verification-otp) is sent.
+            const regRes = await fetch('/api/register-user', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, password, name, phone })
             });
-            authData = data || null;
-            if (error) {
-              const msg = String(error.message || '').toLowerCase();
-              if (msg.includes('password') || msg.includes('weak')) {
-                setInlineFieldError('cf-auth-password', mapSupabasePasswordError(error.message));
+            const regData = await regRes.json().catch(() => ({}));
+            if (!regRes.ok || !regData?.success) {
+              if (regData?.code === 'WEAK_PASSWORD') {
+                setInlineFieldError('cf-auth-password', mapSupabasePasswordError(regData.error || 'Password is too weak.'));
                 return;
               }
-              let friendlyError = error.message;
-              if (msg.includes('already registered') || msg.includes('already exists')) {
-                friendlyError = 'An account with this email already exists. Sign in below.';
+              if (regData?.code === 'EMAIL_EXISTS' || regRes.status === 409) {
+                window.showAuthError('An account with this email already exists. Sign in below.');
                 window.setEmailAuthTab('signin');
-              } else if (msg.includes('rate limit') || msg.includes('too many')) {
-                friendlyError = 'Too many attempts. Please wait 60 seconds before trying again.';
+                return;
               }
-              window.showAuthError(friendlyError);
+              window.showAuthError(regData?.error || 'Unable to create account right now. Please try again.');
               return;
             }
-            if (data && data.user && !data.session) {
-              window.openEmailOtpStep(email, { name, phone, password });
-              dispatchVerificationOtp(email, name).then((otpRes) => {
-                if (otpRes && otpRes.ok) {
-                  window.showToast('Code sent', `A 6-digit code has been sent to ${email}.`);
-                }
-              });
-              return;
-            }
+            window.openEmailOtpStep(email, { name, phone, password });
+            dispatchVerificationOtp(email, name).then((otpRes) => {
+              if (otpRes && otpRes.ok) {
+                window.showToast('Code sent', `A 6-digit code has been sent to ${email}.`);
+              }
+            });
+            return;
           } else {
             // Sign In mode: verify credentials with Supabase
             const { data, error } = await sb.auth.signInWithPassword({ email, password });
@@ -12403,7 +12390,6 @@ function renderWishlistItemCard(p) {
                 window.openEmailOtpStep(email, { password });
                 dispatchVerificationOtp(email, '').then((otpRes) => {
                   if (otpRes && otpRes.ok) {
-                    try { sb.auth.resend({ type: 'signup', email }).catch(() => {}); } catch (_e) {}
                     window.showToast('Verify your email', `Enter the 6-digit code sent to ${email}.`);
                   }
                 });

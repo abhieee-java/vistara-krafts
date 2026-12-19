@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import sendOtpHandler, { _resetRateLimitHistory } from '../api/send-verification-otp.js';
 import requestPasswordResetHandler, { _resetPasswordResetHistory } from '../api/request-password-reset.js';
+import registerUserHandler, { _resetRegisterHistory } from '../api/register-user.js';
 import { CONFIG } from '../server/config.js';
 import { EmailService } from '../server/email-service.js';
 
@@ -227,5 +228,60 @@ test('3. Branded password reset email uses vistarakrafts.com/reset-password and 
     CONFIG.SUPABASE_SERVICE_ROLE_KEY = origServiceKey;
     CONFIG.RESEND_API_KEY = origResendKey;
     EmailService.sendPasswordResetEmail = originalSendReset;
+  }
+});
+
+test('4. Register endpoint creates unconfirmed user via Admin API (never sends Supabase link email)', async () => {
+  _resetRegisterHistory();
+  const originalFetch = globalThis.fetch;
+  const origServiceKey = CONFIG.SUPABASE_SERVICE_ROLE_KEY;
+  CONFIG.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_test_key';
+
+  const calledUrls = [];
+  let sentBody = null;
+  let mockStatus = 200;
+
+  globalThis.fetch = async (url, opts) => {
+    const u = String(url);
+    calledUrls.push(u);
+    if (u.includes('is_customer_blocked')) {
+      return new Response(JSON.stringify(false), { status: 200 });
+    }
+    if (u.includes('/auth/v1/admin/users')) {
+      sentBody = JSON.parse(opts.body);
+      if (mockStatus === 422) {
+        return new Response(JSON.stringify({ msg: 'User already registered' }), { status: 422 });
+      }
+      return new Response(JSON.stringify({ id: 'usr_123', email: sentBody.email }), { status: 200 });
+    }
+    return new Response(JSON.stringify({}), { status: 200 });
+  };
+
+  try {
+    const res1 = createMockRes();
+    await registerUserHandler({
+      method: 'POST',
+      headers: { 'cf-connecting-ip': '198.51.100.40' },
+      body: { email: 'new.user@example.com', password: 'StrongPassword1', name: 'New User', phone: '9876543210' }
+    }, res1);
+    assert.equal(res1.statusCode, 200);
+    assert.equal(res1.body.success, true);
+    assert.equal(sentBody.email_confirm, false, 'User must be created unconfirmed for OTP verification');
+    assert.ok(calledUrls.some(u => u.includes('/auth/v1/admin/users')));
+    assert.ok(!calledUrls.some(u => u.includes('/auth/v1/signup')), 'Must NEVER call /auth/v1/signup');
+
+    // Duplicate email returns 409 EMAIL_EXISTS
+    mockStatus = 422;
+    const res2 = createMockRes();
+    await registerUserHandler({
+      method: 'POST',
+      headers: { 'cf-connecting-ip': '198.51.100.41' },
+      body: { email: 'new.user@example.com', password: 'StrongPassword1', name: 'New User' }
+    }, res2);
+    assert.equal(res2.statusCode, 409);
+    assert.equal(res2.body.code, 'EMAIL_EXISTS');
+  } finally {
+    globalThis.fetch = originalFetch;
+    CONFIG.SUPABASE_SERVICE_ROLE_KEY = origServiceKey;
   }
 });
