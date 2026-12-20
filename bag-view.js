@@ -229,7 +229,6 @@
             <div id="cart-line-items-container" class="lg:col-span-7 flex flex-col gap-3">
               ${summary.cart.map(item => {
                 const effectiveUnit = getStore().getEffectiveUnitPrice(item);
-                const isTierDiscounted = effectiveUnit < item.price;
                 const rawVariant = (item.variantLabel || '').replace(/^[\s•·-]+|[\s•·-]+$/g, '').trim();
                 const rawSize = (item.size || '').trim();
                 const specParts = [];
@@ -274,10 +273,6 @@
                             <span class="js-cart-item-total font-spec-numeral text-xs sm:text-sm font-bold text-primary" data-line-total="${effectiveUnit * item.qty}">${formatINR(effectiveUnit * item.qty)}</span>
                             <span class="js-cart-item-unit font-spec-numeral text-[10.5px] text-on-surface-variant">${formatINR(effectiveUnit)} × ${item.qty}</span>
                           </div>
-                          <span class="js-cart-item-tier-badge text-[9.5px] font-semibold text-emerald-800 items-center gap-1 whitespace-nowrap mt-0.5 leading-none ${isTierDiscounted ? 'inline-flex' : 'hidden'}">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0"></span>
-                            <span>Volume Tier Applied</span>
-                          </span>
                         </div>
                         <div class="flex items-center bg-surface-container-low rounded-xl p-0.5 border border-[#e4e0d8] shrink-0">
                           <button type="button" aria-label="Decrease quantity" onclick="window.handleCartQty('${esc(itemId)}', -1)" class="w-8 h-8 min-w-[32px] min-h-[32px] rounded-lg bg-white text-primary flex items-center justify-center font-bold hover:bg-surface-container cursor-pointer transition-colors shadow-2xs active:scale-95">
@@ -551,7 +546,6 @@
     if (!updatedItem) return;
 
     const effectiveUnit = getStore().getEffectiveUnitPrice(updatedItem);
-    const isTierDiscounted = effectiveUnit < updatedItem.price;
 
     // 2. Surgical In-Place DOM Mutation of the Card
     let card = null;
@@ -583,17 +577,6 @@
       const unitEl = card.querySelector('.js-cart-item-unit');
       if (unitEl) {
         unitEl.textContent = `${formatINR(effectiveUnit)} × ${updatedItem.qty}`;
-      }
-
-      const tierBadge = card.querySelector('.js-cart-item-tier-badge');
-      if (tierBadge) {
-        if (isTierDiscounted) {
-          tierBadge.classList.remove('hidden');
-          tierBadge.classList.add('inline-flex');
-        } else {
-          tierBadge.classList.add('hidden');
-          tierBadge.classList.remove('inline-flex');
-        }
       }
     }
 

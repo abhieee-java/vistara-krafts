@@ -875,6 +875,8 @@
       const cart = this.getCart();
       const targetName = name || (product ? product.name : 'Studio Formulation');
       const targetVariant = variantLabel || (product && product.variants && product.variants[0] ? product.variants[0].label : 'Standard Edition');
+      const normalizeVariantBase = (val) => String(val || 'Standard Edition').split(' • ')[0].trim();
+      const canonicalVariant = normalizeVariantBase(targetVariant);
       const chosenColor = opts.color || opts.selectedColor || (product && product.colors && product.colors[0] ? product.colors[0].label : 'Classic Studio Edition');
       const chosenShape = opts.shape || opts.selectedShape || (product && product.shapes && product.shapes[0] ? product.shapes[0].label : 'Standard Cast');
       const chosenSize = opts.size || opts.selectedSize || (product && product.sizes && product.sizes[0] ? product.sizes[0].label : 'Standard Studio');
@@ -887,13 +889,20 @@
         customDetails.customId = 'custom_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       }
       const customUniqueToken = (isCustomPreservation && customDetails && customDetails.customId) ? `__${customDetails.customId}` : '';
-      const itemKey = `${productId || targetName}__${targetVariant}__${chosenColor}__${chosenShape}__${chosenSize}__${customNote || ''}${customUniqueToken}`;
+      const itemKey = `${productId || targetName}__${canonicalVariant}__${chosenColor}__${chosenShape}__${chosenSize}__${customNote || ''}${customUniqueToken}`;
 
       const existingIndex = isCustomPreservation
         ? (customDetails && customDetails.customId ? cart.findIndex(item => item.customDetails && item.customDetails.customId === customDetails.customId) : -1)
         : cart.findIndex(item =>
             (item.itemKey && item.itemKey === itemKey) ||
-            (item.productId === productId && item.variantLabel === targetVariant && (item.color || '') === chosenColor && (item.shape || '') === chosenShape && (item.size || '') === chosenSize && (item.customNote || '') === (customNote || ''))
+            (
+              item.productId === productId &&
+              normalizeVariantBase(item.variantLabel) === canonicalVariant &&
+              (item.color || '') === chosenColor &&
+              (item.shape || '') === chosenShape &&
+              (item.size || '') === chosenSize &&
+              (item.customNote || '') === (customNote || '')
+            )
           );
 
       if (existingIndex > -1) {

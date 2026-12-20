@@ -7605,16 +7605,12 @@ function renderWishlistItemCard(p) {
     const chosenSize = sizes.length ? (sizes[varState.sizeIdx] || sizes[0]) : null;
     const finalPrice = prod.price + (chosenSize?.priceDelta || 0);
 
-    const varietyParts = [
-      prod.variants && prod.variants[0] ? prod.variants[0].label : 'Standard Edition',
-      chosenShape ? (chosenShape.label || chosenShape) : null,
-      chosenSize ? `(${chosenSize.label || chosenSize})` : null
-    ].filter(Boolean);
+    const baseVariantLabel = (prod.variants && prod.variants[0] ? prod.variants[0].label : 'Standard Edition');
 
     Store.addToCart({
       productId: prod.id,
       name: prod.name,
-      variantLabel: varietyParts.join(' • '),
+      variantLabel: baseVariantLabel,
       color: chosenColor ? (chosenColor.label || chosenColor) : '',
       shape: chosenShape ? (chosenShape.label || chosenShape) : '',
       size: chosenSize ? (chosenSize.label || chosenSize) : '',
@@ -9031,14 +9027,13 @@ function renderWishlistItemCard(p) {
 
     const finalPrice = baseVPrice + sizeDelta;
     const finalRegPrice = Math.max(finalPrice, baseVRegPrice + sizeDelta);
-    const varietyParts = [v.label, activeShape?.label, activeSize?.label ? `(${activeSize.label})` : ''].filter(Boolean);
 
     return {
       productId: prod.id,
       sku: prod.sku,
       variantId: v.id || '',
       name: prod.name,
-      variantLabel: varietyParts.join(' • '),
+      variantLabel: v.label,
       color: activeColor ? activeColor.label : '',
       shape: activeShape ? activeShape.label : '',
       size: activeSize ? activeSize.label : '',
