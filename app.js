@@ -12385,6 +12385,16 @@ function renderWishlistItemCard(p) {
             });
             return;
           } else {
+            // Sign In mode: if already signed in with this exact email, tell them directly
+            try {
+              const currentSession = (typeof Store !== 'undefined' && typeof Store.getAuthSession === 'function')
+                ? Store.getAuthSession()
+                : null;
+              if (currentSession && currentSession.email && String(currentSession.email).trim().toLowerCase() === String(email).trim().toLowerCase()) {
+                window.showAuthError("You're already signed in.");
+                return;
+              }
+            } catch (_e) {}
             // Sign In mode: verify credentials with Supabase
             const { data, error } = await sb.auth.signInWithPassword({ email, password });
             authData = data || null;
@@ -12401,9 +12411,30 @@ function renderWishlistItemCard(p) {
               }
               let friendlyMsg = error.message;
               if (errMsg.includes('invalid login credentials') || errMsg.includes('invalid credentials') || errMsg.includes('invalid password')) {
-                friendlyMsg = 'Invalid email or password. Try Google sign-in or reset your password.';
+                friendlyMsg = 'Invalid email or password.';
+                try {
+                  const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                  const t = ac ? setTimeout(() => ac.abort(), 4000) : null;
+                  const hintRes = await fetch('/api/auth-email-hint', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email }),
+                    signal: ac ? ac.signal : undefined
+                  });
+                  if (t) clearTimeout(t);
+                  if (hintRes.ok) {
+                    const hint = await hintRes.json().catch(() => ({}));
+                    if (hint?.status === 'google_only') {
+                      friendlyMsg = 'This account uses Google sign-in.';
+                    } else if (hint?.status === 'not_found') {
+                      friendlyMsg = 'No account found with this email.';
+                    } else if (hint?.status === 'password') {
+                      friendlyMsg = 'Wrong password. Try again or reset it.';
+                    }
+                  }
+                } catch (_e) {}
               } else if (errMsg.includes('rate limit') || errMsg.includes('too many')) {
-                friendlyMsg = 'Too many sign-in attempts. Please wait 60 seconds before trying again.';
+                friendlyMsg = 'Too many attempts. Wait a minute.';
               }
               window.showAuthError(friendlyMsg);
               return;
