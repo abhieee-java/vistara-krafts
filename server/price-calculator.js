@@ -140,6 +140,7 @@ export class PriceCalculator {
                   inStock: true,
                   isActive: sp.status === 'published',
                   isCustomOrderPiece: true,
+                  image: Array.isArray(sp.photos) && sp.photos[0] ? String(sp.photos[0]) : '',
                   specFields: Array.isArray(sp.spec_fields) ? sp.spec_fields : [],
                   variants: []
                 });
@@ -521,6 +522,7 @@ export class PriceCalculator {
         productId: product.id,
         sku: product.sku,
         name: product.name,
+        image: product.image || String(item.image || '').substring(0, 500),
         variantLabel: resolvedVariantLabel,
         color: String(item.color || '').substring(0, 100),
         shape: String(item.shape || '').substring(0, 100),
