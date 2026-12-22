@@ -414,6 +414,28 @@ textarea:disabled {
   transform: scale(1.04);
 }
 
+/* Full-Bleed Catalogue Grid Product Card (zero outer padding/border/white halo on image) */
+.catalog-card-fullbleed {
+  background-color: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  border-radius: 16px;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.catalog-card-fullbleed:hover {
+  transform: translateY(-3px);
+}
+.catalog-card-fullbleed .catalog-card-media {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px 16px 0 0;
+}
+.catalog-card-fullbleed .catalog-card-media img {
+  display: block;
+}
+
 /* Tactile Haptic Press Physics */
 .haptic-press {
   transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);

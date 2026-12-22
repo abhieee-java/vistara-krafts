@@ -1736,64 +1736,67 @@ ${avgRating ? `
     }
 
     return `
-      <article id="product-card-${esc(p.id)}" class="ram-card product-card-contain sotd-tilt sotd-reveal p-2 sm:p-2.5 flex flex-col justify-between relative group h-full" data-product-id="${esc(p.id)}" data-price="${activePrice}" data-ratio="${esc(p.ratio)}">
-        <div class="flex flex-col flex-1">
-          <!-- Section A: Primary Image Focus (~48-50% Card Height, Tactile & Dominant) -->
-          <div class="catalog-card-media relative w-full aspect-square rounded-xl bg-surface-container-low overflow-hidden mb-1.5 cursor-pointer" onclick="window.navigateTo('product', '${esc(p.id)}')">
-            <img src="${esc(optimizeProductImgUrl(p.image, 480))}" alt="${esc(p.name)}" width="400" height="400" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
-            <div class="absolute top-1.5 left-1.5 max-w-[calc(100%-2.25rem)] flex flex-col gap-0.5 pointer-events-none">
-              <span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(p.badge)}</span>
-              ${affinityTag}
-            </div>
-            <button type="button" aria-label="Save to Wishlist" data-wishlist-btn="${esc(p.id)}" onclick="event.stopPropagation(); window.handleWishlistToggle(event, '${esc(p.id)}')" class="absolute top-1.5 right-1.5 z-10 w-10 h-10 min-w-[40px] min-h-[40px] p-2 bg-transparent border-0 flex items-center justify-center ${isFav ? 'text-[#9e3322]' : 'text-white'} hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Save to Wishlist">
-              <svg class="w-4 h-4 ${isFav ? 'fill-[#9e3322]' : 'fill-none'} filter drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-colors" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-              </svg>
-            </button>
+      <article id="product-card-${esc(p.id)}" class="catalog-card-fullbleed product-card-contain sotd-tilt sotd-reveal flex flex-col h-full overflow-hidden bg-transparent rounded-2xl relative group" data-product-id="${esc(p.id)}" data-price="${activePrice}" data-ratio="${esc(p.ratio)}">
+        <!-- Section A: Full-Bleed Product Image (zero padding, border, or bottom gap) -->
+        <div class="catalog-card-media relative w-full aspect-square p-0 m-0 border-0 rounded-t-2xl rounded-b-none bg-surface-container-low overflow-hidden cursor-pointer" onclick="window.navigateTo('product', '${esc(p.id)}')">
+          <img src="${esc(optimizeProductImgUrl(p.image, 480))}" alt="${esc(p.name)}" width="400" height="400" class="w-full h-full object-cover block transition-transform duration-500 group-hover:scale-105" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
+          <div class="absolute top-2 left-2 max-w-[calc(100%-2.75rem)] flex flex-col gap-0.5 pointer-events-none">
+            <span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(p.badge)}</span>
+            ${affinityTag}
           </div>
-
-          <!-- Section B: Product Information (Compact, Well-Organized Hierarchy) -->
-          <div class="flex items-center justify-between gap-1 mb-0.5">
-            ${avgRating ? `
-              <div class="flex items-center gap-1 min-w-0">
-                <span class="material-symbols-outlined text-secondary text-[13px] shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">star</span>
-                <span class="font-spec-numeral text-xs text-primary font-bold">${avgRating}</span>
-                <span class="font-spec-numeral text-[10px] text-outline truncate">(${reviewsCount})</span>
-              </div>
-            ` : `<div class="min-w-0"></div>`}
-            ${discountPct > 0 ? `<span class="font-spec-numeral text-[9px] font-bold px-1 py-0.5 rounded bg-[#ffe4de] text-[#9e3322] shrink-0 leading-none">${discountPct}% OFF</span>` : ''}
-          </div>
-
-          <h2 class="font-title-md text-[13.5px] sm:text-[14px] leading-snug text-primary font-semibold tracking-[-0.015em] line-clamp-2 cursor-pointer hover:text-secondary transition-colors break-words mt-0.5" onclick="window.navigateTo('product', '${esc(p.id)}')">
-            ${esc(p.shortName || p.name)}
-          </h2>
-
-          <!-- Compact Attribute Specifications directly beneath title (category-relevant) -->
-          <div class="flex items-center gap-1 text-[10px] text-on-surface-variant font-spec-numeral mt-0.5 truncate">
-            ${getCategoryCardSpecs(p).map((lbl, idx) => `${idx > 0 ? '<span class="text-outline/40">•</span>' : ''}<span class="${idx === 0 ? 'font-medium text-primary' : ''}">${esc(lbl)}</span>`).join('')}
-          </div>
+          <button type="button" aria-label="Save to Wishlist" data-wishlist-btn="${esc(p.id)}" onclick="event.stopPropagation(); window.handleWishlistToggle(event, '${esc(p.id)}')" class="absolute top-2 right-2 z-10 w-10 h-10 min-w-[40px] min-h-[40px] p-2 bg-transparent border-0 flex items-center justify-center ${isFav ? 'text-[#9e3322]' : 'text-white'} hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Save to Wishlist">
+            <svg class="w-4 h-4 ${isFav ? 'fill-[#9e3322]' : 'fill-none'} filter drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-colors" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+            </svg>
+          </button>
         </div>
 
-        <!-- Section C & D: Purchase Information & Primary Action (Compact, Tightly Grouped) -->
-        <div class="pt-1.5 mt-1.5 border-t border-surface-container flex flex-col gap-1.5">
-          <div class="flex items-center justify-between gap-1 flex-wrap">
-            <div class="flex items-baseline gap-1.5 min-w-0 flex-wrap">
-              <span id="card-price-${esc(p.id)}" class="font-spec-numeral text-sm min-[360px]:text-base sm:text-lg text-primary font-bold">${formatINR(activePrice)}</span>
-              ${p.regularPrice > activePrice ? `<span class="font-spec-numeral text-[10px] min-[360px]:text-[11px] text-outline line-through">${formatINR(p.regularPrice + (currentSize?.priceDelta || 0))}</span>` : ''}
+        <!-- Bottom Details, Pricing & CTA Section (White Card Box Only Below Image) -->
+        <div class="bg-white border-x border-b border-t-0 border-[#e4e0d8] rounded-b-2xl rounded-t-none px-3 pt-2.5 pb-3 flex flex-col flex-1">
+          <!-- Section B: Product Information (Compact, Well-Organized Hierarchy) -->
+          <div class="flex flex-col pb-2">
+            <div class="flex items-center justify-between gap-1 mb-0.5">
+              ${avgRating ? `
+                <div class="flex items-center gap-1 min-w-0">
+                  <span class="material-symbols-outlined text-secondary text-[13px] shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">star</span>
+                  <span class="font-spec-numeral text-xs text-primary font-bold">${avgRating}</span>
+                  <span class="font-spec-numeral text-[10px] text-outline truncate">(${reviewsCount})</span>
+                </div>
+              ` : `<div class="min-w-0"></div>`}
+              ${discountPct > 0 ? `<span class="font-spec-numeral text-[9px] font-bold px-1 py-0.5 rounded bg-[#ffe4de] text-[#9e3322] shrink-0 leading-none">${discountPct}% OFF</span>` : ''}
             </div>
-            <button type="button" onclick="window.navigateTo('product', '${esc(p.id)}')" class="px-1.5 py-0.5 inline-flex items-center text-[11px] font-semibold text-secondary hover:underline cursor-pointer shrink-0">Details</button>
+
+            <h2 class="font-title-md text-[13.5px] sm:text-[14px] leading-snug text-primary font-semibold tracking-[-0.015em] line-clamp-2 cursor-pointer hover:text-secondary transition-colors break-words mt-0.5" onclick="window.navigateTo('product', '${esc(p.id)}')">
+              ${esc(p.shortName || p.name)}
+            </h2>
+
+            <!-- Compact Attribute Specifications directly beneath title (category-relevant) -->
+            <div class="flex items-center gap-1 text-[10px] text-on-surface-variant font-spec-numeral mt-0.5 truncate">
+              ${getCategoryCardSpecs(p).map((lbl, idx) => `${idx > 0 ? '<span class="text-outline/40">•</span>' : ''}<span class="${idx === 0 ? 'font-medium text-primary' : ''}">${esc(lbl)}</span>`).join('')}
+            </div>
           </div>
-          ${p.isCustomOrderPiece ? `
-          <button type="button" onclick="window.buyNowCustomOrderPiece('${esc(p.id)}')" class="catalog-quick-add-btn w-full h-10 min-h-[40px] py-2 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary cursor-pointer font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
-            <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">bolt</span>
-            <span class="truncate leading-none">Buy Now</span>
-          </button>
-          ` : `
-          <button type="button" onclick="window.handleQuickAdd(this, '${esc(p.id)}')" ${p.inStock === false ? 'disabled' : ''} class="vk-bag-add catalog-quick-add-btn w-full h-10 min-h-[40px] py-2 px-3 rounded-xl ${p.inStock === false ? 'bg-surface-container text-on-surface-variant cursor-not-allowed opacity-60' : 'bg-primary hover:bg-primary-container text-on-primary cursor-pointer'} font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
-            <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">${p.inStock === false ? 'block' : 'add_shopping_cart'}</span>
-            <span class="truncate leading-none">${p.inStock === false ? 'Sold Out' : 'Add to Bag'}</span>
-          </button>
-          `}
+
+          <!-- Section C & D: Purchase Information & Primary Action (Pinned to Bottom) -->
+          <div class="pt-1.5 mt-auto border-t border-surface-container flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-1 flex-wrap">
+              <div class="flex items-baseline gap-1.5 min-w-0 flex-wrap">
+                <span id="card-price-${esc(p.id)}" class="font-spec-numeral text-sm min-[360px]:text-base sm:text-lg text-primary font-bold">${formatINR(activePrice)}</span>
+                ${p.regularPrice > activePrice ? `<span class="font-spec-numeral text-[10px] min-[360px]:text-[11px] text-outline line-through">${formatINR(p.regularPrice + (currentSize?.priceDelta || 0))}</span>` : ''}
+              </div>
+              <button type="button" onclick="window.navigateTo('product', '${esc(p.id)}')" class="px-1.5 py-0.5 inline-flex items-center text-[11px] font-semibold text-secondary hover:underline cursor-pointer shrink-0">Details</button>
+            </div>
+            ${p.isCustomOrderPiece ? `
+            <button type="button" onclick="window.buyNowCustomOrderPiece('${esc(p.id)}')" class="catalog-quick-add-btn w-full h-10 min-h-[40px] py-2 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary cursor-pointer font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
+              <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">bolt</span>
+              <span class="truncate leading-none">Buy Now</span>
+            </button>
+            ` : `
+            <button type="button" onclick="window.handleQuickAdd(this, '${esc(p.id)}')" ${p.inStock === false ? 'disabled' : ''} class="vk-bag-add catalog-quick-add-btn w-full h-10 min-h-[40px] py-2 px-3 rounded-xl ${p.inStock === false ? 'bg-surface-container text-on-surface-variant cursor-not-allowed opacity-60' : 'bg-primary hover:bg-primary-container text-on-primary cursor-pointer'} font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
+              <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">${p.inStock === false ? 'block' : 'add_shopping_cart'}</span>
+              <span class="truncate leading-none">${p.inStock === false ? 'Sold Out' : 'Add to Bag'}</span>
+            </button>
+            `}
+          </div>
         </div>
         ${hasVarieties ? `
         <!-- Hidden variety drawer for automated state compatibility without affecting card height -->
