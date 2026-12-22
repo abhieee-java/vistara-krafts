@@ -693,17 +693,26 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     if (pctReadout) pctReadout.textContent = `${val}%`;
   };
 
-  // Specimen Inspection Loupe on PDP
+  // Specimen Inspection Loupe on PDP (desktop fine-pointer only, lazy-loads CDN image on hover)
   function initSotdSpecimenLoupe() {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    if (window.matchMedia && !window.matchMedia('(pointer: fine)').matches) return;
     const stage = document.getElementById('pdp-specimen-stage');
     const loupe = document.getElementById('pdp-specimen-loupe');
     const inner = document.getElementById('pdp-loupe-inner');
+    const loupeImg = document.getElementById('pdp-loupe-img');
     if (!stage || !loupe || !inner) return;
     if (stage._sotdLoupeBound) return;
     stage._sotdLoupeBound = true;
 
+    const ensureLoupeSrc = () => {
+      if (loupeImg && loupeImg.dataset && loupeImg.dataset.src && loupeImg.getAttribute('src') !== loupeImg.dataset.src) {
+        loupeImg.setAttribute('src', loupeImg.dataset.src);
+      }
+    };
+
     stage.addEventListener('mouseenter', () => {
+      ensureLoupeSrc();
       loupe.classList.remove('hidden');
     });
     stage.addEventListener('mouseleave', () => {
@@ -1099,7 +1108,32 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
   }
 
   // Route Navigation
+  const _preloadedPdpUrls = new Set();
+  window.preloadProductPdpImages = function (productId) {
+    if (!productId || typeof Image === 'undefined') return;
+    try {
+      const prod = Store.getProductById(productId);
+      if (!prod) return;
+      const gallery = (Array.isArray(prod.gallery) && prod.gallery.length)
+        ? prod.gallery
+        : (Array.isArray(prod.images) && prod.images.length)
+        ? prod.images
+        : (prod.image ? [prod.image] : []);
+      gallery.slice(0, 2).forEach((rawUrl) => {
+        const url = optimizeProductImgUrl(rawUrl, 960);
+        if (!url || _preloadedPdpUrls.has(url)) return;
+        _preloadedPdpUrls.add(url);
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = url;
+      });
+    } catch (_e) {}
+  };
+
   window.navigateTo = function (route, param = null) {
+    if (route === 'product' && param) {
+      window.preloadProductPdpImages(param);
+    }
     const currentHash = window.location.hash || '#/';
     if (AppState.currentRoute === 'catalog' && route !== 'catalog') {
       captureCatalogHistoryPlace(route === 'product' ? param : null);
@@ -1738,7 +1772,7 @@ ${avgRating ? `
     return `
       <article id="product-card-${esc(p.id)}" class="catalog-card-fullbleed product-card-contain sotd-tilt sotd-reveal flex flex-col h-full overflow-hidden bg-transparent rounded-2xl relative group" data-product-id="${esc(p.id)}" data-price="${activePrice}" data-ratio="${esc(p.ratio)}">
         <!-- Section A: Full-Bleed Product Image (zero padding, border, or bottom gap) -->
-        <div class="catalog-card-media relative w-full aspect-square p-0 m-0 border-0 rounded-t-2xl rounded-b-none bg-surface-container-low overflow-hidden cursor-pointer" onclick="window.navigateTo('product', '${esc(p.id)}')">
+        <div class="catalog-card-media relative w-full aspect-square p-0 m-0 border-0 rounded-t-2xl rounded-b-none bg-surface-container-low overflow-hidden cursor-pointer" onpointerdown="window.preloadProductPdpImages('${esc(p.id)}')" onclick="window.navigateTo('product', '${esc(p.id)}')">
           <img src="${esc(optimizeProductImgUrl(p.image, 480))}" alt="${esc(p.name)}" width="400" height="400" class="w-full h-full object-cover block transition-transform duration-500 group-hover:scale-105" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
           <div class="absolute top-2 left-2 max-w-[calc(100%-2.75rem)] flex flex-col gap-0.5 pointer-events-none">
             <span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(p.badge)}</span>
@@ -2978,12 +3012,14 @@ ${avgRating ? `
               >
                 ${gallery.map((imgUrl, idx) => {
                   const isActiveSlide = idx === AppState.pdpGalleryIdx;
+                  const isAdjacentSlide = Math.abs(idx - AppState.pdpGalleryIdx) === 1;
+                  const optUrl = esc(optimizeProductImgUrl(imgUrl, 960));
                   return `
                   <div class="w-full h-full shrink-0 snap-center snap-always relative">
                     <img
                       ${isActiveSlide ? 'id="pdp-main-img"' : ''}
                       data-gallery-slide="${idx}"
-                      ${isActiveSlide ? `src="${esc(optimizeProductImgUrl(imgUrl, 960))}" fetchpriority="high"` : `data-src="${esc(optimizeProductImgUrl(imgUrl, 960))}"`}
+                      ${isActiveSlide ? `src="${optUrl}" fetchpriority="high"` : (isAdjacentSlide ? `src="${optUrl}" fetchpriority="low"` : `data-src="${optUrl}"`)}
                       alt="${esc(product.name)} — View ${idx + 1}"
                       width="640"
                       height="640"
@@ -2997,10 +3033,10 @@ ${avgRating ? `
                 }).join('')}
               </div>
               
-              <!-- Liquid Glass Specimen Inspection Loupe -->
+              <!-- Liquid Glass Specimen Inspection Loupe (desktop hover only, lazy-loaded via CDN proxy) -->
               <div id="pdp-specimen-loupe" class="sotd-specimen-loupe hidden">
                 <div id="pdp-loupe-inner" class="absolute w-[250%] h-[250%] max-w-none">
-                  <img id="pdp-loupe-img" src="${esc(activeImg)}" alt="Specimen Micro-Zoom" class="w-full h-full object-cover">
+                  <img id="pdp-loupe-img" data-src="${esc(optimizeProductImgUrl(activeImg, 960))}" alt="Specimen Micro-Zoom" class="w-full h-full object-cover" decoding="async">
                 </div>
                 <div class="absolute inset-0 border border-white/20 rounded-full flex items-center justify-center pointer-events-none">
                   <div class="w-full h-px bg-white/30"></div>
@@ -8843,7 +8879,13 @@ function renderWishlistItemCard(p) {
     const loupeImg = document.getElementById('pdp-loupe-img');
     const slideImgs = document.querySelectorAll('#pdp-gallery-track [data-gallery-slide]');
 
-    if (loupeImg && newImgUrl) loupeImg.src = newImgUrl;
+    if (loupeImg && newImgUrl) {
+      const optLoupeUrl = optimizeProductImgUrl(newImgUrl, 960);
+      loupeImg.dataset.src = optLoupeUrl;
+      if (loupeImg.getAttribute('src')) {
+        loupeImg.setAttribute('src', optLoupeUrl);
+      }
+    }
     if (slideImgs && slideImgs.length) {
       slideImgs.forEach((imgEl, sIdx) => {
         if (Math.abs(sIdx - clampedIdx) <= 1) {
@@ -8872,23 +8914,57 @@ function renderWishlistItemCard(p) {
     }
   }
 
+  let pdpGalleryRafId = null;
+  let pdpGalleryLastIdx = -1;
+
+  function updatePdpCarouselDotsDom(activeIdx, total) {
+    const dotsTrack = document.getElementById('pdp-carousel-dots-track');
+    if (!dotsTrack || total <= 1) return;
+    const { start } = computePdpDotState(activeIdx, activeIdx, total);
+    dotsTrack.style.transform = `translateX(${-(start * PDP_DOT_STEP)}px)`;
+    const dots = dotsTrack.querySelectorAll('.pdp-carousel-dot');
+    for (let dotIdx = 0; dotIdx < dots.length; dotIdx++) {
+      const { state } = computePdpDotState(dotIdx, activeIdx, total);
+      const dotEl = dots[dotIdx];
+      if (dotEl.getAttribute('data-state') !== state) {
+        dotEl.setAttribute('data-state', state);
+      }
+      const sel = dotIdx === activeIdx ? 'true' : 'false';
+      if (dotEl.getAttribute('aria-selected') !== sel) {
+        dotEl.setAttribute('aria-selected', sel);
+      }
+    }
+  }
+
   window.handlePdpGalleryScroll = function (trackEl) {
     if (!trackEl || isProgrammaticGalleryScroll) return;
-    if (pdpGalleryScrollTimer) clearTimeout(pdpGalleryScrollTimer);
-    pdpGalleryScrollTimer = setTimeout(() => {
+    if (pdpGalleryRafId !== null) return;
+    pdpGalleryRafId = requestAnimationFrame(() => {
+      pdpGalleryRafId = null;
       const w = trackEl.clientWidth || 1;
-      const idx = Math.round(trackEl.scrollLeft / w);
-      const prod = Store.getProductById(AppState.currentProductId);
-      if (!prod) return;
-      const gallery = (Array.isArray(prod.gallery) && prod.gallery.length)
-        ? prod.gallery
-        : (Array.isArray(prod.images) && prod.images.length)
-        ? prod.images
-        : (prod.image ? [prod.image] : []);
-      if (idx !== AppState.pdpGalleryIdx && idx >= 0 && idx < gallery.length) {
-        syncPdpGalleryIndicators(idx, gallery, true);
-      }
-    }, 60);
+      const total = trackEl.children ? trackEl.children.length : 0;
+      if (total <= 1) return;
+      const idx = Math.max(0, Math.min(total - 1, Math.round(trackEl.scrollLeft / w)));
+      if (idx === pdpGalleryLastIdx && idx === AppState.pdpGalleryIdx) return;
+      pdpGalleryLastIdx = idx;
+      // Update dot indicator immediately on the current animation frame (zero 60ms debounce lag)
+      updatePdpCarouselDotsDom(idx, total);
+      AppState.pdpGalleryIdx = idx;
+
+      if (pdpGalleryScrollTimer) clearTimeout(pdpGalleryScrollTimer);
+      pdpGalleryScrollTimer = setTimeout(() => {
+        const prod = Store.getProductById(AppState.currentProductId);
+        if (!prod) return;
+        const gallery = (Array.isArray(prod.gallery) && prod.gallery.length)
+          ? prod.gallery
+          : (Array.isArray(prod.images) && prod.images.length)
+          ? prod.images
+          : (prod.image ? [prod.image] : []);
+        if (idx >= 0 && idx < gallery.length) {
+          syncPdpGalleryIndicators(idx, gallery, true);
+        }
+      }, 80);
+    });
   };
 
   window.selectPdpGallery = function (idx) {
