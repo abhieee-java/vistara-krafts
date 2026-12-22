@@ -8512,12 +8512,26 @@ function renderWishlistItemCard(p) {
     if (dropdown) dropdown.classList.add('hidden');
   };
 
-  // Header Search Icon Drawer Controller (Left of Wishlist button)
+  // Header Search Icon Drawer Controller (Curtain Clip Reveal, Left of Wishlist button)
+  let _searchDrawerCloseTimer = null;
+  let _searchDrawerSettleTimer = null;
+
+  function _clearSearchDrawerTimers() {
+    if (_searchDrawerCloseTimer) {
+      clearTimeout(_searchDrawerCloseTimer);
+      _searchDrawerCloseTimer = null;
+    }
+    if (_searchDrawerSettleTimer) {
+      clearTimeout(_searchDrawerSettleTimer);
+      _searchDrawerSettleTimer = null;
+    }
+  }
+
   window.toggleHeaderSearch = function () {
     const drawer = document.getElementById('header-search-bar-drawer');
     if (!drawer) return;
-    const isHidden = drawer.classList.contains('hidden');
-    if (isHidden) {
+    const isClosed = drawer.classList.contains('hidden') || !drawer.classList.contains('is-open');
+    if (isClosed) {
       window.openHeaderSearch();
     } else {
       window.closeHeaderSearch();
@@ -8527,27 +8541,64 @@ function renderWishlistItemCard(p) {
   window.openHeaderSearch = function () {
     const drawer = document.getElementById('header-search-bar-drawer');
     if (!drawer) return;
-    drawer.classList.remove('hidden');
+    _clearSearchDrawerTimers();
+    drawer.classList.remove('hidden', 'is-settled');
+    drawer.setAttribute('aria-hidden', 'false');
+
+    const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      drawer.classList.add('is-open', 'is-settled');
+    } else {
+      // Double-rAF guarantees the initial clipped frame paints before revealing
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          drawer.classList.add('is-open');
+        });
+      });
+      _searchDrawerSettleTimer = setTimeout(() => {
+        if (drawer.classList.contains('is-open')) {
+          drawer.classList.add('is-settled');
+        }
+      }, 340);
+    }
+
     const input = document.getElementById('home-product-search-input');
     if (input) {
       setTimeout(() => {
-        input.focus();
+        input.focus({ preventScroll: true });
         if (input.value.trim()) {
           window.handleHomeSearchInput(input.value);
         }
-      }, 60);
+      }, 80);
     }
   };
 
   window.closeHeaderSearch = function () {
     const drawer = document.getElementById('header-search-bar-drawer');
-    if (drawer) {
-      drawer.classList.add('hidden');
-    }
     const dropdown = document.getElementById('home-search-dropdown');
     if (dropdown) {
       dropdown.classList.add('hidden');
     }
+    if (!drawer || drawer.classList.contains('hidden')) return;
+    _clearSearchDrawerTimers();
+
+    const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    drawer.setAttribute('aria-hidden', 'true');
+    if (reducedMotion) {
+      drawer.classList.remove('is-open', 'is-settled');
+      drawer.classList.add('hidden');
+      return;
+    }
+
+    // Re-engage clip-path from settled state before animating closed
+    drawer.classList.remove('is-settled');
+    void drawer.offsetHeight;
+    drawer.classList.remove('is-open');
+    _searchDrawerCloseTimer = setTimeout(() => {
+      if (!drawer.classList.contains('is-open')) {
+        drawer.classList.add('hidden');
+      }
+    }, 330);
   };
 
   window.clearHomeSearch = function () {
