@@ -2962,24 +2962,8 @@ ${avgRating ? `
 
     return `
       <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto pb-[calc(10.75rem+env(safe-area-inset-bottom,0px))] lg:pb-24">
-        <!-- PDP Back & Status Navigation -->
-        <nav aria-label="Product navigation" class="px-4 sm:px-8 py-2.5 bg-white border-b border-[#e4e0d8] flex items-center justify-between gap-3 text-xs text-on-surface-variant flex-wrap">
-          <div class="flex items-center gap-2 min-w-0">
-            <button type="button" onclick="window.handleBackButton('catalog')" aria-label="Go back to previous page" class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-secondary min-h-[44px] px-3 rounded-lg bg-surface-container-low border border-[#e4e0d8] hover:bg-surface-container transition-colors cursor-pointer shrink-0">
-              <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_back</span>
-              <span>Back</span>
-            </button>
-          </div>
-          <div class="hidden sm:flex items-center gap-3 shrink-0">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/60 text-emerald-800 text-[11px] font-medium font-spec-numeral">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              Batch VK-26-C38 Lab Certified
-            </span>
-          </div>
-        </nav>
-
         <!-- Main 2-Column Desktop / Stacked Mobile PDP Layout -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 px-4 sm:px-8 pt-6 items-start">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 px-4 sm:px-8 pt-3 sm:pt-5 items-start">
           <!-- Left Column: Gallery (6 cols) -->
           <div class="lg:col-span-6 lg:col-start-1 flex flex-col gap-3">
             <div id="pdp-specimen-stage" class="relative w-full aspect-square rounded-2xl overflow-hidden bg-white border border-[#e4e0d8] shadow-sm group cursor-crosshair">
