@@ -3012,26 +3012,13 @@ ${avgRating ? `
               <div class="absolute top-3.5 left-3.5 flex flex-col gap-1.5 items-start">
                 ${product.badge ? `<span class="bg-secondary text-on-secondary px-3 py-1 rounded-full font-label-sm text-[11px] tracking-wider uppercase font-bold shadow-xs">${esc(product.badge)}</span>` : ''}
               </div>
-              ${gallery.length > 1 ? `
-                <div id="pdp-gallery-counter" class="absolute bottom-3 right-3 z-10 px-2.5 py-1 rounded-full bg-black/65 text-white font-spec-numeral text-[11px] font-semibold tracking-wide backdrop-blur-sm pointer-events-none">
-                  ${Math.min(AppState.pdpGalleryIdx + 1, gallery.length)} / ${gallery.length}
-                </div>
-              ` : ''}
+              ${gallery.length > 1 ? renderPdpCarouselDots(gallery, AppState.pdpGalleryIdx) : ''}
               <!-- Floating Wishlist Heart Button (Minimal Floating Heart SVG, Zero Circular Background) -->
               <button type="button" aria-label="Save to Wishlist" data-wishlist-btn="${esc(product.id)}" onclick="window.handleWishlistToggle(event, '${esc(product.id)}')" class="absolute top-3.5 right-3.5 z-10 min-w-[44px] min-h-[44px] p-2 bg-transparent border-0 flex items-center justify-center ${isFav ? 'text-[#9e3322]' : 'text-white'} hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Save to Wishlist">
                 <svg class="w-6 h-6 ${isFav ? 'fill-[#9e3322]' : 'fill-none'} filter drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] transition-colors" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
                 </svg>
               </button>
-            </div>
-
-            <!-- Horizontally Scrollable & Tappable Multi-Image Thumbnail Selector -->
-            <div id="pdp-thumbnails-list" class="flex flex-nowrap items-center gap-2.5 overflow-x-auto no-scrollbar snap-x scroll-smooth py-1 px-0.5" style="scrollbar-width: none; -ms-overflow-style: none;">
-              ${gallery.map((imgUrl, idx) => `
-                <button type="button" data-gallery-idx="${idx}" aria-label="View Gallery Angle ${idx + 1}" onclick="window.selectPdpGallery(${idx})" class="pdp-thumb-btn shrink-0 snap-start w-16 h-16 sm:w-20 sm:h-20 min-w-[64px] min-h-[64px] aspect-square rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${idx === AppState.pdpGalleryIdx ? 'border-primary ring-2 ring-primary/30 scale-[1.02]' : 'border-[#e4e0d8] opacity-75 hover:opacity-100'}">
-                  <img src="${esc(imgUrl)}" alt="Angle ${idx + 1}" class="w-full h-full object-cover select-none" draggable="false" loading="lazy" decoding="async">
-                </button>
-              `).join('')}
             </div>
           </div>
 
@@ -8807,12 +8794,53 @@ function renderWishlistItemCard(p) {
   let pdpGalleryScrollTimer = null;
   let isProgrammaticGalleryScroll = false;
 
-  function syncPdpGalleryIndicators(idx, gallery, scrollThumbIntoView = true) {
+  const PDP_DOT_MAX_VISIBLE = 5;
+  const PDP_DOT_SIZE = 6;
+  const PDP_DOT_GAP = 6;
+  const PDP_DOT_STEP = PDP_DOT_SIZE + PDP_DOT_GAP;
+
+  function computePdpDotState(idx, activeIdx, total) {
+    if (total <= PDP_DOT_MAX_VISIBLE) {
+      return { state: idx === activeIdx ? 'active' : 'normal', start: 0 };
+    }
+    const start = Math.max(0, Math.min(activeIdx - 2, total - PDP_DOT_MAX_VISIBLE));
+    const end = start + PDP_DOT_MAX_VISIBLE - 1;
+    if (idx < start || idx > end) return { state: 'hidden', start };
+    if (idx === activeIdx) return { state: 'active', start };
+    if ((idx === start && start > 0) || (idx === end && end < total - 1)) {
+      return { state: 'edge', start };
+    }
+    return { state: 'normal', start };
+  }
+
+  function renderPdpCarouselDots(gallery, activeIdx = 0) {
+    const total = Array.isArray(gallery) ? gallery.length : 0;
+    if (total <= 1) return '';
+    const clamped = Math.max(0, Math.min(activeIdx, total - 1));
+    const visibleCount = Math.min(total, PDP_DOT_MAX_VISIBLE);
+    const viewportWidth = visibleCount * PDP_DOT_SIZE + (visibleCount - 1) * PDP_DOT_GAP + 4;
+    const { start } = computePdpDotState(clamped, clamped, total);
+    const translateX = -(start * PDP_DOT_STEP);
+
+    return `
+      <div id="pdp-carousel-dots" class="pdp-carousel-dots" role="tablist" aria-label="Product images">
+        <div class="pdp-carousel-dots-viewport" style="width:${viewportWidth}px;padding:0 2px;">
+          <div id="pdp-carousel-dots-track" class="pdp-carousel-dots-track" style="transform:translateX(${translateX}px);">
+            ${gallery.map((_img, idx) => {
+              const { state } = computePdpDotState(idx, clamped, total);
+              return `<button type="button" role="tab" data-dot-idx="${idx}" data-state="${state}" aria-label="View image ${idx + 1} of ${total}" aria-selected="${idx === clamped ? 'true' : 'false'}" onclick="event.stopPropagation(); window.selectPdpGallery(${idx})" class="pdp-carousel-dot"></button>`;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function syncPdpGalleryIndicators(idx, gallery) {
     const clampedIdx = Math.max(0, Math.min(idx, Math.max(0, gallery.length - 1)));
     AppState.pdpGalleryIdx = clampedIdx;
     const newImgUrl = gallery[clampedIdx];
     const loupeImg = document.getElementById('pdp-loupe-img');
-    const thumbs = document.querySelectorAll('#pdp-thumbnails-list .pdp-thumb-btn');
     const slideImgs = document.querySelectorAll('#pdp-gallery-track [data-gallery-slide]');
 
     if (loupeImg && newImgUrl) loupeImg.src = newImgUrl;
@@ -8831,22 +8859,15 @@ function renderWishlistItemCard(p) {
         }
       });
     }
-    const counterEl = document.getElementById('pdp-gallery-counter');
-    if (counterEl && gallery.length > 1) {
-      counterEl.textContent = `${clampedIdx + 1} / ${gallery.length}`;
-    }
-    if (thumbs && thumbs.length) {
-      thumbs.forEach((btn, thumbIdx) => {
-        const isActive = thumbIdx === clampedIdx;
-        btn.classList.toggle('border-primary', isActive);
-        btn.classList.toggle('ring-2', isActive);
-        btn.classList.toggle('ring-primary/30', isActive);
-        btn.classList.toggle('scale-[1.02]', isActive);
-        btn.classList.toggle('border-[#e4e0d8]', !isActive);
-        btn.classList.toggle('opacity-75', !isActive);
-        if (isActive && scrollThumbIntoView && typeof btn.scrollIntoView === 'function') {
-          btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-        }
+    const total = gallery.length;
+    const dotsTrack = document.getElementById('pdp-carousel-dots-track');
+    if (dotsTrack && total > 1) {
+      const { start } = computePdpDotState(clampedIdx, clampedIdx, total);
+      dotsTrack.style.transform = `translateX(${-(start * PDP_DOT_STEP)}px)`;
+      dotsTrack.querySelectorAll('.pdp-carousel-dot').forEach((dotEl, dotIdx) => {
+        const { state } = computePdpDotState(dotIdx, clampedIdx, total);
+        dotEl.setAttribute('data-state', state);
+        dotEl.setAttribute('aria-selected', dotIdx === clampedIdx ? 'true' : 'false');
       });
     }
   }
