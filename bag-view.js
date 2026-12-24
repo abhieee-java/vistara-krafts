@@ -760,24 +760,34 @@
       icon: 'remove_shopping_cart'
     });
 
-    // 6. Silent Background Sync with Supabase (if table exists)
+    // 6. Silent Background Sync with Supabase (authenticated patrons only; skip if table does not exist)
     (async function syncCartDelete() {
       try {
+        if (window.__vkCartTableMissing) return;
+        const st = typeof getStore === 'function' ? getStore() : null;
+        if (!st || typeof st.isAuthenticated !== 'function' || !st.isAuthenticated()) return;
         if (window.VistaraSupabase && typeof window.VistaraSupabase.getClient === 'function') {
           const client = window.VistaraSupabase.getClient();
           if (client && typeof client.from === 'function') {
             const { error } = await client.from('cart').delete().eq('cart_item_id', targetId);
-            const isTableMissing = !error ||
-              error.code === 'PGRST205' ||
-              error.code === '42P01' ||
-              error.status === 404 ||
-              (error.message && (
-                error.message.includes('schema cache') ||
-                error.message.includes('Could not find') ||
-                error.message.includes('does not exist') ||
-                error.message.includes('relation')
-              ));
-            if (error && !isTableMissing) {
+            const isTableMissing = Boolean(
+              error && (
+                error.code === 'PGRST205' ||
+                error.code === '42P01' ||
+                error.status === 404 ||
+                (error.message && (
+                  error.message.includes('schema cache') ||
+                  error.message.includes('Could not find') ||
+                  error.message.includes('does not exist') ||
+                  error.message.includes('relation')
+                ))
+              )
+            );
+            if (isTableMissing) {
+              window.__vkCartTableMissing = true;
+              return;
+            }
+            if (error) {
               if (error.message && (error.message.includes('Failed to fetch') || error.message.includes('network') || error.message.includes('NetworkError'))) {
                 throw error;
               }

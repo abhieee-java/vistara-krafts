@@ -2011,7 +2011,7 @@ ${avgRating ? `
             ${categoryCircles.map(c => `
               <button type="button" onclick="window.navigateTo('${c.route}', ${c.param ? `'${c.param}'` : 'null'})" class="atelier-curation-item w-[84px] sm:w-[96px] lg:w-auto flex flex-col items-center gap-1.5 sm:gap-2 group cursor-pointer shrink-0 text-center snap-start">
                 <div class="atelier-curation-circle w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-[#e4e0d8] overflow-hidden p-0.5 bg-white shadow-2xs relative">
-                  <img src="${esc(c.image)}" alt="${esc(c.label)}" class="w-full h-full object-cover rounded-full group-hover:scale-110 transition-transform duration-500">
+                  <img src="${esc(optimizeProductImgUrl(c.image))}" alt="${esc(c.label)}" class="w-full h-full object-cover rounded-full group-hover:scale-110 transition-transform duration-500">
                 </div>
                 <div class="flex flex-col items-center w-full px-0.5">
                   <span class="text-[10.5px] sm:text-xs font-bold text-primary group-hover:text-secondary transition-colors text-center leading-tight whitespace-normal break-words w-full">${c.label}</span>
@@ -2027,7 +2027,7 @@ ${avgRating ? `
           <div id="atelier-hero-carousel-container" class="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-lg border border-[#e4e0d8] bg-[#0d0d12]">
             <div class="aspect-square sm:aspect-auto sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
               <div class="absolute inset-0 z-0">
-                <img src="${esc(Store.IMAGES.resin201)}" alt="Vistāra Krafts Clear Epoxy Resin and Silicone Moulds" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
+                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.resin201))}" alt="Vistāra Krafts Clear Epoxy Resin and Silicone Moulds" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
                 <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
               </div>
               <div class="relative z-10 px-4 sm:px-10 lg:px-12 py-6 max-w-2xl flex flex-col items-start gap-2 sm:gap-3 text-white">
@@ -2164,7 +2164,7 @@ ${avgRating ? `
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
             <!-- Banner 1: Clear Epoxy Resin -->
             <div class="atelier-spotlight-tile group relative h-64 rounded-2xl overflow-hidden cursor-pointer shadow-sm border border-[#e4e0d8]" onclick="window.navigateTo('catalog', 'casting')">
-              <img src="${esc(Store.IMAGES.resin201)}" alt="Clear Epoxy Resin Kits" class="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700">
+              <img src="${esc(optimizeProductImgUrl(Store.IMAGES.resin201))}" alt="Clear Epoxy Resin Kits" class="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700">
               <div class="absolute inset-0 bg-gradient-to-t from-[#0d0d12] via-[#0d0d12]/50 to-transparent flex flex-col justify-end p-5 text-white">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-[#ffd79b]">From ₹599</span>
                 <h3 class="font-title-md text-lg font-bold text-white mt-0.5">Clear Epoxy Resin</h3>
@@ -2178,7 +2178,7 @@ ${avgRating ? `
 
             <!-- Banner 2: Silicone Art Moulds -->
             <div class="atelier-spotlight-tile group relative h-64 rounded-2xl overflow-hidden cursor-pointer shadow-sm border border-[#e4e0d8]" onclick="window.navigateTo('catalog', 'molds')">
-              <img src="${esc(Store.IMAGES.agateMold)}" alt="Silicone Moulds" class="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700">
+              <img src="${esc(optimizeProductImgUrl(Store.IMAGES.agateMold))}" alt="Silicone Moulds" class="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700">
               <div class="absolute inset-0 bg-gradient-to-t from-[#0d0d12] via-[#0d0d12]/50 to-transparent flex flex-col justify-end p-5 text-white">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-[#ffd79b]">From ₹249</span>
                 <h3 class="font-title-md text-lg font-bold text-white mt-0.5">Silicone Moulds</h3>
@@ -2192,7 +2192,7 @@ ${avgRating ? `
 
             <!-- Banner 3: Wedding Keepsake Preservation -->
             <div class="atelier-spotlight-tile group relative h-64 rounded-2xl overflow-hidden cursor-pointer shadow-sm border border-[#e4e0d8]" onclick="window.navigateTo('custom-studio')">
-              <img src="${esc(Store.IMAGES.floralCube)}" alt="Wedding Keepsakes" class="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700">
+              <img src="${esc(optimizeProductImgUrl(Store.IMAGES.floralCube))}" alt="Wedding Keepsakes" class="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700">
               <div class="absolute inset-0 bg-gradient-to-t from-[#0d0d12] via-[#0d0d12]/50 to-transparent flex flex-col justify-end p-5 text-white">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-[#ffd79b]">Made to Order</span>
                 <h3 class="font-title-md text-lg font-bold text-white mt-0.5">Wedding Flower Keepsakes</h3>
@@ -2206,7 +2206,7 @@ ${avgRating ? `
 
             <!-- Banner 4: Colours, Foils & Glitter -->
             <div class="atelier-spotlight-tile group relative h-64 rounded-2xl overflow-hidden cursor-pointer shadow-sm border border-[#e4e0d8]" onclick="window.navigateTo('catalog', 'pigments')">
-              <img src="${esc(Store.IMAGES.foilFlakes)}" alt="Colours and Foil" class="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700">
+              <img src="${esc(optimizeProductImgUrl(Store.IMAGES.foilFlakes))}" alt="Colours and Foil" class="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700">
               <div class="absolute inset-0 bg-gradient-to-t from-[#0d0d12] via-[#0d0d12]/50 to-transparent flex flex-col justify-end p-5 text-white">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-[#ffd79b]">From ₹149</span>
                 <h3 class="font-title-md text-lg font-bold text-white mt-0.5">Colours &amp; Gold Foil</h3>
@@ -2299,13 +2299,13 @@ ${avgRating ? `
 
             <div class="sotd-dehydration-slider relative w-full aspect-[4/3] sm:aspect-[16/7] rounded-2xl overflow-hidden border border-[#b08d57]/40 shadow-md select-none" data-split="50">
               <div class="absolute inset-0 w-full h-full bg-primary">
-                <img src="${esc(Store.IMAGES.floralCube)}" alt="After: Preserved 50mm Clear Resin Block" class="w-full h-full object-cover">
+                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.floralCube))}" alt="After: Preserved 50mm Clear Resin Block" class="w-full h-full object-cover">
                 <div class="absolute top-3 right-3 px-3 py-1 rounded-full bg-primary/90 backdrop-blur-md text-[#ffd79b] text-[11px] font-bold uppercase tracking-wider shadow-sm border border-white/15">
                   Day 21: Clear 50mm Resin Block
                 </div>
               </div>
               <div class="sotd-before-layer absolute inset-0 w-1/2 h-full bg-surface-container overflow-hidden border-r-2 border-white shadow-2xl">
-                <img src="${esc(Store.IMAGES.bridalVarmalaFresh)}" alt="Before: Fresh Wedding Varmala and Roses" class="w-full h-full object-cover">
+                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.bridalVarmalaFresh))}" alt="Before: Fresh Wedding Varmala and Roses" class="w-full h-full object-cover">
                 <div class="absolute top-3 left-3 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md text-white text-[11px] font-bold uppercase tracking-wider shadow-sm border border-white/15">
                   Day 01: Fresh Wedding Garland
                 </div>
@@ -2442,7 +2442,7 @@ ${avgRating ? `
       const recPriceLabel = recProd ? formatINR(recProd.price) : '₹400';
       return `
         <div class="flex items-center gap-3">
-          <img src="${esc(Store.IMAGES.magicSilicaGel || Store.IMAGES.floralCube)}" alt="Silica Gel Crystals" class="w-12 h-12 rounded-lg object-cover shrink-0">
+          <img src="${esc(optimizeProductImgUrl(Store.IMAGES.magicSilicaGel || Store.IMAGES.floralCube))}" alt="Silica Gel Crystals" class="w-12 h-12 rounded-lg object-cover shrink-0">
           <div>
             <span class="text-[10px] uppercase tracking-wider text-[#ffd79b] font-bold">98% Match for Bridal Keepsake Preparation</span>
             <p class="text-xs sm:text-sm font-bold text-white">Magic Flower Drying Silica Gel Crystals (1000g) (${recPriceLabel})</p>
@@ -2456,7 +2456,7 @@ ${avgRating ? `
     if (goal === 'decor') {
       return `
         <div class="flex items-center gap-3">
-          <img src="${esc(Store.IMAGES.agateMold || Store.IMAGES.oceanWave)}" alt="Agate Mold" class="w-12 h-12 rounded-lg object-cover shrink-0">
+          <img src="${esc(optimizeProductImgUrl(Store.IMAGES.agateMold || Store.IMAGES.oceanWave))}" alt="Agate Mold" class="w-12 h-12 rounded-lg object-cover shrink-0">
           <div>
             <span class="text-[10px] uppercase tracking-wider text-[#ffd79b] font-bold">Top Handcrafted Mold for Coasters</span>
             <p class="text-xs sm:text-sm font-bold text-white">Fluted Edge Agate Geode Coaster Silicone Mold (₹249)</p>
@@ -2469,7 +2469,7 @@ ${avgRating ? `
     }
     return `
       <div class="flex items-center gap-3">
-        <img src="${esc(Store.IMAGES.resin301 || Store.IMAGES.ultraclearMain)}" alt="Deep Pour 3:1" class="w-12 h-12 rounded-lg object-cover shrink-0">
+        <img src="${esc(optimizeProductImgUrl(Store.IMAGES.resin301 || Store.IMAGES.ultraclearMain))}" alt="Deep Pour 3:1" class="w-12 h-12 rounded-lg object-cover shrink-0">
         <div>
           <span class="text-[10px] uppercase tracking-wider text-[#ffd79b] font-bold">#1 Bestseller Formulation</span>
           <p class="text-xs sm:text-sm font-bold text-white">3:1 Deep Pour &amp; Casting Epoxy Resin System (₹649)</p>
@@ -2997,7 +2997,7 @@ ${avgRating ? `
     return `
       <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto pb-[calc(10.75rem+env(safe-area-inset-bottom,0px))] lg:pb-24">
         <!-- Main 2-Column Desktop / Stacked Mobile PDP Layout -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 px-4 sm:px-8 pt-3 sm:pt-5 items-start">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-0 lg:gap-8 px-4 sm:px-8 pt-3 sm:pt-5 items-start">
           <!-- Left Column: Gallery (6 cols) -->
           <div class="lg:col-span-6 lg:col-start-1 flex flex-col gap-3">
             <div id="pdp-specimen-stage" class="relative w-full aspect-square rounded-2xl overflow-hidden bg-white border border-[#e4e0d8] shadow-sm group cursor-crosshair">
@@ -3059,42 +3059,44 @@ ${avgRating ? `
           </div>
 
           <!-- Right Column: Specs, Variants & Conversion Controls (6 cols) -->
-          <div class="lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:row-span-2 flex flex-col gap-5">
-            <!-- Product Identity & Social Proof Header (Amazon / Flipkart Style) -->
-            <div class="flex flex-col gap-1.5">
-              <span class="font-label-sm text-secondary uppercase tracking-widest text-[11px] font-bold">Vistāra Krafts</span>
-              <h1 class="font-headline-lg text-2xl sm:text-3xl lg:text-4xl text-primary font-bold tracking-tight">${esc(product.name)}</h1>
-              ${product.subtitle ? `<p class="text-xs sm:text-sm text-on-surface-variant">${esc(product.subtitle)}</p>` : ''}
+          <div class="lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:row-span-2 mt-3 md:mt-0 flex flex-col gap-5">
+            <div>
+              <!-- Product Identity & Social Proof Header (Amazon / Flipkart Style) -->
+              <div class="flex flex-col">
+                <span class="font-label-sm text-secondary uppercase text-[11px] md:text-[12px] font-semibold tracking-[0.12em] leading-tight mb-1">Vistāra Krafts</span>
+                <h1 class="font-headline-lg text-[20px] md:text-[28px] leading-[1.22] md:leading-[1.2] tracking-[-0.01em] mb-1 md:mb-2 text-primary font-bold">${esc(product.name)}</h1>
+                ${product.subtitle ? `<p class="text-[13px] md:text-[15px] leading-[1.35] md:leading-[1.45] line-clamp-2 md:line-clamp-none mb-2 text-on-surface-variant">${esc(product.subtitle)}</p>` : ''}
 
-              <!-- Compact Rating & Stock Line -->
-              <div class="flex items-center gap-2 pt-1 flex-wrap">
-                ${avgRating ? `
-                  <span class="inline-flex items-center gap-1 bg-[#266b4e] text-white text-xs font-bold px-2 py-0.5 rounded shadow-2xs">
-                    ${avgRating} ★
+                <!-- Compact Rating & Stock Line -->
+                <div class="flex items-center gap-2 flex-wrap">
+                  ${avgRating ? `
+                    <span class="inline-flex items-center gap-1 bg-[#266b4e] text-white text-xs font-bold px-2 py-0.5 rounded shadow-2xs leading-none">
+                      ${avgRating} ★
+                    </span>
+                    <button type="button" onclick="window.scrollToSection('pdp-reviews')" class="text-xs text-[#1a56db] hover:underline cursor-pointer font-medium leading-none">
+                      ${reviewsCount} ${reviewsCount === 1 ? 'rating' : 'ratings'}
+                    </button>
+                    <span class="text-outline/30 leading-none">•</span>
+                  ` : ''}
+                  <span class="text-xs font-medium leading-none text-[#266b4e] inline-flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#266b4e] inline-block animate-pulse"></span> In Stock
                   </span>
-                  <button type="button" onclick="window.scrollToSection('pdp-reviews')" class="text-xs text-[#1a56db] hover:underline cursor-pointer font-medium">
-                    ${reviewsCount} ${reviewsCount === 1 ? 'rating' : 'ratings'}
-                  </button>
-                  <span class="text-outline/30">•</span>
-                ` : ''}
-                <span class="text-xs text-[#266b4e] font-semibold inline-flex items-center gap-1">
-                  <span class="w-1.5 h-1.5 rounded-full bg-[#266b4e] inline-block animate-pulse"></span> In Stock
-                </span>
-                ${product.category === 'keepsakes' ? `
-                  <span class="text-outline/30">•</span>
-                  <span class="text-xs text-secondary font-medium">Handcrafted Keepsake</span>
-                ` : ''}
+                  ${product.category === 'keepsakes' ? `
+                    <span class="text-outline/30 leading-none">•</span>
+                    <span class="text-xs text-secondary font-medium leading-none">Handcrafted Keepsake</span>
+                  ` : ''}
+                </div>
               </div>
-            </div>
 
-            <!-- Main Dynamic Price Section (Clean Amazon/Flipkart Hierarchy) -->
-            <div class="py-2.5 border-y border-[#e4e0d8] flex flex-col gap-1">
-              <div class="flex items-baseline gap-2.5 flex-wrap">
-                ${discountPct > 0 ? `<span id="pdp-display-discount" class="font-spec-numeral text-sm sm:text-base font-bold text-[#9e3322]">${discountPct}% off</span>` : ''}
-                <span id="pdp-display-price" class="font-spec-numeral text-3xl sm:text-4xl text-primary font-bold tracking-tight">${formatINR(currentPrice)}</span>
-                <span id="pdp-display-regular" class="font-spec-numeral text-sm line-through text-outline">M.R.P.: ${formatINR(regularPrice)}</span>
+              <!-- Main Dynamic Price Section (Clean Amazon/Flipkart Hierarchy) -->
+              <div class="my-2 md:my-4 py-2 border-y border-[#e4e0d8] flex flex-col">
+                <div class="flex items-baseline flex-wrap gap-2 tabular-nums">
+                  ${discountPct > 0 ? `<span id="pdp-display-discount" class="font-spec-numeral text-[15px] md:text-base font-semibold text-[#9e3322]">${discountPct}% off</span>` : ''}
+                  <span id="pdp-display-price" class="font-spec-numeral text-2xl md:text-[28px] font-bold leading-none text-primary">${formatINR(currentPrice)}</span>
+                  <span id="pdp-display-regular" class="font-spec-numeral text-[13px] md:text-sm line-through text-outline">M.R.P.: ${formatINR(regularPrice)}</span>
+                </div>
+                <p class="text-[11px] md:text-xs mt-1 leading-snug text-on-surface-variant">Inclusive of all taxes <span id="pdp-display-unit" class="text-outline font-medium">(${esc(activeVariant.unitPrice || product.unitPriceLabel || 'Standard Edition')})</span></p>
               </div>
-              <p class="text-xs text-on-surface-variant">Inclusive of all taxes <span id="pdp-display-unit" class="text-outline font-medium">(${esc(activeVariant.unitPrice || product.unitPriceLabel || 'Standard Edition')})</span></p>
             </div>
 
             ${hasVarieties ? `
@@ -3275,19 +3277,19 @@ ${avgRating ? `
             </div>
             <div class="flex items-center justify-between gap-2 py-1 overflow-x-auto no-scrollbar">
               <div class="flex flex-col items-center text-center w-24 shrink-0">
-                <img src="${esc(Store.IMAGES.ultraclearMain)}" alt="UltraClear 3:1" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
+                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.ultraclearMain))}" alt="UltraClear 3:1" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
                 <span class="text-[11px] font-semibold text-primary mt-1 truncate w-full">UltraClear 3:1</span>
                 <span class="font-spec-numeral text-xs text-secondary font-bold">₹1,299</span>
               </div>
               <span class="material-symbols-outlined text-secondary" aria-hidden="true">add</span>
               <div class="flex flex-col items-center text-center w-24 shrink-0">
-                <img src="${esc(Store.IMAGES.agateMold)}" alt="Agate Mold" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
+                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.agateMold))}" alt="Agate Mold" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
                 <span class="text-[11px] font-semibold text-primary mt-1 truncate w-full">Agate Mold</span>
                 <span class="font-spec-numeral text-xs text-secondary font-bold">₹449</span>
               </div>
               <span class="material-symbols-outlined text-secondary" aria-hidden="true">add</span>
               <div class="flex flex-col items-center text-center w-24 shrink-0">
-                <img src="${esc(Store.IMAGES.foilFlakes)}" alt="Foil Flakes" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
+                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.foilFlakes))}" alt="Foil Flakes" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
                 <span class="text-[11px] font-semibold text-primary mt-1 truncate w-full">Foil Flakes</span>
                 <span class="font-spec-numeral text-xs text-secondary font-bold">₹899</span>
               </div>
@@ -3472,7 +3474,7 @@ ${avgRating ? `
           <!-- Left: Product Context (Desktop >=1024px only, preserved identically) -->
           <div class="vk-pdp-desktop-context items-center gap-3 min-w-0 flex-1">
             ${activeImg ? `
-              <img src="${esc(activeImg)}" alt="${esc(product.name)}" class="w-11 h-11 rounded-xl object-cover border border-[#e4e0d8] bg-surface-container shrink-0" loading="lazy">
+              <img src="${esc(optimizeProductImgUrl(activeImg))}" alt="${esc(product.name)}" class="w-11 h-11 rounded-xl object-cover border border-[#e4e0d8] bg-surface-container shrink-0" loading="lazy">
             ` : ''}
             <div class="flex flex-col min-w-0">
               <span class="text-xs text-primary font-bold truncate max-w-xs md:max-w-sm">
@@ -5082,7 +5084,7 @@ function renderWishlistItemCard(p) {
           <!-- Thumbnail & Media Overlay (Refined Aspect 4:3) -->
           <div class="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-[#faf8f5] border border-[#f0ece4] mb-2.5">
             <img 
-              src="${esc(p.image)}" 
+              src="${esc(optimizeProductImgUrl(p.image))}" 
               alt="${esc(p.name)}" 
               onclick="window.navigateTo('product', '${esc(p.id)}')" 
               class="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform duration-500 ease-out" 
@@ -8480,7 +8482,7 @@ function renderWishlistItemCard(p) {
       <div class="divide-y divide-[#e4e0d8]/60 bg-white">
         ${matches.map(p => `
           <div onclick="window.navigateTo('product', '${esc(p.id)}'); window.closeHomeSearchDropdown(); if (typeof window.closeHeaderSearch === 'function') window.closeHeaderSearch();" class="search-result-item p-2.5 sm:p-3 bg-white hover:bg-[#faf8f5] transition-colors flex items-center gap-3 cursor-pointer group">
-            <img src="${esc(p.image)}" alt="${esc(p.name)}" class="w-12 h-12 rounded-xl object-cover bg-[#f3f0e8] shrink-0 border border-[#e4e0d8] group-hover:scale-105 transition-transform" />
+            <img src="${esc(optimizeProductImgUrl(p.image))}" alt="${esc(p.name)}" class="w-12 h-12 rounded-xl object-cover bg-[#f3f0e8] shrink-0 border border-[#e4e0d8] group-hover:scale-105 transition-transform" />
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-xs font-bold text-primary group-hover:text-secondary transition-colors line-clamp-1">${esc(p.name)}</span>
