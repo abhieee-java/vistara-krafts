@@ -2644,7 +2644,16 @@
       const isCustomPreservation = Boolean(
         row.is_custom_preservation ||
         row.isCustomPreservation ||
-        (Array.isArray(row.items) && row.items.some(it => it.sku === 'RAM-CUSTOM-KEEP' || it.isCustomPreservation || it.customDetails))
+        row.custom_studio_request_id ||
+        row.studioRequestId ||
+        (Array.isArray(row.items) && row.items.some(it =>
+          it.sku === 'RAM-CUSTOM-KEEP' ||
+          String(it.sku || '').startsWith('CS-') ||
+          it.isCustomPreservation ||
+          it.isCustomOrderPiece ||
+          it.customDetails ||
+          (Array.isArray(it.personalization) && it.personalization.length > 0)
+        ))
       );
       const customDetails = row.custom_details || row.customDetails || (Array.isArray(row.items) ? (row.items.find(it => it.customDetails)?.customDetails || null) : null);
       const preservationStage = row.preservation_stage || row.preservationStage || (isCustomPreservation ? 'Floral Awaiting Pickup' : undefined);
@@ -2700,6 +2709,7 @@
         status: (row.status && !['new','pending','processing','curing','packed','shipped','delivered','cancelled','refunded'].includes(String(row.status).toLowerCase())) ? row.status : (isCustomPreservation && preservationStage ? `Floral Preservation: ${preservationStage}` : statusText),
         orderStatus: ordStatus,
         isCustomPreservation,
+        studioRequestId: row.custom_studio_request_id || row.studioRequestId || '',
         preservationStage,
         customDetails,
         stageIndex: isCustomPreservation ? customStageIdx : stageIdx,
@@ -2707,6 +2717,7 @@
           ? customStages
           : ['Order Confirmed', 'Flowers / Materials Prepped', 'Silica & Vacuum Degassing', 'Deep Optical Cast Pour', 'Diamond Polish & Dispatch'],
         items: Array.isArray(row.items) ? row.items.map(it => ({
+          productId: it.productId || it.product_id || it.id || '',
           name: it.productName || it.name,
           productName: it.productName || it.name,
           qty: it.quantity || it.qty || 1,
@@ -2719,6 +2730,8 @@
           sku: it.sku || '',
           image: it.image || '',
           isCustomPreservation: Boolean(it.isCustomPreservation || it.sku === 'RAM-CUSTOM-KEEP'),
+          isCustomOrderPiece: Boolean(it.isCustomOrderPiece || String(it.sku || '').startsWith('CS-')),
+          personalization: Array.isArray(it.personalization) ? it.personalization : null,
           customDetails: it.customDetails || null
         })) : [],
         courier: courierName,

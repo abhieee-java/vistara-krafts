@@ -12825,15 +12825,22 @@ function renderWishlistItemCard(p) {
     const ord = Store.getOrders().find(o => String(o.orderId || o.orderNumber || o.id || '').replace(/^#/, '').trim() === cleanId);
     if (!ord) return;
     const ordItems = Array.isArray(ord.items) ? ord.items : [];
-    const catalog = Store.getProducts() || [];
+    const regularCatalog = Store.getProducts() || [];
+    const customCatalog = (typeof Store.getCustomOrderProducts === 'function' ? Store.getCustomOrderProducts() : []) || [];
+    const catalog = [...customCatalog, ...regularCatalog];
 
     const findCatalogMatch = (it) => {
       if (!it) return null;
       const pid = it.productId || it.product_id || it.id;
-      const itemName = it.name || it.productName || it.shortName;
+      const sku = String(it.sku || '').trim();
+      const itemName = String(it.name || it.productName || it.shortName || '').trim().toLowerCase();
       return catalog.find(p =>
         (pid && p.id === pid) ||
-        (itemName && (p.name === itemName || p.shortName === itemName))
+        (sku && p.sku && p.sku === sku) ||
+        (itemName && (
+          String(p.name || '').trim().toLowerCase() === itemName ||
+          String(p.shortName || '').trim().toLowerCase() === itemName
+        ))
       ) || null;
     };
 
@@ -12845,6 +12852,10 @@ function renderWishlistItemCard(p) {
       matchedPairs.some(({ item, match }) =>
         Boolean(
           item?.isCustomOrderPiece ||
+          item?.isCustomPreservation ||
+          item?.customDetails ||
+          String(item?.sku || '').startsWith('CS-') ||
+          item?.sku === 'RAM-CUSTOM-KEEP' ||
           (Array.isArray(item?.personalization) && item.personalization.length > 0) ||
           match?.isCustomOrderPiece
         )
