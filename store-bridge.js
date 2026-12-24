@@ -4051,7 +4051,7 @@
             name: row.name,
             shortName: row.short_name || row.name,
             subtitle: row.subtitle || '',
-            brand: row.brand || 'Vistāra Krafts',
+            brand: typeof row.brand === 'string' ? row.brand.trim() : '',
             category: row.category || 'resin',
             subCategory: row.subcategory || 'atelier',
             badge: row.badge || '',
