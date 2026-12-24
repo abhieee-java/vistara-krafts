@@ -398,11 +398,6 @@ function CheckoutSheetHost() {
             placeholder="10-digit mobile number"
             className="flex-1 min-w-0 h-full px-3 py-1.5 bg-transparent font-spec-numeral text-[16px] text-gray-900 placeholder:text-gray-400 placeholder:text-[16px] outline-none box-border leading-normal"
           />
-          {phone.length > 0 && phone.length < 10 && (
-            <span className="pr-3 text-[11px] font-spec-numeral text-gray-400 select-none shrink-0">
-              {phone.length}/10
-            </span>
-          )}
         </div>
         <p id="chk-phone-err" className="hidden text-xs text-[#9e3322] font-semibold" role="alert" />
       </div>

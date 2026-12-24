@@ -203,13 +203,18 @@ input::-ms-reveal,
 /* Accessible 2px Focus Ring with Offset (Brand Antique Brass) */
 a:focus-visible,
 button:focus-visible,
-input:not(.ui-otp__input):focus-visible,
-select:focus-visible,
-textarea:focus-visible,
 summary:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--accent-10-brass) !important;
   outline-offset: 2px !important;
+}
+
+/* Form controls use their own clean border/ring focus styles (no forced outer offset box) */
+input:not(.ui-otp__input):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 0;
 }
 
 /* Prevent iOS Safari Auto-Zoom on Mobile Inputs (< 640px requires >= 16px) */
