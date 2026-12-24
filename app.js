@@ -12821,12 +12821,92 @@ function renderWishlistItemCard(p) {
   };
 
   window.handleReorder = function (orderId) {
-    const ord = Store.getOrders().find(o => o.orderId === orderId);
-    if (!ord || !ord.items) return;
-    const catalog = Store.getProducts();
-    ord.items.forEach(it => {
-      const match = catalog.find(p => p.id === it.productId || p.name === it.name || p.shortName === it.name) || catalog[0];
-      if (match) {
+    const cleanId = String(orderId || '').replace(/^#/, '').trim();
+    const ord = Store.getOrders().find(o => String(o.orderId || o.orderNumber || o.id || '').replace(/^#/, '').trim() === cleanId);
+    if (!ord) return;
+    const ordItems = Array.isArray(ord.items) ? ord.items : [];
+    const catalog = Store.getProducts() || [];
+
+    const findCatalogMatch = (it) => {
+      if (!it) return null;
+      const pid = it.productId || it.product_id || it.id;
+      const itemName = it.name || it.productName || it.shortName;
+      return catalog.find(p =>
+        (pid && p.id === pid) ||
+        (itemName && (p.name === itemName || p.shortName === itemName))
+      ) || null;
+    };
+
+    const matchedPairs = ordItems.map(it => ({ item: it, match: findCatalogMatch(it) }));
+    const isCustomOrder = Boolean(
+      ord.isCustom ||
+      ord.isCustomPreservation ||
+      ord.studioRequestId ||
+      matchedPairs.some(({ item, match }) =>
+        Boolean(
+          item?.isCustomOrderPiece ||
+          (Array.isArray(item?.personalization) && item.personalization.length > 0) ||
+          match?.isCustomOrderPiece
+        )
+      )
+    );
+
+    if (isCustomOrder) {
+      const customPair = matchedPairs.find(({ match }) => match && match.isCustomOrderPiece);
+      if (customPair && customPair.match) {
+        const it = customPair.item || {};
+        const match = customPair.match;
+        const pendingItem = {
+          productId: match.id,
+          sku: match.sku,
+          name: match.name,
+          variantLabel: it.variantLabel || (match.variants && match.variants[0] ? match.variants[0].label : 'Standard Edition'),
+          color: it.color,
+          shape: it.shape,
+          size: it.size,
+          price: it.price || match.price,
+          regularPrice: match.regularPrice,
+          qty: it.qty || it.quantity || 1,
+          image: match.image,
+          isCustomOrderPiece: true
+        };
+        const enabledFields = Array.isArray(match.specFields) ? match.specFields : [];
+        if (window.navigateTo) {
+          window.navigateTo('product', match.id);
+        }
+        if (enabledFields.length > 0) {
+          // Always start fresh so the customer provides required photo upload / details for the new order
+          AppState.customOrderDrafts[match.id] = {};
+          persistCustomOrderDrafts();
+          setTimeout(() => {
+            if (typeof window.openCustomOrderModal === 'function') {
+              window.openCustomOrderModal(match, pendingItem);
+            }
+          }, 80);
+          window.showToast('Personalise your order', 'Please upload your photo and details to reorder this custom piece.');
+          return;
+        }
+        pendingItem.personalization = [];
+        AppState.checkoutMode = 'buy_now';
+        AppState.buyNowItem = pendingItem;
+        setTimeout(() => {
+          if (typeof window.openCheckoutModal === 'function') {
+            window.openCheckoutModal({ mode: 'buy_now', item: pendingItem });
+          }
+        }, 80);
+        return;
+      }
+
+      // Bespoke Custom Studio commission with no catalog piece match
+      window.navigateTo('custom-studio');
+      window.showToast('Personalise your order', 'Upload your photos and details to place a new custom order.');
+      return;
+    }
+
+    if (ordItems.length === 0) return;
+    ordItems.forEach(it => {
+      const match = findCatalogMatch(it) || catalog[0];
+      if (match && !match.isCustomOrderPiece) {
         Store.addToCart({
           productId: match.id,
           sku: match.sku,
@@ -12837,13 +12917,13 @@ function renderWishlistItemCard(p) {
           size: it.size,
           price: it.price || match.price,
           regularPrice: match.regularPrice,
-          qty: it.qty || 1,
+          qty: it.qty || it.quantity || 1,
           image: match.image
         });
       }
     });
     updateGlobalBadges();
-    window.showToast('Items added', `Items from #${orderId} are back in your bag.`);
+    window.showToast('Items added', `Items from #${cleanId} are back in your bag.`);
     window.navigateTo('cart');
   };
 
