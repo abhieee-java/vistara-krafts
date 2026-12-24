@@ -44,7 +44,15 @@ export default async function handler(req, res) {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     const name = String(body.name || '').trim();
-    const phone = String(body.phone || '').trim();
+    const rawPhone = String(body.phone || '').trim();
+    const phone = rawPhone ? rawPhone.replace(/^\+91\s?/, '') : '';
+
+    if (phone && !/^[0-9]{10}$/.test(phone)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please enter a valid 10-digit Indian mobile number (digits only).'
+      });
+    }
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({

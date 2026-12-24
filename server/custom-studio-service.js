@@ -299,7 +299,8 @@ export class CustomStudioService {
   static async submitRequest(payload = {}, userJwt = '') {
     const requestType = payload.requestType === 'general' ? 'general' : 'piece';
     const customerName = sanitizeText(payload.customerName || payload.name, 80);
-    const phone = String(payload.phone || '').replace(/\D/g, '').slice(-10);
+    const rawPhoneInput = String(payload.phone ?? '').trim();
+    const phone = rawPhoneInput.replace(/^\+91\s?/, '');
     const customerEmail = sanitizeText(payload.customerEmail || payload.email || '', 120).toLowerCase();
     const shippingAddress = sanitizeText(payload.shippingAddress || payload.address || '', 220);
     const pincode = String(payload.pincode || '').replace(/\D/g, '').slice(0, 6);
@@ -310,8 +311,8 @@ export class CustomStudioService {
     if (!customerName || customerName.length < 2) {
       throw new Error('Please enter your name (minimum 2 characters).');
     }
-    if (!phone || phone.length !== 10) {
-      throw new Error('Please enter a valid 10-digit Indian mobile number.');
+    if (!/^[0-9]{10}$/.test(phone)) {
+      throw new Error('Please enter a valid 10-digit Indian mobile number (digits only).');
     }
     if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
       throw new Error('Please enter a valid email address.');

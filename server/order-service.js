@@ -123,7 +123,8 @@ export class OrderService {
     // 1. Validate customer input and sanitize (OWASP XSS & buffer cap)
     const customerName = String(name || '').replace(/<[^>]*>?/gm, '').slice(0, 60).trim();
     const customerEmail = String(email || '').replace(/<[^>]*>?/gm, '').slice(0, 100).trim().toLowerCase();
-    const customerPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+    const rawPhoneInput = String(phone ?? '').trim();
+    const customerPhone = rawPhoneInput.replace(/^\+91\s?/, '');
     const rawAddress = String(address || '').replace(/<[^>]*>?/gm, '').slice(0, 200).trim();
     const customerCity = String(city || '').replace(/<[^>]*>?/gm, '').slice(0, 80).trim();
     const cleanPin = String(pincode || '').replace(/\D/g, '').slice(0, 6).trim();
@@ -133,8 +134,8 @@ export class OrderService {
       throw new Error('Please enter a valid recipient name (minimum 2 characters).');
     }
 
-    if (!customerPhone || customerPhone.length !== 10) {
-      throw new Error('Please enter a valid 10-digit Indian mobile number.');
+    if (!/^[0-9]{10}$/.test(customerPhone)) {
+      throw new Error('Please enter a valid 10-digit Indian mobile number (digits only).');
     }
 
     if (!rawAddress || rawAddress.length < 5) {

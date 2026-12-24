@@ -27,6 +27,13 @@ declare global {
   }
 }
 
+function sanitizeIndianPhone(raw: string): string {
+  let digits = String(raw || "").replace(/\D/g, "");
+  if (digits.length > 10 && digits.startsWith("91")) digits = digits.slice(2);
+  if (digits.length > 10 && digits.startsWith("0")) digits = digits.slice(1);
+  return digits.slice(0, 10);
+}
+
 function CheckoutSheetHost() {
   const [open, setOpen] = useState(false);
   const [meta, setMeta] = useState<CheckoutSheetOpenPayload>({
@@ -147,7 +154,7 @@ function CheckoutSheetHost() {
       }
       setMeta(payload);
       setName(payload.name || "");
-      setPhone(payload.phone || "");
+      setPhone(sanitizeIndianPhone(payload.phone || ""));
       setAddress(payload.address || "");
       setCity(payload.city || "");
       setPincode(payload.pincode || "");
@@ -365,22 +372,38 @@ function CheckoutSheetHost() {
         <label htmlFor="chk-phone" className="text-[14px] leading-[1.3] font-semibold text-gray-800 block">
           Mobile number
         </label>
-        <input
-          id="chk-phone"
-          type="tel"
-          required
-          autoComplete="shipping tel"
-          aria-describedby="chk-phone-err"
-          value={phone}
-          onChange={(e) => {
-            const v = e.target.value;
-            setPhone(v);
-            clearFieldError("chk-phone", "chk-phone-err");
-            persistDraft({ phone: v });
-          }}
-          placeholder="10-digit mobile number"
-          className="w-full min-h-[40px] h-[40px] px-3 py-1.5 rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-2 focus:ring-primary/25 font-spec-numeral text-[16px] text-gray-900 bg-white placeholder:text-gray-400 placeholder:text-[16px] transition-colors outline-none box-border leading-normal"
-        />
+        <div className="flex items-center w-full min-h-[40px] h-[40px] rounded-xl border border-[#d1d1d6] hover:border-gray-400 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25 bg-white overflow-hidden transition-colors box-border">
+          <span
+            aria-hidden="true"
+            className="px-3 h-full flex items-center bg-[#f5f3ee] border-r border-[#e5e2dc] text-[14px] font-semibold text-gray-700 font-spec-numeral select-none shrink-0"
+          >
+            +91
+          </span>
+          <input
+            id="chk-phone"
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            pattern="[0-9]{10}"
+            required
+            autoComplete="shipping tel-national"
+            aria-describedby="chk-phone-err"
+            value={phone}
+            onChange={(e) => {
+              const v = sanitizeIndianPhone(e.target.value);
+              setPhone(v);
+              clearFieldError("chk-phone", "chk-phone-err");
+              persistDraft({ phone: v });
+            }}
+            placeholder="10-digit mobile number"
+            className="flex-1 min-w-0 h-full px-3 py-1.5 bg-transparent font-spec-numeral text-[16px] text-gray-900 placeholder:text-gray-400 placeholder:text-[16px] outline-none box-border leading-normal"
+          />
+          {phone.length > 0 && phone.length < 10 && (
+            <span className="pr-3 text-[11px] font-spec-numeral text-gray-400 select-none shrink-0">
+              {phone.length}/10
+            </span>
+          )}
+        </div>
         <p id="chk-phone-err" className="hidden text-xs text-[#9e3322] font-semibold" role="alert" />
       </div>
 

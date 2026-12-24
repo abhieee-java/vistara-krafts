@@ -13376,13 +13376,14 @@ function renderWishlistItemCard(p) {
       clearCheckoutFieldError('chk-name', 'chk-name-err');
     }
 
-    const phoneClean = phone.replace(/[\s\-\+]/g, '');
-    const isPhoneValid = /^(91)?[6-9]\d{9}$/.test(phoneClean) || /^\d{10}$/.test(phoneClean);
+    const rawPhoneNormalized = phone.replace(/^\+91\s?/, '');
+    const isPhoneValid = /^[0-9]{10}$/.test(rawPhoneNormalized);
     if (!phone || !isPhoneValid) {
-      setCheckoutFieldError('chk-phone', 'chk-phone-err', 'Please enter a valid 10-digit mobile number');
+      setCheckoutFieldError('chk-phone', 'chk-phone-err', 'Please enter a valid 10-digit Indian mobile number');
       hasError = true;
       if (!firstInvalidEl) firstInvalidEl = document.getElementById('chk-phone');
     } else {
+      phone = rawPhoneNormalized;
       clearCheckoutFieldError('chk-phone', 'chk-phone-err');
     }
 
