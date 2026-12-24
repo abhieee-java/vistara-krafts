@@ -995,7 +995,10 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
             </div>
             <div>
               <label for="bar-prof-phone" class="text-[11.5px] font-semibold text-primary block mb-1">Mobile / WhatsApp *</label>
-              <input id="bar-prof-phone" type="tel" required value="${esc(curPhone)}" placeholder="+91 98765 43210" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 font-spec-numeral text-[13.5px] text-primary focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition box-border leading-normal">
+              <div style="height: 40px; min-height: 40px;" class="flex items-center w-full h-10 min-h-[40px] rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 overflow-hidden transition box-border">
+                <span class="px-2.5 h-full flex items-center text-[12.5px] font-semibold text-primary/80 border-r border-[#e4e0d8] bg-[#faf8f5] shrink-0 select-none">+91</span>
+                <input id="bar-prof-phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" required value="${esc(window.sanitizeIndianPhone(curPhone))}" placeholder="10-digit mobile number" oninput="this.value = window.sanitizeIndianPhone ? window.sanitizeIndianPhone(this.value) : this.value.replace(/\D/g,'').slice(0,10)" class="flex-1 min-w-0 h-full px-3 py-2 bg-transparent font-spec-numeral text-[13.5px] text-primary outline-none box-border leading-normal">
+              </div>
             </div>
             <div>
               <label for="bar-prof-email" class="text-[11.5px] font-semibold text-primary block mb-1">Email Address *</label>
@@ -1108,6 +1111,13 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
   }
 
   // Route Navigation
+  window.sanitizeIndianPhone = function (val) {
+    let digits = String(val || '').replace(/\D/g, '');
+    if (digits.length > 10 && digits.startsWith('91')) digits = digits.slice(2);
+    if (digits.length > 10 && digits.startsWith('0')) digits = digits.replace(/^0+/, '');
+    return digits.slice(0, 10);
+  };
+
   const _preloadedPdpUrls = new Set();
   window.preloadProductPdpImages = function (productId) {
     if (!productId || typeof Image === 'undefined') return;
@@ -4164,7 +4174,10 @@ ${avgRating ? `
                   </div>
                   <div>
                     <label for="studio-req-phone" class="block text-[11px] font-semibold text-primary mb-0.5">WhatsApp / Phone <span class="text-[#9e3322]">*</span></label>
-                    <input id="studio-req-phone" type="tel" inputmode="numeric" value="${esc(prefill.phone)}" placeholder="10-digit mobile" class="w-full h-9 px-2.5 rounded-lg bg-white border border-[#e4e0d8] text-xs text-primary focus:outline-none focus:border-primary">
+                    <div class="flex items-center w-full h-9 rounded-lg bg-white border border-[#e4e0d8] focus-within:border-primary overflow-hidden">
+                      <span class="px-2 h-full flex items-center text-[11px] font-semibold text-primary/80 border-r border-[#e4e0d8] bg-[#faf8f5] shrink-0 select-none">+91</span>
+                      <input id="studio-req-phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" value="${esc(window.sanitizeIndianPhone(prefill.phone))}" placeholder="10-digit mobile" oninput="this.value = window.sanitizeIndianPhone ? window.sanitizeIndianPhone(this.value) : this.value.replace(/\D/g,'').slice(0,10)" class="flex-1 min-w-0 h-full px-2 bg-transparent text-xs text-primary outline-none">
+                    </div>
                   </div>
                 </div>
 
@@ -6117,7 +6130,10 @@ function renderWishlistItemCard(p) {
                 <label for="acc-prof-phone" class="text-[11.5px] font-semibold text-gray-700 block">
                   Mobile Number <span class="text-[#9e3322]">*</span>
                 </label>
-                <input id="acc-prof-phone" type="tel" required value="${esc(activePhone)}" placeholder="+91 98765 43210" style="height: 38px; min-height: 38px;" class="w-full h-[38px] min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 font-spec-numeral text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
+                <div style="height: 38px; min-height: 38px;" class="flex items-center w-full h-[38px] min-h-[38px] rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 overflow-hidden transition-all box-border">
+                  <span class="px-2.5 h-full flex items-center text-[12.5px] font-semibold text-gray-700 border-r border-[#e4e0d8] bg-[#faf8f5] shrink-0 select-none">+91</span>
+                  <input id="acc-prof-phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" required value="${esc(window.sanitizeIndianPhone(activePhone))}" placeholder="10-digit mobile number" oninput="this.value = window.sanitizeIndianPhone ? window.sanitizeIndianPhone(this.value) : this.value.replace(/\D/g,'').slice(0,10)" class="flex-1 min-w-0 h-full px-3 py-1.5 bg-transparent font-spec-numeral text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] outline-none box-border leading-normal">
+                </div>
               </div>
             </div>
 
