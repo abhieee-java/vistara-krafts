@@ -6707,7 +6707,7 @@ function renderWishlistItemCard(p) {
 
     return `
       <div id="vk-order-confirmed-view" data-confirmed-order-id="${esc(displayId)}" class="${shouldAnimateEntry ? 'route-view-enter ' : ''}w-full max-w-md mx-auto px-4 sm:px-6 pt-2 pb-6 sm:pt-4 sm:pb-8 text-center flex flex-col items-center gap-3">
-        <img src="/order-confirmed-vk-v2.webp" alt="Vistāra Krafts mascot celebrating confirmed parcel" width="160" height="160" loading="eager" decoding="async" class="w-40 sm:w-44 aspect-square h-auto object-contain select-none ${shouldAnimateEntry ? 'vk-mascot-enter ' : ''}shrink-0" />
+        <img src="/order-confirmed-vk-v2.webp" alt="Vistāra Krafts mascot celebrating confirmed parcel" width="160" height="160" loading="eager" fetchpriority="high" decoding="sync" class="w-40 sm:w-44 aspect-square h-auto object-contain select-none ${shouldAnimateEntry ? 'vk-mascot-enter ' : ''}shrink-0" />
 
         <div class="space-y-1 max-w-sm">
           <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight">It's Official!</h1>
@@ -6755,7 +6755,7 @@ function renderWishlistItemCard(p) {
     const msg = String(overrideMsg || AppState.paymentFailureReason || 'Your payment could not be completed. No order was placed and your bag items remain saved.').trim();
     return `
       <div id="vk-payment-failed-view" class="route-view-enter w-full max-w-md mx-auto px-4 sm:px-6 pt-2 pb-6 sm:pt-4 sm:pb-8 text-center flex flex-col items-center gap-3">
-        <img src="/payment-failed-vk.webp" alt="Vistāra Krafts mascot showing a failed payment" width="160" height="176" loading="eager" decoding="async" class="w-40 sm:w-44 h-auto object-contain select-none vk-mascot-enter shrink-0" />
+        <img src="/payment-failed-vk.webp" alt="Vistāra Krafts mascot showing a failed payment" width="160" height="176" loading="eager" fetchpriority="high" decoding="sync" class="w-40 sm:w-44 h-auto object-contain select-none vk-mascot-enter shrink-0" />
         <div class="space-y-1 max-w-sm">
           <h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight">Payment Not Completed</h1>
           <p class="text-xs sm:text-sm text-on-surface-variant leading-snug pt-0.5">
@@ -13013,6 +13013,13 @@ function renderWishlistItemCard(p) {
                    (typeof window !== 'undefined' && (window.__VK_TEST_ENV__ || window.__VK_TEST_FIXTURES__));
     if (!isTest && Store && typeof Store.verifyCheckoutProducts === 'function') {
       Store.verifyCheckoutProducts().catch(() => {});
+    }
+    if (!isTest && typeof Image !== 'undefined' && !window.__vkPreloadedResultIllustrations) {
+      window.__vkPreloadedResultIllustrations = true;
+      ['/order-confirmed-vk-v2.webp', '/payment-failed-vk.webp'].forEach((src) => {
+        const img = new Image();
+        img.src = src;
+      });
     }
 
     const isStudioCheckout = (opts && opts.mode === 'custom_studio') || (AppState.checkoutMode === 'custom_studio' && Boolean(AppState.checkoutStudioRequest));
