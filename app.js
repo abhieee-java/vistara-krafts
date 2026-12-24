@@ -3065,7 +3065,7 @@ ${avgRating ? `
               <div class="flex flex-col">
                 <span class="font-label-sm text-secondary uppercase text-[11px] md:text-[12px] font-semibold tracking-[0.12em] leading-tight mb-1">Vistāra Krafts</span>
                 <h1 class="font-headline-lg text-[20px] md:text-[28px] leading-[1.22] md:leading-[1.2] tracking-[-0.01em] mb-1 md:mb-2 text-primary font-bold">${esc(product.name)}</h1>
-                ${product.subtitle ? `<p class="text-[13px] md:text-[15px] leading-[1.35] md:leading-[1.45] line-clamp-2 md:line-clamp-none mb-2 text-on-surface-variant">${esc(product.subtitle)}</p>` : ''}
+                ${product.subtitle ? `<p class="text-[10px] md:text-[12px] leading-[1.35] md:leading-[1.45] line-clamp-2 md:line-clamp-none mb-2 text-on-surface-variant">${esc(product.subtitle)}</p>` : ''}
 
                 <!-- Compact Rating & Stock Line -->
                 <div class="flex items-center gap-2 flex-wrap">
