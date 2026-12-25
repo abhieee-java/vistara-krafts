@@ -184,7 +184,7 @@
         ` : summary.cart.length === 0 ? `
           <div id="vk-empty-cart-view" class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
             <div class="relative w-52 h-48 sm:w-60 sm:h-52 flex items-center justify-center shrink-0 overflow-hidden">
-              <img src="./empty-cart-vk.webp" alt="Vistāra Krafts character sitting on an empty golden shopping cart with VK tag" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
+              <img src="/empty-cart-vk.webp" alt="Vistāra Krafts character sitting on an empty golden shopping cart with VK tag" width="760" height="760" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
             <div class="space-y-1.5 max-w-sm mx-auto">
               <h2 class="font-serif text-xl sm:text-2xl text-primary font-bold tracking-tight">Your Bag is Empty</h2>

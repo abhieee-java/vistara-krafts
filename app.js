@@ -2713,7 +2713,7 @@ ${avgRating ? `
       return `
         <div id="catalog-filter-empty-state" class="ram-card px-6 py-10 sm:py-12 text-center flex flex-col items-center gap-4 my-4 bg-white border border-[#e4e0d8]">
           <div class="w-40 sm:w-48 flex items-center justify-center">
-            <img src="/catalog-empty-vk.png" alt="Vistara Krafts explorer looking for matching products" class="w-full h-auto object-contain select-none" style="mix-blend-mode: multiply;" width="192" height="192" loading="eager">
+            <img src="/catalog-empty-vk.webp" alt="Vistara Krafts explorer looking for matching products" class="w-full h-auto object-contain select-none" style="mix-blend-mode: multiply;" width="192" height="192" loading="eager">
           </div>
           <div class="space-y-2 max-w-md">
             <h2 class="font-headline-sm font-serif text-xl sm:text-2xl text-primary font-bold tracking-tight">
@@ -4066,7 +4066,7 @@ function renderWishlistItemCard(p) {
         ${products.length === 0 ? `
           <div id="vk-empty-wishlist-view" class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
             <div class="relative w-44 h-36 sm:w-48 sm:h-40 flex items-center justify-center shrink-0 overflow-hidden">
-              <img src="./empty-wishlist-vk.webp" alt="Vistāra Krafts character reading a keepsake journal" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
+              <img src="/empty-wishlist-vk.webp" alt="Vistāra Krafts character reading a keepsake journal" width="760" height="694" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
             <h2 class="font-headline-sm text-xl text-primary font-bold">Your Wishlist is Empty</h2>
             <p class="text-xs text-on-surface-variant max-w-sm">Tap the heart icon on any resin formulation or floral keepsake to bookmark it for your next pour.</p>
@@ -4335,7 +4335,7 @@ function renderWishlistItemCard(p) {
         ${orders.length === 0 ? `
           <div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">
             <div class="relative w-52 h-48 sm:w-60 sm:h-52 flex items-center justify-center shrink-0 overflow-hidden">
-              <img src="./empty-orders-vk.webp" alt="Vistāra Krafts character in an open keepsake shipping box" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
+              <img src="/empty-orders-vk.webp" alt="Vistāra Krafts character in an open keepsake shipping box" width="760" height="506" class="w-full h-full object-contain select-none" loading="eager" decoding="async" />
             </div>
             <div class="space-y-1.5 max-w-sm mx-auto">
               <h2 class="font-serif text-xl sm:text-2xl text-primary font-bold tracking-tight">${allOrdersRaw.length === 0 ? 'No Orders Yet' : 'No Matching Orders'}</h2>
@@ -13546,7 +13546,7 @@ function renderWishlistItemCard(p) {
       try {
         const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
         if (conn && conn.saveData) return;
-        const assets = ['./empty-cart-vk.webp', './empty-orders-vk.webp', './empty-wishlist-vk.webp'];
+        const assets = ['/empty-cart-vk.webp', '/empty-orders-vk.webp', '/empty-wishlist-vk.webp'];
         assets.forEach((url) => {
           const img = new Image();
           img.decoding = 'async';

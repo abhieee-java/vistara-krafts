@@ -31,7 +31,7 @@ test('P1 Catalog Category Filtering & Smooth Rendering Suite', async (t) => {
 
   await t.test('4. Catalogue filter empty state: illustration, copy & working CTAs only when products > 0', () => {
     assert.ok(appJs.includes('id="catalog-filter-empty-state"'));
-    assert.ok(appJs.includes('/catalog-empty-vk.png'));
+    assert.ok(appJs.includes('/catalog-empty-vk.webp'));
     assert.ok(appJs.includes('Hmm… Nothing Matches!'));
     assert.ok(appJs.includes("We couldn't find any products matching your current filters. Try adjusting your selections to discover more."));
     assert.ok(appJs.includes('Clear All Filters') && appJs.includes('window.resetCatalogFilters()'));
