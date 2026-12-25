@@ -1596,7 +1596,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
             <div class="h-3 w-5/6 rounded-full skeleton-box"></div>
             <div class="h-3 w-2/3 rounded-full skeleton-box"></div>
           </div>
-          <div class="hidden sm:block h-2.5 w-1/2 rounded-full skeleton-box"></div>
+          <div class="max-sm:hidden block h-2.5 w-1/2 rounded-full skeleton-box"></div>
           <div class="mt-auto pt-1 flex items-end justify-between gap-1.5">
             <div class="flex flex-col gap-1 min-w-0">
               <div class="h-4 w-12 rounded skeleton-box"></div>
@@ -1846,7 +1846,7 @@ ${avgRating ? `
           </h2>
 
           <!-- Compact Attribute Specifications (hidden on narrow mobile, visible on sm+ desktop) -->
-          <div class="hidden sm:flex items-center gap-1 text-[10px] text-on-surface-variant font-spec-numeral truncate">
+          <div class="max-sm:hidden flex items-center gap-1 text-[10px] text-on-surface-variant font-spec-numeral truncate">
             ${getCategoryCardSpecs(p).map((lbl, idx) => `${idx > 0 ? '<span class="text-outline/40">•</span>' : ''}<span class="${idx === 0 ? 'font-medium text-primary' : ''}">${esc(lbl)}</span>`).join('')}
           </div>
 
@@ -5140,7 +5140,10 @@ function renderWishlistItemCard(p) {
     // Freeze the existing border-box dimensions so the new text never shifts the layout.
     if (button.offsetWidth) button.style.width = button.offsetWidth + 'px';
     if (button.offsetHeight) button.style.height = button.offsetHeight + 'px';
-    button.innerHTML = '<span class="vk-bag-add-confirmation"><span class="vk-bag-add-check" aria-hidden="true">✓</span><span>Added to bag</span></span>';
+    const isCompactBtn = button.offsetWidth > 0 && button.offsetWidth < 80;
+    button.innerHTML = isCompactBtn
+      ? '<span class="vk-bag-add-confirmation"><span class="vk-bag-add-check" aria-hidden="true">✓</span></span>'
+      : '<span class="vk-bag-add-confirmation"><span class="vk-bag-add-check" aria-hidden="true">✓</span><span>Added to bag</span></span>';
     button._vkBagFeedbackTimer = setTimeout(() => {
       if (!button.isConnected || !button._vkBagOriginal) return;
       button.innerHTML = button._vkBagOriginal.html;
