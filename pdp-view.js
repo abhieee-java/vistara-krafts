@@ -802,89 +802,16 @@
               </span>
             </div>
 
-            ${(product.isCustomOrderPiece && Array.isArray(product.specFields) && product.specFields.length > 0) ? (() => {
-              const draft = (AppState.customOrderDrafts && AppState.customOrderDrafts[product.id]) || {};
-              const errs = AppState.customOrderErrors || {};
-              const uploadingMap = AppState.customOrderUploading || {};
-              const isSignedIn = typeof Store.isAuthenticated === 'function' ? Store.isAuthenticated() : true;
-              return `
-              <div id="pdp-spec-fields-card" class="p-3.5 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex flex-col gap-3">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-bold text-primary flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-sm text-[#9e3322]" aria-hidden="true">edit_note</span>
-                    <span>Personalize Your Order</span>
-                  </span>
-                </div>
-                ${product.specFields.map((field) => {
-                  const fType = String(field.type || 'text').toLowerCase();
-                  const entry = draft[field.id] || {};
-                  const errMsg = errs[field.id] || '';
-                  const isUploading = Boolean(uploadingMap[field.id]);
-                  const reqMark = field.required ? ' <span class="text-[#9e3322]">*</span>' : '';
-                  const safeLabel = esc(field.label || 'Detail');
-                  const safePh = esc(field.placeholder || (fType === 'date' ? '' : `Enter ${field.label || 'detail'}`));
-
-                  if (fType === 'photo') {
-                    return `
-                    <div class="flex flex-col gap-1.5">
-                      <span class="text-xs font-semibold text-primary">${safeLabel}${reqMark}</span>
-                      ${entry.filePath ? `
-                      <div class="flex items-center gap-3 p-2.5 rounded-xl bg-white border border-[#e4e0d8]">
-                        ${entry.previewUrl ? `<img src="${esc(entry.previewUrl)}" alt="${safeLabel}" class="w-14 h-14 rounded-lg object-cover border border-[#e4e0d8] shrink-0">` : `<div class="w-14 h-14 rounded-lg bg-[#f4f2ed] flex items-center justify-center text-secondary shrink-0"><span class="material-symbols-outlined text-xl" aria-hidden="true">image</span></div>`}
-                        <div class="flex-1 min-w-0">
-                          <p class="text-xs font-bold text-[#266b4e] truncate">✓ Photo uploaded</p>
-                          <div class="flex items-center gap-3 mt-1">
-                            <label class="text-[11px] font-semibold text-primary hover:underline cursor-pointer">
-                              Replace
-                              <input type="file" accept="image/*" class="sr-only" onchange="window.handlePdpSpecPhotoChange(this, '${esc(product.id)}', '${esc(field.id)}')">
-                            </label>
-                            <button type="button" onclick="window.clearPdpSpecPhoto('${esc(product.id)}', '${esc(field.id)}')" class="text-[11px] font-semibold text-[#9e3322] hover:underline cursor-pointer">Remove</button>
-                          </div>
-                        </div>
-                      </div>
-                      ` : `
-                      <label class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white border border-dashed ${errMsg ? 'border-[#9e3322]' : 'border-[#b08d57]/70'} hover:border-primary flex items-center justify-center gap-2 text-xs font-semibold text-primary cursor-pointer transition-colors ${isUploading ? 'opacity-60 pointer-events-none' : ''}">
-                        <span class="material-symbols-outlined text-base text-secondary" aria-hidden="true">${isUploading ? 'hourglass_top' : 'upload'}</span>
-                        <span>${isUploading ? 'Uploading photo...' : `Upload ${safeLabel}`}</span>
-                        <input type="file" accept="image/*" class="sr-only" ${isUploading ? 'disabled' : ''} onchange="window.handlePdpSpecPhotoChange(this, '${esc(product.id)}', '${esc(field.id)}')">
-                      </label>
-                      ${!isSignedIn ? `<p class="text-[11px] text-on-surface-variant">Sign in required to upload photos securely.</p>` : ''}
-                      `}
-                      ${errMsg ? `<p class="text-[11px] font-medium text-[#9e3322]">${esc(errMsg)}</p>` : ''}
-                    </div>`;
-                  }
-
-                  if (fType === 'textarea') {
-                    return `
-                    <div class="flex flex-col gap-1">
-                      <label for="pdp-spec-${esc(field.id)}" class="text-xs font-semibold text-primary">${safeLabel}${reqMark}</label>
-                      <textarea id="pdp-spec-${esc(field.id)}" rows="2" oninput="window.setPdpSpecDraftValue('${esc(product.id)}', '${esc(field.id)}', this.value)" placeholder="${safePh}" class="w-full px-3 py-2 rounded-[10px] bg-white border ${errMsg ? 'border-[#9e3322]' : 'border-[#d1d1d6]'} text-[13.5px] text-primary placeholder:text-gray-400 placeholder:text-[13px] focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary">${esc(entry.value || '')}</textarea>
-                      ${errMsg ? `<p class="text-[11px] font-medium text-[#9e3322]">${esc(errMsg)}</p>` : ''}
-                    </div>`;
-                  }
-
-                  if (fType === 'select' && Array.isArray(field.options) && field.options.length > 0) {
-                    return `
-                    <div class="flex flex-col gap-1">
-                      <label for="pdp-spec-${esc(field.id)}" class="text-xs font-semibold text-primary">${safeLabel}${reqMark}</label>
-                      <select id="pdp-spec-${esc(field.id)}" onchange="window.setPdpSpecDraftValue('${esc(product.id)}', '${esc(field.id)}', this.value)" class="w-full h-10 min-h-[40px] px-3 rounded-[10px] bg-white border ${errMsg ? 'border-[#9e3322]' : 'border-[#d1d1d6]'} text-[13.5px] text-primary focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary">
-                        <option value="">Select ${safeLabel}</option>
-                        ${field.options.map((opt) => `<option value="${esc(opt)}" ${entry.value === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
-                      </select>
-                      ${errMsg ? `<p class="text-[11px] font-medium text-[#9e3322]">${esc(errMsg)}</p>` : ''}
-                    </div>`;
-                  }
-
-                  return `
-                  <div class="flex flex-col gap-1">
-                    <label for="pdp-spec-${esc(field.id)}" class="text-xs font-semibold text-primary">${safeLabel}${reqMark}</label>
-                    <input id="pdp-spec-${esc(field.id)}" type="${fType === 'date' ? 'date' : 'text'}" value="${esc(entry.value || '')}" oninput="window.setPdpSpecDraftValue('${esc(product.id)}', '${esc(field.id)}', this.value)" placeholder="${safePh}" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border ${errMsg ? 'border-[#9e3322]' : 'border-[#d1d1d6]'} text-[13.5px] text-primary placeholder:text-gray-400 placeholder:text-[13px] focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary box-border leading-normal">
-                    ${errMsg ? `<p class="text-[11px] font-medium text-[#9e3322]">${esc(errMsg)}</p>` : ''}
-                  </div>`;
-                }).join('')}
+            ${(product.isCustomOrderPiece && Array.isArray(product.specFields) && product.specFields.length > 0) ? `
+            <!-- Compact Personalization Info Row (Collected in Personalise Your Order Modal on Buy Now) -->
+            <div id="pdp-personalize-hint" class="py-2.5 px-3.5 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="material-symbols-outlined text-sm text-[#9e3322] shrink-0" aria-hidden="true">edit_note</span>
+                <span class="text-xs font-semibold text-primary truncate">Personalize on Buy Now: <span class="font-normal text-on-surface-variant">${esc(product.specFields.map((f) => f.label).filter(Boolean).join(', '))}</span></span>
               </div>
-              `;
-            })() : `
+              <span class="text-[10px] font-bold text-secondary uppercase tracking-wider shrink-0">Custom</span>
+            </div>
+            ` : `
             <!-- Custom Note (Collapsible when optional & empty) -->
             ${noteExpanded ? '' : `
             <button id="pdp-note-toggle-btn" type="button" onclick="window.togglePdpNoteInput()" class="w-full py-2.5 px-3.5 rounded-xl bg-surface-container-low border border-dashed border-[#d1d1d6] hover:border-primary/50 text-xs font-semibold text-primary flex items-center gap-1.5 cursor-pointer transition-colors">

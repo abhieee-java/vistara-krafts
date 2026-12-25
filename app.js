@@ -6953,49 +6953,6 @@ function renderWishlistItemCard(p) {
     if (prod.isCustomOrderPiece) {
       const enabledFields = Array.isArray(prod.specFields) ? prod.specFields : [];
       if (enabledFields.length > 0) {
-        if (Object.values(AppState.customOrderUploading || {}).some(Boolean)) {
-          window.showToast('Upload in progress', 'Please wait for your photo to finish uploading.');
-          return;
-        }
-        const draft = AppState.customOrderDrafts[prod.id] || {};
-        const hasInlineFields = Boolean(document.getElementById('pdp-spec-fields-card'));
-        if (hasInlineFields) {
-          const errors = {};
-          const personalization = [];
-          for (const field of enabledFields) {
-            const entry = draft[field.id] || {};
-            const fieldType = String(field.type || 'text').toLowerCase();
-            if (fieldType === 'photo') {
-              const filePath = String(entry.filePath || '').trim();
-              if (field.required && !filePath) {
-                errors[field.id] = `Please upload ${field.label}.`;
-              } else if (filePath) {
-                personalization.push({ fieldId: field.id, label: field.label, type: 'photo', value: 'Uploaded photo', filePath });
-              }
-            } else {
-              const val = String(entry.value || '').trim();
-              if (field.required && !val) {
-                errors[field.id] = `Please enter ${field.label}.`;
-              } else if (val) {
-                personalization.push({ fieldId: field.id, label: field.label, type: fieldType, value: val });
-              }
-            }
-          }
-          AppState.customOrderErrors = errors;
-          if (Object.keys(errors).length > 0) {
-            renderActiveView({ preserveScroll: true });
-            const firstErr = document.getElementById('pdp-spec-fields-card');
-            if (firstErr && typeof firstErr.scrollIntoView === 'function') {
-              firstErr.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-            return;
-          }
-          item.personalization = personalization;
-          AppState.checkoutMode = 'buy_now';
-          AppState.buyNowItem = item;
-          window.openCheckoutModal({ mode: 'buy_now', item });
-          return;
-        }
         window.openCustomOrderModal(prod, item);
         return;
       }
@@ -7062,69 +7019,6 @@ function renderWishlistItemCard(p) {
     const pendingDataUrl = AppState.customOrderDrafts?.[productId]?.[fieldId]?.pendingDataUrl;
     if (!pendingDataUrl) return;
     await window.uploadCustomOrderDraftPhoto(productId, fieldId, pendingDataUrl);
-  };
-
-  window.setPdpSpecDraftValue = function (productId, fieldId, value) {
-    if (!AppState.customOrderDrafts[productId]) AppState.customOrderDrafts[productId] = {};
-    const prev = AppState.customOrderDrafts[productId][fieldId] || {};
-    AppState.customOrderDrafts[productId][fieldId] = { ...prev, value: String(value ?? '') };
-    if (AppState.customOrderErrors && AppState.customOrderErrors[fieldId]) {
-      delete AppState.customOrderErrors[fieldId];
-    }
-    persistCustomOrderDrafts();
-  };
-
-  window.clearPdpSpecPhoto = function (productId, fieldId) {
-    if (AppState.customOrderDrafts[productId]) {
-      delete AppState.customOrderDrafts[productId][fieldId];
-    }
-    if (AppState.customOrderErrors) delete AppState.customOrderErrors[fieldId];
-    persistCustomOrderDrafts();
-    renderActiveView({ preserveScroll: true });
-  };
-
-  window.handlePdpSpecPhotoChange = async function (inputEl, productId, fieldId) {
-    const file = inputEl && inputEl.files ? inputEl.files[0] : null;
-    if (!file) return;
-    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type || '')) {
-      AppState.customOrderErrors[fieldId] = 'Please select a JPEG, PNG, or WebP image.';
-      renderActiveView({ preserveScroll: true });
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      AppState.customOrderErrors[fieldId] = 'Image must be under 5 MB.';
-      renderActiveView({ preserveScroll: true });
-      return;
-    }
-    if (typeof Store.isAuthenticated === 'function' && !Store.isAuthenticated()) {
-      AppState.customOrderErrors[fieldId] = 'Please sign in to upload your photo securely.';
-      renderActiveView({ preserveScroll: true });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = String(reader.result || '');
-      AppState.customOrderUploading[fieldId] = true;
-      delete AppState.customOrderErrors[fieldId];
-      renderActiveView({ preserveScroll: true });
-      try {
-        const res = await Store.uploadCustomOrderPhoto(dataUrl);
-        if (!AppState.customOrderDrafts[productId]) AppState.customOrderDrafts[productId] = {};
-        AppState.customOrderDrafts[productId][fieldId] = {
-          value: 'Uploaded photo',
-          filePath: res.path,
-          previewUrl: res.signedUrl || dataUrl
-        };
-        delete AppState.customOrderErrors[fieldId];
-        persistCustomOrderDrafts();
-      } catch (err) {
-        AppState.customOrderErrors[fieldId] = (err && err.message) ? String(err.message) : 'Upload failed. Please retry.';
-      } finally {
-        AppState.customOrderUploading[fieldId] = false;
-        renderActiveView({ preserveScroll: true });
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   window.uploadCustomOrderDraftPhoto = async function (productId, fieldId, dataUrl) {
