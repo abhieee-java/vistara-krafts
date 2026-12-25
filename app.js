@@ -2951,627 +2951,136 @@ ${avgRating ? `
   // =========================================================================
   // 3. PRODUCT DETAIL PAGE (PDP) VIEW
   // =========================================================================
-  function renderPdpView() {
-    const product = Store.getProductById(AppState.currentProductId);
-    if (!product) {
-      const catalogSettled = typeof Store.hasCatalogSynced === 'function' ? Store.hasCatalogSynced() : true;
-      if (!AppState.studioLoadedOnce && typeof window.loadCustomStudioPieces === 'function') {
-        window.loadCustomStudioPieces().then(() => {
-          if (AppState.currentRoute === 'product') renderActiveView({ preserveScroll: true });
-        }).catch(() => {});
-      }
-      if (!catalogSettled || !AppState.studioLoadedOnce) {
-        return `
-          <div class="route-view-enter w-full max-w-6xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-8">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 animate-pulse">
-              <div class="lg:col-span-6 aspect-square w-full rounded-2xl bg-[#efeae1]"></div>
-              <div class="lg:col-span-6 flex flex-col gap-4 py-2">
-                <div class="h-4 w-28 rounded bg-[#efeae1]"></div>
-                <div class="h-8 w-3/4 rounded bg-[#efeae1]"></div>
-                <div class="h-7 w-32 rounded bg-[#efeae1]"></div>
-                <div class="h-24 w-full rounded-xl bg-[#efeae1]"></div>
-                <div class="h-12 w-full rounded-xl bg-[#efeae1]"></div>
-              </div>
-            </div>
-          </div>
-        `;
-      }
-      return render404View();
+  // =========================================================================
+  // PDP VIEW LAZY LOADER (loads ./pdp-view.js on demand)
+  // =========================================================================
+  const PDP_MODULE_SRC = './pdp-view.js?v=20261225_lazy1';
+  let _pdpLoadPromise = null;
+  let _pdpLoadError = '';
+
+  function initPdpIfReady() {
+    if (typeof window !== 'undefined' && window.VistaraPdp && typeof window.VistaraPdp.init === 'function') {
+      window.VistaraPdp.init({
+        Store,
+        AppState,
+        esc,
+        formatINR,
+        optimizeProductImgUrl,
+        renderActiveView,
+        render404View,
+        renderPdpCarouselDots,
+        renderProductCard
+      });
+      return true;
     }
-    const variants = product.variants || [];
-    const activeVarIdx = AppState.selectedVariantIdx || 0;
-    const activeVariant = variants[activeVarIdx] || variants[0] || {
-      id: 'default',
-      label: 'Standard Edition',
-      desc: product.subtitle,
-      price: product.price,
-      regularPrice: product.regularPrice,
-      unitPrice: product.unitPriceLabel
-    };
+    return false;
+  }
 
-    const rawColors = Array.isArray(product.colors) ? product.colors : [];
-    const rawShapes = Array.isArray(product.shapes) ? product.shapes : [];
-    const rawSizes = Array.isArray(product.sizes) ? product.sizes : [];
-
-    const colors = rawColors.map((c, i) => (typeof c === 'string' ? { id: 'c' + i, label: c, hex: '#cda851' } : c));
-    const shapes = rawShapes.map((s, i) => (typeof s === 'string' ? { id: 's' + i, label: s } : s));
-    const sizes = rawSizes.map((sz, i) => (typeof sz === 'string' ? { id: 'sz' + i, label: sz, priceDelta: 0 } : sz));
-
-    const hasVarieties = colors.length > 0 || shapes.length > 0 || sizes.length > 0;
-
-    const activeColorIdx = colors.length ? Math.min(AppState.pdpSelectedColorIdx || 0, colors.length - 1) : -1;
-    const activeShapeIdx = shapes.length ? Math.min(AppState.pdpSelectedShapeIdx || 0, shapes.length - 1) : -1;
-    const activeSizeIdx = sizes.length ? Math.min(AppState.pdpSelectedSizeIdx || 0, sizes.length - 1) : -1;
-    const activeColor = activeColorIdx >= 0 ? colors[activeColorIdx] : null;
-    const activeShape = activeShapeIdx >= 0 ? shapes[activeShapeIdx] : null;
-    const activeSize = activeSizeIdx >= 0 ? sizes[activeSizeIdx] : null;
-    const sizeDelta = activeSize ? (activeSize.priceDelta || 0) : 0;
-
-    // Authoritative pricing: base edition is strictly anchored to product.price
-    const baseVariantPrice = (activeVarIdx === 0 || !activeVariant.price)
-      ? Number(product.price || 0)
-      : Number(activeVariant.price || product.price || 0);
-    const baseVariantRegPrice = (activeVarIdx === 0 || !activeVariant.regularPrice)
-      ? Number(product.regularPrice || Math.round((product.price || 0) * 1.25))
-      : Number(activeVariant.regularPrice || product.regularPrice || Math.round((product.price || 0) * 1.25));
-
-    const currentPrice = baseVariantPrice + sizeDelta;
-    const regularPrice = Math.max(currentPrice, baseVariantRegPrice + sizeDelta);
-    const discountPct = regularPrice > currentPrice ? Math.round(((regularPrice - currentPrice) / regularPrice) * 100) : 0;
-
-    // Tiered volume pricing calculation synced with Store.getEffectiveUnitPrice
-    const tier1Price = Store.getEffectiveUnitPrice(currentPrice, 1);
-    const tier2Price = Store.getEffectiveUnitPrice(currentPrice, 3);
-    const tier3Price = Store.getEffectiveUnitPrice(currentPrice, 6);
-    const effectiveUnit = Store.getEffectiveUnitPrice(currentPrice, AppState.pdpQty);
-    const totalCtaPrice = effectiveUnit * AppState.pdpQty;
-
-    const gallery = (Array.isArray(product.gallery) && product.gallery.length)
-      ? product.gallery
-      : (Array.isArray(product.images) && product.images.length)
-      ? product.images
-      : [product.image];
-    const activeImg = gallery[AppState.pdpGalleryIdx] || gallery[0];
-    const isFav = Store.isWishlisted(product.id);
-    const pinInfo = Store.getPincodeInfo();
-    const prodReviews = (AppState.reviews && AppState.reviews[product.id]) || [];
-    const reviewsCount = prodReviews.length;
-    const avgRating = reviewsCount > 0
-      ? (prodReviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / reviewsCount).toFixed(1)
-      : null;
-
-    if (typeof window !== 'undefined' && window.VistaraAnalytics && typeof window.VistaraAnalytics.trackViewItem === 'function') {
-      window.VistaraAnalytics.trackViewItem(product, { ...activeVariant, price: currentPrice });
-    }
-
+  function renderPdpSkeletonHtml() {
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto pb-[calc(10.75rem+env(safe-area-inset-bottom,0px))] lg:pb-24">
-        <!-- Main 2-Column Desktop / Stacked Mobile PDP Layout -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-0 lg:gap-8 px-4 sm:px-8 pt-3 sm:pt-5 items-start">
-          <!-- Left Column: Gallery (6 cols) -->
-          <div class="lg:col-span-6 lg:col-start-1 flex flex-col gap-3">
-            <div id="pdp-specimen-stage" class="relative w-full aspect-square rounded-2xl overflow-hidden bg-white border border-[#e4e0d8] shadow-sm group cursor-crosshair">
-              <!-- Horizontally Scrollable & Swipeable Main Product Image Gallery (Vertical scroll passes through to PDP) -->
-              <div
-                id="pdp-gallery-track"
-                onscroll="window.handlePdpGalleryScroll(this)"
-                role="region"
-                aria-label="Product Photo Gallery"
-                class="flex w-full h-full ${gallery.length > 1 ? 'overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar' : 'overflow-hidden'}"
-                style="touch-action: ${gallery.length > 1 ? 'pan-x pan-y' : 'pan-y'}; overflow-y: hidden; overscroll-behavior-y: auto; overscroll-behavior-x: contain; scrollbar-width: none; -ms-overflow-style: none;"
-              >
-                ${gallery.map((imgUrl, idx) => {
-                  const isActiveSlide = idx === AppState.pdpGalleryIdx;
-                  const isAdjacentSlide = Math.abs(idx - AppState.pdpGalleryIdx) === 1;
-                  const optUrl = esc(optimizeProductImgUrl(imgUrl, 960));
-                  return `
-                  <div class="w-full h-full shrink-0 snap-center snap-always relative">
-                    <img
-                      ${isActiveSlide ? 'id="pdp-main-img"' : ''}
-                      data-gallery-slide="${idx}"
-                      ${isActiveSlide ? `src="${optUrl}" fetchpriority="high"` : (isAdjacentSlide ? `src="${optUrl}" fetchpriority="low"` : `data-src="${optUrl}"`)}
-                      alt="${esc(product.name)} — View ${idx + 1}"
-                      width="640"
-                      height="640"
-                      class="w-full h-full object-cover select-none"
-                      loading="${isActiveSlide ? 'eager' : 'lazy'}"
-                      decoding="async"
-                      draggable="false"
-                    />
-                  </div>
-                `;
-                }).join('')}
-              </div>
-              
-              <!-- Liquid Glass Specimen Inspection Loupe (desktop hover only, lazy-loaded via CDN proxy) -->
-              <div id="pdp-specimen-loupe" class="sotd-specimen-loupe hidden">
-                <div id="pdp-loupe-inner" class="absolute w-[250%] h-[250%] max-w-none">
-                  <img id="pdp-loupe-img" data-src="${esc(optimizeProductImgUrl(activeImg, 960))}" alt="Specimen Micro-Zoom" class="w-full h-full object-cover" decoding="async">
-                </div>
-                <div class="absolute inset-0 border border-white/20 rounded-full flex items-center justify-center pointer-events-none">
-                  <div class="w-full h-px bg-white/30"></div>
-                  <div class="h-full w-px bg-white/30 absolute"></div>
-                  <span class="absolute bottom-2 text-[9px] font-spec-numeral text-white bg-black/60 px-1.5 py-0.5 rounded uppercase font-bold tracking-widest">2.5× Macro</span>
-                </div>
-              </div>
-
-              <div class="absolute top-3.5 left-3.5 flex flex-col gap-1.5 items-start">
-                ${product.badge ? `<span class="bg-secondary text-on-secondary px-3 py-1 rounded-full font-label-sm text-[11px] tracking-wider uppercase font-bold shadow-xs">${esc(product.badge)}</span>` : ''}
-              </div>
-              ${gallery.length > 1 ? renderPdpCarouselDots(gallery, AppState.pdpGalleryIdx) : ''}
-              <!-- Floating Wishlist Heart Button (Minimal Floating Heart SVG, Zero Circular Background) -->
-              <button type="button" aria-label="Save to Wishlist" data-wishlist-btn="${esc(product.id)}" onclick="window.handleWishlistToggle(event, '${esc(product.id)}')" class="absolute top-3.5 right-3.5 z-10 min-w-[44px] min-h-[44px] p-2 bg-transparent border-0 flex items-center justify-center ${isFav ? 'text-[#9e3322]' : 'text-white'} hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Save to Wishlist">
-                <svg class="w-6 h-6 ${isFav ? 'fill-[#9e3322]' : 'fill-none'} filter drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] transition-colors" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <!-- Right Column: Specs, Variants & Conversion Controls (6 cols) -->
-          <div class="lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:row-span-2 mt-3 md:mt-0 flex flex-col gap-5">
-            <div>
-              <!-- Product Identity & Social Proof Header (Amazon / Flipkart Style) -->
-              <div class="flex flex-col">
-                ${product.brand && String(product.brand).trim() ? `<span class="font-label-sm text-secondary uppercase text-[11px] md:text-[12px] font-semibold tracking-[0.12em] leading-tight mb-1">${esc(String(product.brand).trim())}</span>` : ''}
-                <h1 class="font-headline-lg text-[20px] md:text-[28px] leading-[1.22] md:leading-[1.2] tracking-[-0.01em] mb-1 md:mb-2 text-primary font-bold">${esc(product.name)}</h1>
-                ${product.subtitle ? `<p class="text-[11px] md:text-[13px] leading-[1.35] md:leading-[1.45] line-clamp-2 md:line-clamp-none mb-2 text-on-surface-variant">${esc(product.subtitle)}</p>` : ''}
-
-                <!-- Compact Rating & Stock Line -->
-                <div class="flex items-center gap-2 flex-wrap">
-                  ${avgRating ? `
-                    <span class="inline-flex items-center gap-1 bg-[#266b4e] text-white text-xs font-bold px-2 py-0.5 rounded shadow-2xs leading-none">
-                      ${avgRating} ★
-                    </span>
-                    <button type="button" onclick="window.scrollToSection('pdp-reviews')" class="text-xs text-[#1a56db] hover:underline cursor-pointer font-medium leading-none">
-                      ${reviewsCount} ${reviewsCount === 1 ? 'rating' : 'ratings'}
-                    </button>
-                    <span class="text-outline/30 leading-none">•</span>
-                  ` : ''}
-                  <span class="text-xs font-medium leading-none text-[#266b4e] inline-flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#266b4e] inline-block animate-pulse"></span> In Stock
-                  </span>
-                  ${product.category === 'keepsakes' ? `
-                    <span class="text-outline/30 leading-none">•</span>
-                    <span class="text-xs text-secondary font-medium leading-none">Handcrafted Keepsake</span>
-                  ` : ''}
-                </div>
-              </div>
-
-              <!-- Main Dynamic Price Section (Clean Amazon/Flipkart Hierarchy) -->
-              <div class="my-2 md:my-4 py-2 border-y border-[#e4e0d8] flex flex-col">
-                <div class="flex items-baseline flex-wrap gap-2 tabular-nums">
-                  ${discountPct > 0 ? `<span id="pdp-display-discount" class="font-spec-numeral text-[15px] md:text-base font-semibold text-[#9e3322]">${discountPct}% off</span>` : ''}
-                  <span id="pdp-display-price" class="font-spec-numeral text-2xl md:text-[28px] font-bold leading-none text-primary">${formatINR(currentPrice)}</span>
-                  <span id="pdp-display-regular" class="font-spec-numeral text-[13px] md:text-sm line-through text-outline">M.R.P.: ${formatINR(regularPrice)}</span>
-                </div>
-                <p class="text-[11px] md:text-xs mt-1 leading-snug text-on-surface-variant">Inclusive of all taxes <span id="pdp-display-unit" class="text-outline font-medium">(${esc(activeVariant.unitPrice || product.unitPriceLabel || 'Standard Edition')})</span></p>
-              </div>
-            </div>
-
-            ${hasVarieties ? `
-            <!-- Product Varieties: Dedicated Select Variety Section (PDP Only, only when varieties exist) -->
-            <div id="pdp-variety-selection-block" class="p-3.5 sm:p-4 rounded-2xl bg-surface-container-low/70 border border-[#e4e0d8] flex flex-col gap-3 shadow-2xs">
-              <div class="flex items-center justify-between pb-2 border-b border-[#e4e0d8]">
-                <div class="flex items-center gap-2">
-                  <span class="material-symbols-outlined text-secondary text-base" aria-hidden="true">tune</span>
-                  <span class="font-title-md text-xs sm:text-sm font-bold text-primary">Select Variety</span>
-                </div>
-                <span class="font-label-sm text-[11px] font-semibold text-secondary truncate max-w-[200px]">${[activeColor?.label, activeShape?.label, activeSize?.label].filter(Boolean).join(' • ')}</span>
-              </div>
-              <div class="flex flex-col gap-3 py-0.5">
-                ${colors.length > 0 ? `
-                <!-- Colors -->
-                <div class="flex flex-col gap-1.5">
-                  <div class="text-xs">
-                    <span class="font-bold text-primary">Color:</span>
-                    <span class="font-semibold text-secondary ml-1">${esc(activeColor ? activeColor.label : '')}</span>
-                  </div>
-                  <div class="flex items-center gap-2 flex-wrap">
-                    ${colors.map((c, cIdx) => `
-                      <button type="button" aria-label="${esc(c.label)}" title="${esc(c.label)}" onclick="window.selectPdpVariety('color', ${cIdx})" class="variety-swatch w-8 h-8 rounded-full transition-transform cursor-pointer relative ${cIdx === activeColorIdx ? 'active ring-2 ring-primary ring-offset-2 scale-110 shadow-sm' : 'opacity-80 hover:opacity-100 hover:scale-105'}" style="background-color: ${esc(c.hex || '#cda851')}; border: 2px solid ${(c.hex || '').toLowerCase() === '#ffffff' ? '#ccc' : '#d4af37'};">
-                        ${cIdx === activeColorIdx ? '<span class="absolute inset-0 flex items-center justify-center text-xs text-white font-bold drop-shadow">✓</span>' : ''}
-                      </button>
-                    `).join('')}
-                  </div>
-                </div>
-                ` : ''}
-
-                ${shapes.length > 0 ? `
-                <!-- Shapes -->
-                <div class="flex flex-col gap-1.5">
-                  <div class="text-xs">
-                    <span class="font-bold text-primary">Shape:</span>
-                    <span class="font-semibold text-secondary ml-1">${esc(activeShape ? activeShape.label : '')}</span>
-                  </div>
-                  <div class="flex items-center gap-2 flex-wrap">
-                    ${shapes.map((s, sIdx) => `
-                      <button type="button" onclick="window.selectPdpVariety('shape', ${sIdx})" class="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${sIdx === activeShapeIdx ? 'bg-primary text-white border-primary shadow-xs' : 'bg-white text-primary border-[#e4e0d8] hover:bg-surface-container'}">
-                        <span>${esc(s.label)}</span>
-                      </button>
-                    `).join('')}
-                  </div>
-                </div>
-                ` : ''}
-
-                ${sizes.length > 0 ? `
-                <!-- Sizes -->
-                <div class="flex flex-col gap-1.5">
-                  <div class="text-xs">
-                    <span class="font-bold text-primary">Size / Edition:</span>
-                    <span class="font-semibold text-secondary ml-1">${esc(activeSize ? activeSize.label : '')}</span>
-                  </div>
-                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    ${sizes.map((sz, szIdx) => {
-                      const isSelected = szIdx === activeSizeIdx;
-                      const v = variants[szIdx];
-                      const priceLabel = (sz.priceDelta || 0) > 0
-                        ? '+' + formatINR(sz.priceDelta)
-                        : (szIdx === 0 ? formatINR(product.price) : (v && v.price ? formatINR(v.price) : formatINR(product.price)));
-                      const isPopular = sz.popular || (v && v.popular);
-                      return `
-                        <button type="button" onclick="window.selectPdpVariety('size', ${szIdx})" class="min-h-[46px] p-2.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${isSelected ? 'bg-primary text-white border-primary shadow-xs' : 'bg-white text-primary border-[#e4e0d8] hover:bg-surface-container'}">
-                          <div class="flex items-center justify-between gap-1">
-                            <span class="font-bold text-xs truncate">${esc(sz.label)}</span>
-                            ${isPopular ? `<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed text-[8.5px] font-bold uppercase shrink-0">Popular</span>` : ''}
-                          </div>
-                          <span class="text-[11px] font-semibold mt-0.5 ${isSelected ? 'text-[#ffd79b]' : 'text-on-surface-variant'}">${priceLabel}</span>
-                        </button>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-                ` : ''}
-              </div>
-            </div>
-            ` : ''}
-
-            <!-- Compact Quantity Selector (Express Buy Now (Instant UPI / Cards) & Add to Cart served via Sticky Footer) -->
-            <div class="flex items-center justify-between py-2 border-y border-[#e4e0d8]/80 my-1">
-              <span class="text-xs font-bold text-primary tracking-tight">Quantity</span>
-              <div class="flex items-center gap-3">
-                <div class="h-9 bg-surface-container-low rounded-xl flex items-center px-1 border border-[#e4e0d8]">
-                  <button type="button" aria-label="Decrease quantity" onclick="window.changePdpQty(-1)" class="w-8 h-8 flex items-center justify-center text-primary font-bold cursor-pointer hover:bg-surface-container active:scale-95 rounded-lg transition-all">
-                    <span class="material-symbols-outlined text-sm" aria-hidden="true">remove</span>
-                  </button>
-                  <span id="pdp-qty-value" class="w-8 text-center font-spec-numeral text-xs font-bold text-primary">${AppState.pdpQty}</span>
-                  <button type="button" aria-label="Increase quantity" onclick="window.changePdpQty(1)" class="w-8 h-8 flex items-center justify-center text-primary font-bold cursor-pointer hover:bg-surface-container active:scale-95 rounded-lg transition-all">
-                    <span class="material-symbols-outlined text-sm" aria-hidden="true">add</span>
-                  </button>
-                </div>
-                <span id="pdp-qty-total" class="text-xs font-spec-numeral font-bold text-secondary ${AppState.pdpQty > 1 ? '' : 'hidden'}">Total: ${formatINR(totalCtaPrice)}</span>
-              </div>
-            </div>
-
-            <!-- Custom Memory / Engraving Note (Included Free) -->
-            <div class="p-3.5 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex flex-col gap-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <label for="pdp-custom-note" class="text-xs font-bold text-primary flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-sm text-[#9e3322]" aria-hidden="true">edit_note</span>
-                  <span>${product.isCustomizable ? 'Personalization / Couple Name & Date Engraving (Free)' : 'Order Note / Batch Request (Optional)'}</span>
-                </label>
-                <span class="text-[10px] font-bold text-[#9e3322] uppercase tracking-wider bg-[#ffe4de] px-2 py-0.5 rounded-full shrink-0">Included</span>
-              </div>
-              <input id="pdp-custom-note" type="text" value="${esc(AppState.pdpCustomNote)}" oninput="window.setPdpCustomNote(this.value)" placeholder="${product.isCustomizable ? 'e.g. Aarav & Meera • 12 Oct 2026 • Gold Foil Calligraphy' : 'e.g. Include printed ASTM Certificate of Analysis with shipment'}" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 text-[13.5px] text-primary placeholder:text-gray-400 placeholder:text-[13px] focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary transition-all box-border leading-normal">
-            </div>
-
-            <!-- Compact Buy More, Save More Strip -->
-            <div class="p-3.5 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex flex-col gap-2">
-              <div class="flex items-center justify-between">
-                <h2 class="text-[11px] font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider">
-                  <span class="material-symbols-outlined text-secondary text-sm" aria-hidden="true">local_offer</span>
-                  <span>Buy More, Save More</span>
-                </h2>
-                <span class="text-[11px] text-secondary font-semibold">Auto discount</span>
-              </div>
-              <div id="pdp-tier-strip" class="grid grid-cols-3 gap-2 text-center">
-                <div data-tier="1" class="p-2 rounded-lg border transition-all ${AppState.pdpQty < 3 ? 'bg-primary text-white border-primary shadow-xs' : 'bg-white text-primary border-[#e4e0d8]'}">
-                  <span class="text-[10px] block ${AppState.pdpQty < 3 ? 'text-white/85' : 'text-on-surface-variant'}">1–2</span>
-                  <span class="font-spec-numeral text-xs sm:text-sm font-bold block mt-0.5">${formatINR(tier1Price)}</span>
-                  <span class="text-[9px] block ${AppState.pdpQty < 3 ? 'text-white/70' : 'text-outline'}">Regular</span>
-                </div>
-                <div data-tier="2" class="p-2 rounded-lg border transition-all ${AppState.pdpQty >= 3 && AppState.pdpQty < 6 ? 'bg-primary text-white border-primary shadow-xs' : 'bg-white text-primary border-[#e4e0d8]'}">
-                  <span class="text-[10px] block ${AppState.pdpQty >= 3 && AppState.pdpQty < 6 ? 'text-white/85' : 'text-on-surface-variant'}">3–5</span>
-                  <span class="font-spec-numeral text-xs sm:text-sm font-bold block mt-0.5">${formatINR(tier2Price)}</span>
-                  <span class="text-[9px] font-bold ${AppState.pdpQty >= 3 && AppState.pdpQty < 6 ? 'text-secondary-fixed' : 'text-secondary'} block">8% off</span>
-                </div>
-                <div data-tier="3" class="p-2 rounded-lg border transition-all ${AppState.pdpQty >= 6 ? 'bg-primary text-white border-primary shadow-xs' : 'bg-white text-primary border-[#e4e0d8]'}">
-                  <span class="text-[10px] block ${AppState.pdpQty >= 6 ? 'text-white/85' : 'text-on-surface-variant'}">6+</span>
-                  <span class="font-spec-numeral text-xs sm:text-sm font-bold block mt-0.5">${formatINR(tier3Price)}</span>
-                  <span class="text-[9px] font-bold ${AppState.pdpQty >= 6 ? 'text-secondary-fixed' : 'text-secondary'} block">16% off</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Live Indian PIN Code Serviceability Check -->
-            <div class="p-3.5 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex flex-col gap-2">
-              <div class="flex items-center justify-between gap-2">
-                <label for="pdp-pincode-input" class="text-xs font-bold text-primary flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-sm text-primary" aria-hidden="true">local_shipping</span>
-                  <span>Express Delivery &amp; Pickup Estimation</span>
-                </label>
-                <span class="text-[11px] text-secondary font-semibold shrink-0">Solvent Safe Sealed</span>
-              </div>
-              <form novalidate class="flex gap-2" onsubmit="event.preventDefault(); window.verifyPdpPincode();">
-                <input id="pdp-pincode-input" type="text" maxlength="6" aria-label="Enter 6-digit PIN code" value="${esc(pinInfo.pin)}" placeholder="Enter 6-digit PIN code" style="height: 40px; min-height: 40px;" class="min-w-0 flex-1 h-10 min-h-[40px] px-3 py-2 bg-white rounded-[10px] border border-[#d1d1d6] hover:border-gray-400 font-spec-numeral text-[13.5px] text-primary focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary transition-all box-border leading-normal">
-                <button type="submit" style="height: 40px; min-height: 40px;" class="px-4 h-10 min-h-[40px] rounded-[10px] bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container active:scale-95 transition-all cursor-pointer shrink-0 shadow-2xs">Verify</button>
-              </form>
-              <div id="pdp-pincode-result" class="p-2.5 rounded-lg bg-white border border-[#e4e0d8]/60 text-xs text-primary flex items-start gap-2">
-                <span class="material-symbols-outlined text-[#266b4e] text-base shrink-0 mt-0.5" aria-hidden="true">verified_user</span>
-                <span><strong>PIN ${esc(pinInfo.pin)} (${esc(pinInfo.city)})</strong> — Serviceable via ${esc(pinInfo.courier)}. Delivery charge &amp; dispatch details confirmed at checkout.</span>
-              </div>
-            </div>
-
-            <!-- Key Details Near Purchase Action (Dimensions, Package Contents, Availability) -->
-            <div id="pdp-key-details-card" class="p-3.5 rounded-xl bg-white border border-[#e4e0d8] grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              <div class="flex flex-col gap-0.5">
-                <span class="text-[10.5px] font-semibold text-on-surface-variant uppercase tracking-wider">Dimensions / Size</span>
-                <span class="font-bold text-primary">${esc(activeSize?.label || product.specs?.dimensions || product.unitPriceLabel || 'Standard')}</span>
-              </div>
-              <div class="flex flex-col gap-0.5">
-                <span class="text-[10.5px] font-semibold text-on-surface-variant uppercase tracking-wider">Package Contents</span>
-                <span class="font-bold text-primary">${esc(product.specs?.packageContents || product.unitPriceLabel || '1 Unit')}</span>
-              </div>
-              <div class="flex flex-col gap-0.5">
-                <span class="text-[10.5px] font-semibold text-on-surface-variant uppercase tracking-wider">Availability</span>
-                <span class="font-bold ${product.inStock === false ? 'text-[#9e3322]' : 'text-[#266b4e]'}">${product.inStock === false ? 'Out of Stock' : 'In Stock'}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Frequently Paired Bundle (Desktop Left Col Row 2, Mobile after Purchase) -->
-          <div class="lg:col-span-6 lg:col-start-1 rounded-2xl p-4 bg-surface-container-low/80 border border-[#e4e0d8] flex flex-col gap-3">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="font-headline-sm text-base text-primary font-bold">Frequently Paired Bundle</h2>
-              <span class="bg-secondary text-on-secondary font-spec-numeral text-[11px] px-2.5 py-0.5 rounded-full font-bold shrink-0">Save ₹349</span>
-            </div>
-            <div class="flex items-center justify-between gap-2 py-1 overflow-x-auto no-scrollbar">
-              <div class="flex flex-col items-center text-center w-24 shrink-0">
-                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.ultraclearMain))}" alt="UltraClear 3:1" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
-                <span class="text-[11px] font-semibold text-primary mt-1 truncate w-full">UltraClear 3:1</span>
-                <span class="font-spec-numeral text-xs text-secondary font-bold">₹1,299</span>
-              </div>
-              <span class="material-symbols-outlined text-secondary" aria-hidden="true">add</span>
-              <div class="flex flex-col items-center text-center w-24 shrink-0">
-                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.agateMold))}" alt="Agate Mold" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
-                <span class="text-[11px] font-semibold text-primary mt-1 truncate w-full">Agate Mold</span>
-                <span class="font-spec-numeral text-xs text-secondary font-bold">₹449</span>
-              </div>
-              <span class="material-symbols-outlined text-secondary" aria-hidden="true">add</span>
-              <div class="flex flex-col items-center text-center w-24 shrink-0">
-                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.foilFlakes))}" alt="Foil Flakes" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
-                <span class="text-[11px] font-semibold text-primary mt-1 truncate w-full">Foil Flakes</span>
-                <span class="font-spec-numeral text-xs text-secondary font-bold">₹899</span>
-              </div>
-            </div>
-            <div class="p-3 rounded-xl bg-white border border-[#e4e0d8] flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div class="flex items-baseline gap-1.5">
-                  <span class="font-spec-numeral text-lg font-bold text-primary">₹2,298</span>
-                  <span class="font-spec-numeral text-xs line-through text-outline">₹2,647</span>
-                </div>
-                <p class="text-[11px] text-secondary font-medium">Complete 3:1 resin + agate mold + foil flakes combo</p>
-              </div>
-              <button type="button" onclick="window.addStudioBundle(this)" class="min-h-[44px] px-4 py-2.5 rounded-lg bg-secondary hover:opacity-95 text-on-secondary text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0 transition-opacity">
-                <span class="material-symbols-outlined text-base" aria-hidden="true">shopping_bag</span>
-                <span>Add 3 Items</span>
-              </button>
-            </div>
-          </div>
+      <div id="pdp-loading-shell" class="max-w-7xl mx-auto px-3.5 sm:px-8 pt-2 sm:pt-5 pb-28 sm:pb-12 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8" aria-busy="true" aria-live="polite">
+        <div class="lg:col-span-6">
+          <div class="w-full aspect-square rounded-2xl skeleton-box"></div>
         </div>
-
-        <!-- Product Description, Care & Category-Specific Specifications (Below Purchase Fold) -->
-        <section class="px-4 sm:px-8 pt-10 flex flex-col gap-4">
-          ${product.description ? `
-            <div class="p-4 sm:p-5 rounded-2xl bg-white border border-[#e4e0d8] flex flex-col gap-2">
-              <h2 class="font-headline-sm text-lg text-primary font-bold">About This Product</h2>
-              <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed">${esc(product.description)}</p>
-            </div>
-          ` : ''}
-          <div class="border-t border-[#e4e0d8] pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <span class="font-label-sm text-xs uppercase tracking-wider text-secondary font-bold">Product Specifications</span>
-              <h2 class="font-headline-sm text-xl text-primary font-bold">Specifications &amp; Care</h2>
-            </div>
-          </div>
-
-          <div class="rounded-2xl overflow-hidden border border-[#e4e0d8] bg-white text-xs shadow-xs">
-            <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#e4e0d8]">
-              ${(() => {
-                const isResinCat = String(product.id || '').startsWith('vk-cat-res-') || ['casting', 'deep_pour', 'uv_resin'].includes(String(product.category || '').toLowerCase());
-                const leftRows = isResinCat ? [
-                  ['SKU', product.sku || product.id],
-                  ['Mix Ratio', (product.specs && product.specs.mixRatioWeight) || `${product.ratio || '3:1'} by Weight`],
-                  ['Working Pot Life', (product.specs && product.specs.workingPotLife) || product.potLife || '45 Minutes'],
-                  ['Demold Time', (product.specs && product.specs.demoldDuration) || '24 Hours']
-                ] : [
-                  ['SKU', product.sku || product.id],
-                  ['Category', String(product.category || 'craft').replace(/_/g, ' ')],
-                  ['Dimensions / Size', activeSize?.label || product.specs?.dimensions || product.unitPriceLabel || 'Standard'],
-                  ['Package Contents', product.specs?.packageContents || product.unitPriceLabel || '1 Unit']
-                ];
-                const rightRows = isResinCat ? [
-                  ['Full Cure', (product.specs && product.specs.fullGlassCure) || product.cureTime || '48 – 72 Hours'],
-                  ['Max Pour Depth', (product.specs && product.specs.maxDepth) || product.pourDepth || '20mm'],
-                  ['Hardness', (product.specs && product.specs.hardness) || '83D'],
-                  ['Care & Storage', 'Store tightly sealed in a cool, dry place away from direct sunlight.']
-                ] : [
-                  ['Material', product.specs?.material || (product.category === 'molds' ? 'Flexible Silicone' : 'Studio Grade')],
-                  ...(product.brand && String(product.brand).trim() ? [['Brand', String(product.brand).trim()]] : []),
-                  ['Usage', product.specs?.usage || 'Clean after use and store flat away from dust and heat.'],
-                  ['Availability', product.inStock === false ? 'Out of Stock' : 'In Stock']
-                ];
-                return `
-                  <div class="divide-y divide-[#e4e0d8]">
-                    ${leftRows.map(([k, v], i) => `
-                      <div class="flex items-center justify-between gap-3 p-3.5 ${i % 2 === 0 ? 'bg-surface-container-low/50' : 'bg-white'} min-w-0">
-                        <span class="font-medium text-on-surface-variant">${esc(k)}</span>
-                        <span class="font-spec-numeral font-bold text-primary text-right ${k === 'SKU' ? 'sku-badge' : ''}">${esc(v)}</span>
-                      </div>
-                    `).join('')}
-                  </div>
-                  <div class="divide-y divide-[#e4e0d8]">
-                    ${rightRows.map(([k, v], i) => `
-                      <div class="flex items-center justify-between gap-3 p-3.5 ${i % 2 === 0 ? 'bg-surface-container-low/50' : 'bg-white'} min-w-0">
-                        <span class="font-medium text-on-surface-variant">${esc(k)}</span>
-                        <span class="font-spec-numeral font-bold text-primary text-right">${esc(v)}</span>
-                      </div>
-                    `).join('')}
-                  </div>
-                `;
-              })()}
-            </div>
-          </div>
-
-          <!-- Downloadable TDS & SDS Triggers -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <button type="button" onclick="window.openTdsModal('tds')" class="min-h-[52px] p-3.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-secondary hover:shadow-xs transition-all text-primary flex items-center gap-3 text-left cursor-pointer group">
-              <div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center text-secondary group-hover:bg-primary group-hover:text-white transition-colors shrink-0">
-                <span class="material-symbols-outlined text-xl" aria-hidden="true">picture_as_pdf</span>
-              </div>
-              <div>
-                <p class="text-xs font-bold text-primary">TDS (Spec Sheet)</p>
-                <p class="text-[11px] text-on-surface-variant">Interactive Lab Data • PDF Format</p>
-              </div>
-            </button>
-            <button type="button" onclick="window.openTdsModal('sds')" class="min-h-[52px] p-3.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-secondary hover:shadow-xs transition-all text-primary flex items-center gap-3 text-left cursor-pointer group">
-              <div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center text-secondary group-hover:bg-primary group-hover:text-white transition-colors shrink-0">
-                <span class="material-symbols-outlined text-xl" aria-hidden="true">security</span>
-              </div>
-              <div>
-                <p class="text-xs font-bold text-primary">SDS (Safety Sheet)</p>
-                <p class="text-[11px] text-on-surface-variant">ISO 11014 Zero-VOC Certification</p>
-              </div>
-            </button>
-          </div>
-        </section>
-
-        <!-- Reviews Section -->
-        <section id="pdp-reviews" class="px-4 sm:px-8 pt-10 flex flex-col gap-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#e4e0d8] pt-8">
-            <div>
-              <span class="font-label-sm text-xs uppercase tracking-wider text-secondary font-bold">Customer Feedback</span>
-              <h2 class="font-headline-sm text-xl text-primary font-bold">Customer Reviews${prodReviews.length > 0 ? ` (${prodReviews.length})` : ''}</h2>
-              <p class="text-[11px] text-on-surface-variant mt-0.5">Reviews &amp; feedback are limited to verified customers.</p>
-            </div>
-            <button id="pdp-write-review-btn" type="button" onclick="window.openReviewSheet('${esc(product.id)}')" class="self-start min-h-[44px] px-4 py-2 rounded-lg border border-primary text-primary text-xs font-bold hover:bg-surface-container-high cursor-pointer transition-colors">
-              + Write a Review
-            </button>
-          </div>
-          <div id="pdp-verified-buyer-notice" role="status" class="hidden p-3 rounded-xl bg-[#F5EFE2] border border-[#AB8B4F]/50 text-xs font-medium text-[#081D32]"></div>
-
-          ${prodReviews.length > 0 ? `
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              ${prodReviews.map(r => {
-                const numericRating = Math.max(0.5, Math.min(5, Number(r.rating) || 5));
-                const fullStars = Math.floor(numericRating);
-                const hasHalf = (numericRating - fullStars) >= 0.5;
-                const emptyStars = Math.max(0, 5 - fullStars - (hasHalf ? 1 : 0));
-                return `
-                <div class="ram-card p-4 flex flex-col gap-2 bg-white min-w-0">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-primary truncate">${esc(r.author)}</span>
-                    ${r.verified
-                      ? `<span class="text-[11px] text-[#266b4e] font-semibold shrink-0">✓ Verified Purchase • ${esc(r.date)}</span>`
-                      : `<span class="text-[11px] text-on-surface-variant font-medium shrink-0">Customer Review • ${esc(r.date)}</span>`
-                    }
-                  </div>
-                  <div class="flex items-center gap-1.5 text-[#B18B45] text-xs" aria-label="${numericRating} out of 5 stars">
-                    <span>${'★'.repeat(fullStars)}${hasHalf ? '⯨' : ''}${'☆'.repeat(emptyStars)}</span>
-                    <span class="text-[11px] font-semibold text-primary font-spec-numeral">${numericRating.toFixed(1)}</span>
-                  </div>
-                  ${Array.isArray(r.tags) && r.tags.length > 0 ? `
-                    <div class="flex flex-wrap gap-1.5">
-                      ${r.tags.map(tag => `<span class="px-2 py-0.5 rounded-full bg-[#F5EFE2] border border-[#AB8B4F]/60 text-[10.5px] font-medium text-[#081D32]">${esc(tag)}</span>`).join('')}
-                    </div>
-                  ` : ''}
-                  <p class="text-xs text-on-surface-variant leading-relaxed break-anywhere">${esc(r.text)}</p>
-                  ${Array.isArray(r.photos) && r.photos.length > 0 ? `
-                    <div class="flex items-center gap-2 pt-1 overflow-x-auto no-scrollbar">
-                      ${r.photos.map((src, pIdx) => `<img src="${esc(src)}" alt="Customer review photo ${pIdx + 1}" class="w-14 h-14 rounded-lg object-cover border border-[#e4e0d8] shrink-0" loading="lazy">`).join('')}
-                    </div>
-                  ` : ''}
-                </div>
-              `;}).join('')}
-            </div>
-          ` : `
-            <div class="p-6 rounded-2xl bg-surface-container-low border border-[#e4e0d8] text-center flex flex-col items-center gap-2">
-              <p class="text-sm font-semibold text-primary">No customer reviews yet</p>
-              <p class="text-xs text-on-surface-variant">Be the first customer to share your thoughts on this product.</p>
-            </div>
-          `}
-        </section>
-
-        <!-- Recently Viewed & Curated Recommendations -->
-        <section class="px-4 sm:px-8 pt-8 flex flex-col gap-4">
-          <div class="flex items-center justify-between border-t border-[#e4e0d8] pt-6">
-            <div>
-              <span class="font-label-sm text-xs uppercase tracking-wider text-[#9e3322] font-bold">Continue Exploring</span>
-              <h2 class="font-headline-sm text-xl text-primary font-bold">Recently Viewed &amp; Curated For You</h2>
-            </div>
-            <button type="button" onclick="window.navigateTo('catalog', 'all')" class="min-h-[44px] px-3 text-xs font-bold text-secondary hover:underline cursor-pointer">Full Catalogue →</button>
-          </div>
-          <div class="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-4">
-            ${Store.getRecentlyViewedProducts(product.id, 4).map((p, idx) => renderProductCard(p, false, 4 + idx)).join('')}
-          </div>
-        </section>
+        <div class="lg:col-span-6 flex flex-col gap-3 pt-1">
+          <div class="h-3 w-24 rounded skeleton-box"></div>
+          <div class="h-6 w-4/5 rounded-lg skeleton-box"></div>
+          <div class="h-4 w-full rounded skeleton-box"></div>
+          <div class="h-4 w-2/3 rounded skeleton-box"></div>
+          <div class="h-7 w-28 rounded-lg skeleton-box mt-2"></div>
+          <div class="h-12 w-full rounded-xl skeleton-box mt-3"></div>
+        </div>
       </div>
-
-      <!-- Coordinated Floating Frosted Glass Purchase Dock (Mobile <1024px) & Preserved Desktop Action Bar (>=1024px) -->
-      <aside id="pdp-purchase-dock" aria-label="Product Purchase Actions" class="vk-pdp-dock-wrapper fixed inset-x-0 z-40 px-3 lg:bottom-0 lg:px-8 lg:py-2.5 lg:block lg:bg-white/95 lg:backdrop-blur-md lg:border-t lg:border-[#e4e0d8] lg:shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pointer-events-none lg:pointer-events-auto flex justify-center">
-        <div class="vk-frosted-purchase-dock pointer-events-auto w-full max-w-[450px] rounded-[24px] p-1.5 lg:p-0 lg:max-w-7xl lg:mx-auto lg:rounded-none lg:flex lg:items-center lg:justify-between lg:gap-6">
-          
-          <!-- Left: Product Context (Desktop >=1024px only, preserved identically) -->
-          <div class="vk-pdp-desktop-context items-center gap-3 min-w-0 flex-1">
-            ${activeImg ? `
-              <img src="${esc(optimizeProductImgUrl(activeImg))}" alt="${esc(product.name)}" class="w-11 h-11 rounded-xl object-cover border border-[#e4e0d8] bg-surface-container shrink-0" loading="lazy">
-            ` : ''}
-            <div class="flex flex-col min-w-0">
-              <span class="text-xs text-primary font-bold truncate max-w-xs md:max-w-sm">
-                ${esc(product.name)}
-              </span>
-              <div class="flex items-baseline gap-1.5 flex-wrap">
-                <span id="pdp-dock-desktop-price" class="font-spec-numeral text-sm font-bold text-primary">${formatINR(totalCtaPrice)}</span>
-                ${discountPct > 0 ? `
-                  <span id="pdp-dock-desktop-discount" class="text-[9.5px] text-emerald-700 font-bold bg-emerald-50 px-1 rounded border border-emerald-200">${discountPct}% off</span>
-                ` : ''}
-              </div>
-            </div>
-          </div>
-
-          <!-- Right: Coordinated Dual Action Buttons (50/50 inside floating frosted pill on mobile, preserved on desktop) -->
-          <div class="grid ${product.isCustomOrderPiece ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5 sm:gap-2 lg:gap-3 w-full lg:w-auto lg:flex lg:items-center lg:justify-end">
-            <!-- Add to Cart (Hidden for Custom Order pieces so Buy Now stays isolated from Bag) -->
-            ${!product.isCustomOrderPiece ? `
-            <button
-              type="button"
-              id="pdp-add-to-cart-btn"
-              onclick="window.addPdpToCart({button: this})"
-              ${product.inStock === false ? 'disabled' : ''}
-              class="vk-bag-add w-full lg:min-w-[155px] lg:w-auto min-h-[48px] h-12 lg:h-[52px] px-3 lg:px-6 rounded-[18px] lg:rounded-2xl border border-[#031a38]/15 lg:border-[1.5px] lg:border-[#d8d4cb] bg-white/60 hover:bg-white/85 lg:bg-white lg:hover:bg-surface-container active:scale-[0.97] text-[#031a38] lg:text-[#1a1a1a] font-bold text-sm lg:text-base flex items-center justify-center transition-all cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#031a38] focus-visible:ring-offset-1 ${product.inStock === false ? 'opacity-50 cursor-not-allowed' : ''}"
-            >
-              <span id="pdp-cta-label" class="whitespace-nowrap">${product.inStock === false ? 'Out of Stock' : 'Add to Bag'}</span>
-            </button>
-            ` : ''}
-
-            <!-- Buy Now with Dynamic Price (Solid, high-contrast primary brand action) -->
-            <button
-              type="button"
-              id="pdp-buy-now-btn"
-              onclick="window.buyNowPdp()"
-              ${product.inStock === false ? 'disabled' : ''}
-              class="w-full lg:min-w-[165px] lg:w-auto min-h-[48px] h-12 lg:h-[52px] px-3 lg:px-6 rounded-[18px] lg:rounded-2xl bg-[#9e3322] hover:bg-[#852a1b] active:scale-[0.97] text-white font-bold flex flex-col items-center justify-center transition-all cursor-pointer shadow-sm leading-tight py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#031a38] focus-visible:ring-offset-2 ${product.inStock === false ? 'opacity-50 cursor-not-allowed' : ''}"
-            >
-              <span class="text-sm lg:text-base font-bold leading-none">${product.inStock === false ? 'Unavailable' : 'Buy Now'}</span>
-              ${product.inStock !== false ? `
-                <span id="pdp-buy-now-price" class="text-[11.5px] lg:text-[13px] font-semibold text-[#ffe4de] leading-none mt-1 font-spec-numeral">at ${formatINR(totalCtaPrice)}</span>
-              ` : ''}
-            </button>
-          </div>
-
-        </div>
-      </aside>
     `;
+  }
+
+  function renderPdpLoadErrorHtml() {
+    return `
+      <div id="pdp-load-error" class="max-w-lg mx-auto px-4 py-16 text-center space-y-4 min-h-[60vh] flex flex-col items-center justify-center">
+        <div class="w-12 h-12 rounded-2xl bg-[#fdf1ef] text-[#9e3322] flex items-center justify-center">
+          <span class="material-symbols-outlined text-2xl" aria-hidden="true">wifi_off</span>
+        </div>
+        <h2 class="font-serif font-bold text-lg text-primary">Could not load product details</h2>
+        <p class="text-xs sm:text-sm text-on-surface-variant max-w-sm">${esc(_pdpLoadError || 'Check your connection and try again.')}</p>
+        <button type="button" onclick="window.retryLoadPdpModule()" class="min-h-[42px] px-5 py-2 rounded-xl bg-primary hover:bg-[#06244c] text-white text-xs font-bold cursor-pointer transition-colors">Try Again</button>
+      </div>
+    `;
+  }
+
+  function loadPdpModule() {
+    if (initPdpIfReady()) return Promise.resolve(window.VistaraPdp);
+    if (_pdpLoadPromise) return _pdpLoadPromise;
+    _pdpLoadError = '';
+    _pdpLoadPromise = new Promise((resolve, reject) => {
+      if (typeof document === 'undefined') {
+        reject(new Error('Product view is unavailable in this environment.'));
+        return;
+      }
+      const existing = document.querySelector('script[data-vk-pdp]');
+      if (existing) existing.remove();
+      const script = document.createElement('script');
+      script.src = PDP_MODULE_SRC;
+      script.async = true;
+      script.setAttribute('data-vk-pdp', '1');
+      script.onload = () => {
+        if (initPdpIfReady()) {
+          resolve(window.VistaraPdp);
+        } else {
+          reject(new Error('Product view module did not initialize.'));
+        }
+      };
+      script.onerror = () => {
+        reject(new Error('Unable to download product details. Check your connection and try again.'));
+      };
+      document.head.appendChild(script);
+    }).then((mod) => {
+      _pdpLoadError = '';
+      if (AppState.currentRoute === 'product') {
+        renderActiveView({ preserveScroll: true });
+      }
+      return mod;
+    }).catch((err) => {
+      _pdpLoadPromise = null;
+      _pdpLoadError = (err && err.message) ? String(err.message) : 'Unable to load product details.';
+      if (AppState.currentRoute === 'product') {
+        renderActiveView({ preserveScroll: true });
+      }
+      throw err;
+    });
+    return _pdpLoadPromise;
+  }
+
+  window.loadPdpModule = loadPdpModule;
+  window.retryLoadPdpModule = function () {
+    _pdpLoadPromise = null;
+    _pdpLoadError = '';
+    if (AppState.currentRoute === 'product') {
+      renderActiveView({ preserveScroll: true });
+    }
+    loadPdpModule().catch(() => {});
+  };
+
+  function renderPdpView() {
+    if (initPdpIfReady()) {
+      return window.VistaraPdp.renderPdpView();
+    }
+    if (_pdpLoadError) {
+      return renderPdpLoadErrorHtml();
+    }
+    loadPdpModule().catch(() => {});
+    return renderPdpSkeletonHtml();
+  }
+
+  // Warm PDP bundle on intent (pointerdown/touchstart on product links/cards)
+  if (typeof document !== 'undefined') {
+    const warmPdp = (ev) => {
+      const target = ev.target && ev.target.closest ? ev.target.closest('[onclick*="preloadProductPdpImages"], [data-product-id], a[href*="#/product"]') : null;
+      if (target && !initPdpIfReady() && !_pdpLoadPromise && !_pdpLoadError) {
+        loadPdpModule().catch(() => {});
+      }
+    };
+    document.addEventListener('pointerdown', warmPdp, { passive: true, capture: true });
+    document.addEventListener('touchstart', warmPdp, { passive: true, capture: true });
   }
 
   // =========================================================================

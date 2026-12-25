@@ -7,6 +7,7 @@ module.exports = {
     './custom-studio-view.js',
     './profile-view.js',
     './orders-view.js',
+    './pdp-view.js',
     './store-bridge.js',
     './privacy.html',
     './terms.html',
