@@ -836,10 +836,10 @@ test('Decisions 2, 3 & 4: 2-Step Auth vs Checkout Address, 1-Click Google/Apple 
   const logoPath = path.join(ROOT, 'vistara-krafts-logo.jpg');
   assert.ok(fs.existsSync(logoPath), 'vistara-krafts-logo.jpg must exist in project root');
   assert.ok(fs.statSync(logoPath).size > 5000, 'vistara-krafts-logo.jpg must be a valid image file');
-  assert.strictEqual(Store.IMAGES.logoVistara, './vistara-krafts-logo.jpg');
+  assert.strictEqual(Store.IMAGES.logoVistara, '/vistara-krafts-logo-128.webp');
 
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(indexHtml.includes('./vistara-krafts-logo.jpg'), 'index.html must display official ./vistara-krafts-logo.jpg');
+  assert.ok(indexHtml.includes('/vistara-krafts-logo-128.webp'), 'index.html must display official /vistara-krafts-logo-128.webp');
   assert.ok(indexHtml.includes('id="cloudflare-auth-modal"'), 'index.html must include #cloudflare-auth-modal');
   assert.ok(indexHtml.includes('id="account-bar-modal"'), 'index.html must include top-bar #account-bar-modal');
   assert.ok(indexHtml.includes('./supabase-config.js'), 'index.html must load ./supabase-config.js');

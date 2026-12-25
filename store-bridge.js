@@ -37,8 +37,8 @@
 
   // Verified studio & product photography from Supabase Storage CDN
   const IMAGES = {
-    logoVistara: './vistara-krafts-logo.jpg',
-    logoPotry: './vistara-krafts-logo.jpg',
+    logoVistara: '/vistara-krafts-logo-128.webp',
+    logoPotry: '/vistara-krafts-logo-128.webp',
     avatarPatron: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/resin_bottles_set.webp',
     resin201: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/resin_bottles_set.webp',
     resin301: 'https://niamxrskqhjvzwxomxrx.supabase.co/storage/v1/object/public/product-images/resin_bottles_set.webp',
