@@ -19,6 +19,7 @@ const STATIC_ASSETS = [
   'bag-view.js',
   'custom-studio-view.js',
   'profile-view.js',
+  'orders-view.js',
   'app.js',
   'styles.css',
   'tokens.css',

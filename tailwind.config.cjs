@@ -6,6 +6,7 @@ module.exports = {
     './bag-view.js',
     './custom-studio-view.js',
     './profile-view.js',
+    './orders-view.js',
     './store-bridge.js',
     './privacy.html',
     './terms.html',
