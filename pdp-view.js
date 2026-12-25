@@ -18,6 +18,59 @@
     const window = global;
     const document = global.document;
 
+    let activeLightboxGallery = [];
+    let activeLightboxTitle = '';
+
+    window.openPdpLightbox = function () {
+      if (typeof window.openLightbox !== 'function') return;
+      const idx = Math.max(0, Number(AppState && AppState.pdpGalleryIdx) || 0);
+      const src = activeLightboxGallery[idx] || activeLightboxGallery[0] || '';
+      if (!src) return;
+      window.openLightbox(optimizeProductImgUrl(src, 1200), activeLightboxTitle);
+    };
+
+    window.handlePdpShare = function (title) {
+      const shareUrl = window.location.href;
+      const shareTitle = String(title || 'Vistāra Krafts');
+      if (window.navigator && typeof window.navigator.share === 'function') {
+        window.navigator.share({ title: shareTitle, url: shareUrl }).catch((err) => {
+          if (err && err.name === 'AbortError') return;
+          if (window.navigator.clipboard && typeof window.navigator.clipboard.writeText === 'function') {
+            window.navigator.clipboard.writeText(shareUrl).then(() => {
+              if (typeof window.showToast === 'function') window.showToast('Link copied', 'Product link copied to clipboard.');
+            }).catch(() => {});
+          }
+        });
+        return;
+      }
+      if (window.navigator && window.navigator.clipboard && typeof window.navigator.clipboard.writeText === 'function') {
+        window.navigator.clipboard.writeText(shareUrl).then(() => {
+          if (typeof window.showToast === 'function') window.showToast('Link copied', 'Product link copied to clipboard.');
+        }).catch(() => {});
+      }
+    };
+
+    window.togglePdpPincodeForm = function () {
+      const wrap = document.getElementById('pdp-pincode-form-wrap');
+      if (!wrap) return;
+      const opening = wrap.classList.contains('hidden');
+      wrap.classList.toggle('hidden');
+      if (opening) {
+        const input = document.getElementById('pdp-pincode-input');
+        if (input && typeof input.focus === 'function') input.focus();
+      }
+    };
+
+    window.togglePdpNoteInput = function () {
+      const wrap = document.getElementById('pdp-note-form-wrap');
+      const toggleBtn = document.getElementById('pdp-note-toggle-btn');
+      if (!wrap) return;
+      wrap.classList.remove('hidden');
+      if (toggleBtn) toggleBtn.classList.add('hidden');
+      const input = document.getElementById('pdp-custom-note');
+      if (input && typeof input.focus === 'function') input.focus();
+    };
+
   function renderPdpView() {
     const product = Store.getProductById(AppState.currentProductId);
     if (!product) {
@@ -101,6 +154,11 @@
     const activeImg = gallery[AppState.pdpGalleryIdx] || gallery[0];
     const isFav = Store.isWishlisted(product.id);
     const pinInfo = Store.getPincodeInfo();
+    const isResinCat = String(product.id || '').startsWith('vk-cat-res-') || ['casting', 'deep_pour', 'uv_resin'].includes(String(product.category || '').toLowerCase());
+    const hasSavedPin = Boolean(pinInfo && String(pinInfo.pin || '').trim());
+    const noteExpanded = Boolean(product.isCustomizable || (AppState.pdpCustomNote && String(AppState.pdpCustomNote).trim()));
+    activeLightboxGallery = gallery;
+    activeLightboxTitle = product.name || '';
     const prodReviews = (AppState.reviews && AppState.reviews[product.id]) || [];
     const reviewsCount = prodReviews.length;
     const avgRating = reviewsCount > 0
@@ -140,7 +198,8 @@
                       alt="${esc(product.name)} — View ${idx + 1}"
                       width="640"
                       height="640"
-                      class="w-full h-full object-cover select-none"
+                      onclick="window.openPdpLightbox()"
+                      class="w-full h-full object-cover select-none cursor-zoom-in lg:cursor-crosshair"
                       loading="${isActiveSlide ? 'eager' : 'lazy'}"
                       decoding="async"
                       draggable="false"
@@ -170,6 +229,16 @@
               <button type="button" aria-label="Save to Wishlist" data-wishlist-btn="${esc(product.id)}" onclick="window.handleWishlistToggle(event, '${esc(product.id)}')" class="absolute top-3.5 right-3.5 z-10 min-w-[44px] min-h-[44px] p-2 bg-transparent border-0 flex items-center justify-center ${isFav ? 'text-[#9e3322]' : 'text-white'} hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Save to Wishlist">
                 <svg class="w-6 h-6 ${isFav ? 'fill-[#9e3322]' : 'fill-none'} filter drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] transition-colors" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                </svg>
+              </button>
+              <!-- Floating Share Button (Matches Wishlist Aesthetic) -->
+              <button type="button" aria-label="Share product" onclick="event.stopPropagation(); window.handlePdpShare('${esc(product.name)}')" class="absolute top-[3.75rem] right-3.5 z-10 min-w-[44px] min-h-[44px] p-2 bg-transparent border-0 flex items-center justify-center text-white hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Share">
+                <svg class="w-5 h-5 fill-none filter drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="18" cy="5" r="3"/>
+                  <circle cx="6" cy="12" r="3"/>
+                  <circle cx="18" cy="19" r="3"/>
+                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+                  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
                 </svg>
               </button>
             </div>
@@ -310,16 +379,38 @@
               </div>
             </div>
 
-            <!-- Custom Memory / Engraving Note (Included Free) -->
-            <div class="p-3.5 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex flex-col gap-1.5">
+            <!-- Compact 3-Icon Trust Strip -->
+            <div class="flex items-center justify-between gap-2 px-1 py-1 text-[10.5px] sm:text-[11px] font-medium text-on-surface-variant">
+              <span class="inline-flex items-center gap-1 min-w-0">
+                <span class="material-symbols-outlined text-[14px] text-secondary shrink-0" aria-hidden="true">workspace_premium</span>
+                <span class="truncate">Handcrafted in India</span>
+              </span>
+              <span class="inline-flex items-center gap-1 min-w-0">
+                <span class="material-symbols-outlined text-[14px] text-secondary shrink-0" aria-hidden="true">inventory_2</span>
+                <span class="truncate">Insured Packaging</span>
+              </span>
+              <span class="inline-flex items-center gap-1 min-w-0">
+                <span class="material-symbols-outlined text-[14px] text-secondary shrink-0" aria-hidden="true">autorenew</span>
+                <span class="truncate">Easy Replacement</span>
+              </span>
+            </div>
+
+            <!-- Custom Memory / Engraving Note (Collapsible when optional & empty) -->
+            ${noteExpanded ? '' : `
+            <button id="pdp-note-toggle-btn" type="button" onclick="window.togglePdpNoteInput()" class="w-full py-2.5 px-3.5 rounded-xl bg-surface-container-low border border-dashed border-[#d1d1d6] hover:border-primary/50 text-xs font-semibold text-primary flex items-center gap-1.5 cursor-pointer transition-colors">
+              <span class="material-symbols-outlined text-sm text-[#9e3322]" aria-hidden="true">add</span>
+              <span>Add order note (optional)</span>
+            </button>
+            `}
+            <div id="pdp-note-form-wrap" class="${noteExpanded ? '' : 'hidden '}p-3.5 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex flex-col gap-1.5">
               <div class="flex items-center justify-between gap-2">
                 <label for="pdp-custom-note" class="text-xs font-bold text-primary flex items-center gap-1.5">
                   <span class="material-symbols-outlined text-sm text-[#9e3322]" aria-hidden="true">edit_note</span>
-                  <span>${product.isCustomizable ? 'Personalization / Couple Name & Date Engraving (Free)' : 'Order Note / Batch Request (Optional)'}</span>
+                  <span>${product.isCustomizable ? 'Personalization / Couple Name & Date Engraving (Free)' : 'Order Note (Optional)'}</span>
                 </label>
                 <span class="text-[10px] font-bold text-[#9e3322] uppercase tracking-wider bg-[#ffe4de] px-2 py-0.5 rounded-full shrink-0">Included</span>
               </div>
-              <input id="pdp-custom-note" type="text" value="${esc(AppState.pdpCustomNote)}" oninput="window.setPdpCustomNote(this.value)" placeholder="${product.isCustomizable ? 'e.g. Aarav & Meera • 12 Oct 2026 • Gold Foil Calligraphy' : 'e.g. Include printed ASTM Certificate of Analysis with shipment'}" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 text-[13.5px] text-primary placeholder:text-gray-400 placeholder:text-[13px] focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary transition-all box-border leading-normal">
+              <input id="pdp-custom-note" type="text" value="${esc(AppState.pdpCustomNote)}" oninput="window.setPdpCustomNote(this.value)" placeholder="${product.isCustomizable ? 'e.g. Aarav & Meera • 12 Oct 2026 • Gold Foil Calligraphy' : (isResinCat ? 'e.g. Include printed ASTM Certificate of Analysis with shipment' : 'e.g. Gift note, name preference, or special request')}" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 text-[13.5px] text-primary placeholder:text-gray-400 placeholder:text-[13px] focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary transition-all box-border leading-normal">
             </div>
 
             <!-- Compact Buy More, Save More Strip -->
@@ -350,43 +441,50 @@
               </div>
             </div>
 
-            <!-- Live Indian PIN Code Serviceability Check -->
-            <div class="p-3.5 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex flex-col gap-2">
+            <!-- Live Indian PIN Code Serviceability Check (Compact when saved) -->
+            <div class="p-3 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex flex-col gap-2">
               <div class="flex items-center justify-between gap-2">
-                <label for="pdp-pincode-input" class="text-xs font-bold text-primary flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-sm text-primary" aria-hidden="true">local_shipping</span>
-                  <span>Express Delivery &amp; Pickup Estimation</span>
-                </label>
-                <span class="text-[11px] text-secondary font-semibold shrink-0">Solvent Safe Sealed</span>
+                ${hasSavedPin ? `
+                  <div class="flex items-center gap-1.5 text-xs text-primary min-w-0">
+                    <span class="material-symbols-outlined text-sm text-[#266b4e] shrink-0" aria-hidden="true">local_shipping</span>
+                    <span class="truncate"><strong>PIN ${esc(pinInfo.pin)}</strong> (${esc(pinInfo.city)})</span>
+                    <button type="button" onclick="window.togglePdpPincodeForm()" class="text-[11px] font-bold text-secondary hover:underline cursor-pointer shrink-0 ml-1">Change</button>
+                  </div>
+                ` : `
+                  <label for="pdp-pincode-input" class="text-xs font-bold text-primary flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-sm text-primary" aria-hidden="true">local_shipping</span>
+                    <span>Express Delivery &amp; Pickup Estimation</span>
+                  </label>
+                `}
+                <span class="text-[11px] text-secondary font-semibold shrink-0">${isResinCat ? 'Solvent Safe Sealed' : 'Insured Packaging'}</span>
               </div>
-              <form novalidate class="flex gap-2" onsubmit="event.preventDefault(); window.verifyPdpPincode();">
-                <input id="pdp-pincode-input" type="text" maxlength="6" aria-label="Enter 6-digit PIN code" value="${esc(pinInfo.pin)}" placeholder="Enter 6-digit PIN code" style="height: 40px; min-height: 40px;" class="min-w-0 flex-1 h-10 min-h-[40px] px-3 py-2 bg-white rounded-[10px] border border-[#d1d1d6] hover:border-gray-400 font-spec-numeral text-[13.5px] text-primary focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary transition-all box-border leading-normal">
-                <button type="submit" style="height: 40px; min-height: 40px;" class="px-4 h-10 min-h-[40px] rounded-[10px] bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container active:scale-95 transition-all cursor-pointer shrink-0 shadow-2xs">Verify</button>
-              </form>
-              <div id="pdp-pincode-result" class="p-2.5 rounded-lg bg-white border border-[#e4e0d8]/60 text-xs text-primary flex items-start gap-2">
-                <span class="material-symbols-outlined text-[#266b4e] text-base shrink-0 mt-0.5" aria-hidden="true">verified_user</span>
-                <span><strong>PIN ${esc(pinInfo.pin)} (${esc(pinInfo.city)})</strong> — Serviceable via ${esc(pinInfo.courier)}. Delivery charge &amp; dispatch details confirmed at checkout.</span>
+              <div id="pdp-pincode-form-wrap" class="${hasSavedPin ? 'hidden ' : ''}flex flex-col gap-2">
+                <form novalidate class="flex gap-2" onsubmit="event.preventDefault(); window.verifyPdpPincode();">
+                  <input id="pdp-pincode-input" type="text" maxlength="6" aria-label="Enter 6-digit PIN code" value="${esc(pinInfo.pin)}" placeholder="Enter 6-digit PIN code" style="height: 40px; min-height: 40px;" class="min-w-0 flex-1 h-10 min-h-[40px] px-3 py-2 bg-white rounded-[10px] border border-[#d1d1d6] hover:border-gray-400 font-spec-numeral text-[13.5px] text-primary focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary transition-all box-border leading-normal">
+                  <button type="submit" style="height: 40px; min-height: 40px;" class="px-4 h-10 min-h-[40px] rounded-[10px] bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container active:scale-95 transition-all cursor-pointer shrink-0 shadow-2xs">Verify</button>
+                </form>
+                <div id="pdp-pincode-result" class="p-2.5 rounded-lg bg-white border border-[#e4e0d8]/60 text-xs text-primary flex items-start gap-2">
+                  <span class="material-symbols-outlined text-[#266b4e] text-base shrink-0 mt-0.5" aria-hidden="true">verified_user</span>
+                  <span><strong>PIN ${esc(pinInfo.pin)} (${esc(pinInfo.city)})</strong> — Serviceable via ${esc(pinInfo.courier)}. Delivery charge &amp; dispatch details confirmed at checkout.</span>
+                </div>
               </div>
             </div>
 
-            <!-- Key Details Near Purchase Action (Dimensions, Package Contents, Availability) -->
-            <div id="pdp-key-details-card" class="p-3.5 rounded-xl bg-white border border-[#e4e0d8] grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              <div class="flex flex-col gap-0.5">
+            <!-- Key Details Near Purchase Action (Compact 2-Column Dimensions & Contents) -->
+            <div id="pdp-key-details-card" class="p-3 rounded-xl bg-white border border-[#e4e0d8] grid grid-cols-2 gap-3 text-xs">
+              <div class="flex flex-col gap-0.5 min-w-0">
                 <span class="text-[10.5px] font-semibold text-on-surface-variant uppercase tracking-wider">Dimensions / Size</span>
-                <span class="font-bold text-primary">${esc(activeSize?.label || product.specs?.dimensions || product.unitPriceLabel || 'Standard')}</span>
+                <span class="font-bold text-primary truncate">${esc(activeSize?.label || product.specs?.dimensions || product.unitPriceLabel || 'Standard')}</span>
               </div>
-              <div class="flex flex-col gap-0.5">
+              <div class="flex flex-col gap-0.5 min-w-0">
                 <span class="text-[10.5px] font-semibold text-on-surface-variant uppercase tracking-wider">Package Contents</span>
-                <span class="font-bold text-primary">${esc(product.specs?.packageContents || product.unitPriceLabel || '1 Unit')}</span>
-              </div>
-              <div class="flex flex-col gap-0.5">
-                <span class="text-[10.5px] font-semibold text-on-surface-variant uppercase tracking-wider">Availability</span>
-                <span class="font-bold ${product.inStock === false ? 'text-[#9e3322]' : 'text-[#266b4e]'}">${product.inStock === false ? 'Out of Stock' : 'In Stock'}</span>
+                <span class="font-bold text-primary truncate">${esc(product.specs?.packageContents || product.unitPriceLabel || '1 Unit')}</span>
               </div>
             </div>
           </div>
 
-          <!-- Frequently Paired Bundle (Desktop Left Col Row 2, Mobile after Purchase) -->
+          ${isResinCat ? `
+          <!-- Frequently Paired Bundle (Resin Categories Only — Desktop Left Col Row 2, Mobile after Purchase) -->
           <div class="lg:col-span-6 lg:col-start-1 rounded-2xl p-4 bg-surface-container-low/80 border border-[#e4e0d8] flex flex-col gap-3">
             <div class="flex items-center justify-between gap-2">
               <h2 class="font-headline-sm text-base text-primary font-bold">Frequently Paired Bundle</h2>
@@ -394,19 +492,19 @@
             </div>
             <div class="flex items-center justify-between gap-2 py-1 overflow-x-auto no-scrollbar">
               <div class="flex flex-col items-center text-center w-24 shrink-0">
-                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.ultraclearMain))}" alt="UltraClear 3:1" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
+                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.ultraclearMain, 160))}" alt="UltraClear 3:1" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
                 <span class="text-[11px] font-semibold text-primary mt-1 truncate w-full">UltraClear 3:1</span>
                 <span class="font-spec-numeral text-xs text-secondary font-bold">₹1,299</span>
               </div>
               <span class="material-symbols-outlined text-secondary" aria-hidden="true">add</span>
               <div class="flex flex-col items-center text-center w-24 shrink-0">
-                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.agateMold))}" alt="Agate Mold" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
+                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.agateMold, 160))}" alt="Agate Mold" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
                 <span class="text-[11px] font-semibold text-primary mt-1 truncate w-full">Agate Mold</span>
                 <span class="font-spec-numeral text-xs text-secondary font-bold">₹449</span>
               </div>
               <span class="material-symbols-outlined text-secondary" aria-hidden="true">add</span>
               <div class="flex flex-col items-center text-center w-24 shrink-0">
-                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.foilFlakes))}" alt="Foil Flakes" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
+                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.foilFlakes, 160))}" alt="Foil Flakes" class="w-16 h-16 rounded-lg object-cover border border-[#e4e0d8] bg-white p-0.5">
                 <span class="text-[11px] font-semibold text-primary mt-1 truncate w-full">Foil Flakes</span>
                 <span class="font-spec-numeral text-xs text-secondary font-bold">₹899</span>
               </div>
@@ -425,6 +523,7 @@
               </button>
             </div>
           </div>
+          ` : ''}
         </div>
 
         <!-- Product Description, Care & Category-Specific Specifications (Below Purchase Fold) -->
@@ -445,7 +544,6 @@
           <div class="rounded-2xl overflow-hidden border border-[#e4e0d8] bg-white text-xs shadow-xs">
             <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#e4e0d8]">
               ${(() => {
-                const isResinCat = String(product.id || '').startsWith('vk-cat-res-') || ['casting', 'deep_pour', 'uv_resin'].includes(String(product.category || '').toLowerCase());
                 const leftRows = isResinCat ? [
                   ['SKU', product.sku || product.id],
                   ['Mix Ratio', (product.specs && product.specs.mixRatioWeight) || `${product.ratio || '3:1'} by Weight`],
@@ -490,7 +588,8 @@
             </div>
           </div>
 
-          <!-- Downloadable TDS & SDS Triggers -->
+          ${isResinCat ? `
+          <!-- Downloadable TDS & SDS Triggers (Resin Categories Only) -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <button type="button" onclick="window.openTdsModal('tds')" class="min-h-[52px] p-3.5 rounded-xl bg-white border border-[#e4e0d8] hover:border-secondary hover:shadow-xs transition-all text-primary flex items-center gap-3 text-left cursor-pointer group">
               <div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center text-secondary group-hover:bg-primary group-hover:text-white transition-colors shrink-0">
@@ -511,6 +610,7 @@
               </div>
             </button>
           </div>
+          ` : ''}
         </section>
 
         <!-- Reviews Section -->
@@ -591,7 +691,7 @@
           <!-- Left: Product Context (Desktop >=1024px only, preserved identically) -->
           <div class="vk-pdp-desktop-context items-center gap-3 min-w-0 flex-1">
             ${activeImg ? `
-              <img src="${esc(optimizeProductImgUrl(activeImg))}" alt="${esc(product.name)}" class="w-11 h-11 rounded-xl object-cover border border-[#e4e0d8] bg-surface-container shrink-0" loading="lazy">
+              <img src="${esc(optimizeProductImgUrl(activeImg, 128))}" alt="${esc(product.name)}" class="w-11 h-11 rounded-xl object-cover border border-[#e4e0d8] bg-surface-container shrink-0" loading="lazy">
             ` : ''}
             <div class="flex flex-col min-w-0">
               <span class="text-xs text-primary font-bold truncate max-w-xs md:max-w-sm">
