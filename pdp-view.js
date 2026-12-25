@@ -98,8 +98,8 @@
         const isActive = i === viewerIdx;
         btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
         btn.className = isActive
-          ? 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-[#16191f] cursor-pointer transition-all border-2 border-[#cda851] ring-2 ring-[#cda851]/25 opacity-100 p-0'
-          : 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-[#16191f] cursor-pointer transition-all border border-white/15 opacity-70 hover:opacity-100 p-0';
+          ? 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-white cursor-pointer transition-all border-2 border-[#031a38] ring-2 ring-[#b08d57]/35 opacity-100 shadow-xs p-0'
+          : 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-white cursor-pointer transition-all border border-[#e4e0d8] opacity-75 hover:opacity-100 p-0';
         if (isActive && typeof btn.scrollIntoView === 'function') {
           btn.scrollIntoView({ behavior: getReducedMotion() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
         }
@@ -151,22 +151,22 @@
       wrap.setAttribute('role', 'dialog');
       wrap.setAttribute('aria-modal', 'true');
       wrap.setAttribute('aria-label', `${ctx.productName || 'Product'} photo gallery`);
-      wrap.className = 'fixed inset-0 z-[60] bg-[#0c0e11] flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none';
+      wrap.className = 'fixed inset-0 z-[60] bg-[#faf8f5] flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none';
       wrap.style.height = '100dvh';
       wrap.style.opacity = getReducedMotion() ? '1' : '0';
       wrap.style.transform = getReducedMotion() ? 'scale(1)' : 'scale(0.985)';
       wrap.style.transition = getReducedMotion() ? 'none' : 'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
 
       const ctaHtml = ctx.inStock === false
-        ? `<button type="button" disabled class="min-h-[44px] px-5 rounded-xl bg-white/15 text-white/55 text-sm font-bold cursor-not-allowed">Out of Stock</button>`
+        ? `<button type="button" disabled class="min-h-[44px] px-5 rounded-xl bg-[#efece6] text-[#59606d] border border-[#e4e0d8] text-sm font-bold opacity-75 cursor-not-allowed">Out of Stock</button>`
         : (ctx.isCustomOrderPiece
-          ? `<button type="button" id="vk-viewer-buy-btn" class="min-h-[44px] px-5 rounded-xl bg-[#9e3322] hover:bg-[#852a1b] text-white text-sm font-bold active:scale-[0.97] transition cursor-pointer">Buy Now</button>`
-          : `<button type="button" id="vk-viewer-add-btn" class="min-h-[44px] px-5 rounded-xl bg-[#9e3322] hover:bg-[#852a1b] text-white text-sm font-bold active:scale-[0.97] transition cursor-pointer">Add to Bag</button>`);
+          ? `<button type="button" id="vk-viewer-buy-btn" class="min-h-[44px] px-5 rounded-xl bg-[#9e3322] hover:bg-[#b83d2a] text-white text-sm font-bold active:scale-[0.97] transition cursor-pointer shadow-xs">Buy Now</button>`
+          : `<button type="button" id="vk-viewer-add-btn" class="min-h-[44px] px-5 rounded-xl bg-[#031a38] hover:bg-[#06244c] text-white text-sm font-bold active:scale-[0.97] transition cursor-pointer shadow-xs">Add to Bag</button>`);
 
       const thumbsHtml = total > 1 ? `
-        <div role="tablist" aria-label="Product thumbnails" class="flex items-center ${total <= 5 ? 'justify-center' : 'justify-start sm:justify-center'} gap-2.5 overflow-x-auto px-4 py-3 no-scrollbar shrink-0" style="scrollbar-width:none;-ms-overflow-style:none;">
+        <div role="tablist" aria-label="Product thumbnails" class="flex items-center ${total <= 5 ? 'justify-center' : 'justify-start sm:justify-center'} gap-2.5 overflow-x-auto px-4 py-3 bg-[#faf8f5] no-scrollbar shrink-0" style="scrollbar-width:none;-ms-overflow-style:none;">
           ${ctx.gallery.map((url, i) => `
-            <button type="button" role="tab" aria-label="View image ${i + 1}" aria-selected="${i === viewerIdx ? 'true' : 'false'}" data-vk-viewer-thumb="${i}" class="${i === viewerIdx ? 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-[#16191f] cursor-pointer transition-all border-2 border-[#cda851] ring-2 ring-[#cda851]/25 opacity-100 p-0' : 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-[#16191f] cursor-pointer transition-all border border-white/15 opacity-70 hover:opacity-100 p-0'}">
+            <button type="button" role="tab" aria-label="View image ${i + 1}" aria-selected="${i === viewerIdx ? 'true' : 'false'}" data-vk-viewer-thumb="${i}" class="${i === viewerIdx ? 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-white cursor-pointer transition-all border-2 border-[#031a38] ring-2 ring-[#b08d57]/35 opacity-100 shadow-xs p-0' : 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-white cursor-pointer transition-all border border-[#e4e0d8] opacity-75 hover:opacity-100 p-0'}">
               <img src="${esc(optimizeProductImgUrl(url, 160))}" alt="${esc(ctx.productName)} thumbnail ${i + 1}" class="w-full h-full object-cover pointer-events-none" loading="lazy" decoding="async" draggable="false">
             </button>
           `).join('')}
@@ -175,14 +175,14 @@
 
       wrap.innerHTML = `
         <div class="flex items-center justify-end shrink-0 z-10">
-          <button type="button" id="vk-viewer-close-btn" aria-label="Close gallery" class="mt-3 mr-4 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center cursor-pointer transition-colors">
+          <button type="button" id="vk-viewer-close-btn" aria-label="Close gallery" class="mt-3 mr-4 w-11 h-11 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm border border-[#e4e0d8] text-[#031a38] shadow-[0_1px_2px_rgba(3,26,56,0.06)] flex items-center justify-center cursor-pointer transition-colors">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
           </button>
         </div>
-        <div id="vk-viewer-stage" class="flex-1 min-h-0 flex items-center justify-center relative overflow-hidden touch-none">
+        <div id="vk-viewer-stage" class="flex-1 min-h-0 flex items-center justify-center relative overflow-hidden touch-none bg-[#faf8f5]">
           <div id="vk-viewer-track" class="flex w-full h-full" style="transform:translate3d(-${viewerIdx * 100}%,0,0);will-change:transform;">
             ${ctx.gallery.map((url, i) => {
               const loadNow = Math.abs(i - viewerIdx) <= 1;
@@ -195,23 +195,23 @@
             }).join('')}
           </div>
           ${total > 1 ? `
-            <button type="button" data-vk-viewer-prev aria-label="Previous image" class="max-md:hidden flex absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white items-center justify-center cursor-pointer transition-all z-10">
+            <button type="button" data-vk-viewer-prev aria-label="Previous image" class="max-md:hidden flex absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/90 hover:bg-white border border-[#e4e0d8] text-[#031a38] shadow-[0_4px_8px_-2px_rgba(3,26,56,0.08)] items-center justify-center cursor-pointer transition-all z-10">
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
             </button>
-            <button type="button" data-vk-viewer-next aria-label="Next image" class="max-md:hidden flex absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white items-center justify-center cursor-pointer transition-all z-10">
+            <button type="button" data-vk-viewer-next aria-label="Next image" class="max-md:hidden flex absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/90 hover:bg-white border border-[#e4e0d8] text-[#031a38] shadow-[0_4px_8px_-2px_rgba(3,26,56,0.08)] items-center justify-center cursor-pointer transition-all z-10">
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
           ` : ''}
         </div>
         ${thumbsHtml}
-        <div class="bg-[#121519]/95 backdrop-blur-md border-t border-white/10 px-4 py-3 flex items-center justify-between gap-3 shrink-0">
+        <div class="bg-white/95 backdrop-blur-md border-t border-[#e4e0d8] shadow-[0_-4px_20px_rgba(3,26,56,0.06)] px-4 py-3 flex items-center justify-between gap-3 shrink-0">
           <div class="min-w-0 flex flex-col">
-            <span class="text-xs font-bold text-white truncate">${esc(ctx.unitLabel)}</span>
+            <span class="text-xs font-bold text-[#031a38] truncate">${esc(ctx.unitLabel)}</span>
             <div class="flex items-center gap-2 mt-0.5 tabular-nums">
-              <span class="px-1.5 py-0.5 rounded bg-[#cda851] text-[#0c0e11] text-[13px] font-extrabold leading-none">${formatINR(ctx.currentPrice)}</span>
-              ${ctx.regularPrice > ctx.currentPrice ? `<span class="text-xs text-white/55 line-through">${formatINR(ctx.regularPrice)}</span>` : ''}
+              <span class="px-1.5 py-0.5 rounded bg-[#f4f2ed] border border-[#b08d57]/45 text-[#031a38] text-[13px] font-extrabold leading-none">${formatINR(ctx.currentPrice)}</span>
+              ${ctx.regularPrice > ctx.currentPrice ? `<span class="text-xs text-[#59606d] line-through">${formatINR(ctx.regularPrice)}</span>` : ''}
             </div>
-            <span class="text-[10.5px] text-white/55 mt-0.5 leading-none">Inclusive of all taxes</span>
+            <span class="text-[10.5px] text-[#484f5c] mt-0.5 leading-none">Inclusive of all taxes</span>
           </div>
           <div class="shrink-0">${ctaHtml}</div>
         </div>
