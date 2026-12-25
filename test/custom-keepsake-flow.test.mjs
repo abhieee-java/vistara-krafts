@@ -8,12 +8,13 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const APP_PATH = path.resolve('app.js');
+const CUSTOM_STUDIO_PATH = path.resolve('custom-studio-view.js');
 const BRIDGE_PATH = path.resolve('store-bridge.js');
 
 test('Guided Custom Keepsake Flow & Cart Order Isolation Suite', async (t) => {
   // 1. Static Invariant Analysis
   await t.test('1. Static Code Analysis: 6-Step Flow & Invariant Rules', () => {
-    const appCode = fs.readFileSync(APP_PATH, 'utf8');
+    const appCode = fs.readFileSync(APP_PATH, 'utf8') + '\n' + (fs.existsSync(CUSTOM_STUDIO_PATH) ? fs.readFileSync(CUSTOM_STUDIO_PATH, 'utf8') : '');
 
     // Rule 1: No legacy monolithic title in custom builder
     assert.ok(
