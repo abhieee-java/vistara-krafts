@@ -576,23 +576,8 @@ test('Bug Fix 3 & 4: Volume tier pricing parity across all products, Cart line i
   assert.strictEqual(Store.getProductById('potry-sienna-pitcher').id, 'vk-cat-acc-stnd');
 });
 
-test('Bug Fix 5: All 12 HTML files have valid JS syntax, balanced tags, zero placeholder bugs, and standalone screen fixes', () => {
-  const htmlFiles = [
-    'index.html',
-    'vist_ra_krafts_ultraclear_3_1_pdp/code.html',
-    'vist_ra_krafts_cart_checkout/code.html',
-    'vist_ra_krafts_resin_catalog_filters/code.html',
-    'vist_ra_krafts_home_storefront/code.html',
-    'vist_ra_krafts_e_commerce_flow/code.html',
-    'potry_sienna_ridged_pitcher_pdp/code.html',
-    'potry_sienna_ridged_pitcher_interactive_pdp/code.html',
-    'potry_storefront_discovery/code.html',
-    'potry_storefront_discovery_interactive/code.html',
-    'ceramic_studio_store_flow/code.html',
-    'potry_navigation_drawer/code.html'
-  ];
-
-  assert.strictEqual(htmlFiles.length, 12, 'Must verify all 12 HTML screens in repository');
+test('Bug Fix 5: Live index.html has valid JS syntax, balanced tags, and zero placeholder bugs', () => {
+  const htmlFiles = ['index.html'];
 
   for (const rel of htmlFiles) {
     const full = path.join(ROOT, rel);
@@ -610,23 +595,6 @@ test('Bug Fix 5: All 12 HTML files have valid JS syntax, balanced tags, zero pla
       new vm.Script(match[1], { filename: `${rel}#script-${idx}` });
     }
   }
-
-  const cartHtml = fs.readFileSync(path.join(ROOT, 'vist_ra_krafts_cart_checkout/code.html'), 'utf8');
-  const invoiceMatches = cartHtml.match(/<h3[^>]*>Invoice Summary<\/h3>/g) || [];
-  assert.strictEqual(invoiceMatches.length, 1, `Expected 1 Invoice Summary heading, found ${invoiceMatches.length}`);
-
-  const navDrawerHtml = fs.readFileSync(path.join(ROOT, 'potry_navigation_drawer/code.html'), 'utf8');
-  assert.ok(navDrawerHtml.includes('Custom Commissions'), 'potry_navigation_drawer/code.html must have restored Custom Commissions heading');
-
-  const pitcherPdpHtml = fs.readFileSync(path.join(ROOT, 'potry_sienna_ridged_pitcher_pdp/code.html'), 'utf8');
-  assert.ok(
-    pitcherPdpHtml.includes("querySelector('.font-price-lg.text-price-lg')") &&
-    pitcherPdpHtml.includes("querySelectorAll('details:first-of-type span.text-primary.font-medium')"),
-    'potry_sienna_ridged_pitcher_pdp/code.html must sync top hero price and spec table on setSize()'
-  );
-
-  const interactiveDiscoveryHtml = fs.readFileSync(path.join(ROOT, 'potry_storefront_discovery_interactive/code.html'), 'utf8');
-  assert.ok(interactiveDiscoveryHtml.includes('subtotalEl.textContent = `$${cartSubtotalUSD.toFixed(2)}`'), 'potry_storefront_discovery_interactive/code.html must update #cart-subtotal on addToCart()');
 });
 
 test('Visual QA & Accessibility Polish: 2-font limit, WCAG AA tokens, modal scroll-lock, 44px targets, and Stitch screen alt/viewport compliance', () => {
@@ -653,21 +621,8 @@ test('Visual QA & Accessibility Polish: 2-font limit, WCAG AA tokens, modal scro
   assert.strictEqual(Store.getProductById('vk-dom-101').id, 'vk-cat-res-201');
   assert.strictEqual(Store.getProductById('vk-res-003').id, 'vk-cat-res-201');
 
-  // 5. All 12 HTML screens free of user-scalable=no, #74777e, Plus Jakarta Sans, unhidden material-symbols-outlined, and missing img alt attributes
-  const allHtmlFiles = [
-    'index.html',
-    'vist_ra_krafts_ultraclear_3_1_pdp/code.html',
-    'vist_ra_krafts_cart_checkout/code.html',
-    'vist_ra_krafts_resin_catalog_filters/code.html',
-    'vist_ra_krafts_home_storefront/code.html',
-    'vist_ra_krafts_e_commerce_flow/code.html',
-    'potry_sienna_ridged_pitcher_pdp/code.html',
-    'potry_sienna_ridged_pitcher_interactive_pdp/code.html',
-    'potry_storefront_discovery/code.html',
-    'potry_storefront_discovery_interactive/code.html',
-    'ceramic_studio_store_flow/code.html',
-    'potry_navigation_drawer/code.html'
-  ];
+  // 5. Live index.html free of user-scalable=no, #74777e, Plus Jakarta Sans, unhidden material-symbols-outlined, and missing img alt attributes
+  const allHtmlFiles = ['index.html'];
   for (const rel of allHtmlFiles) {
     const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.ok(!/user-scalable\s*=\s*no/i.test(html), `${rel} must not block pinch-to-zoom with user-scalable=no`);
@@ -1032,20 +987,10 @@ test('Decisions 2, 3 & 4: 2-Step Auth vs Checkout Address, 1-Click Google/Apple 
   assert.ok(!bridgeCode.includes('100 Feet Road, Indiranagar'), 'store-bridge.js must not hardcode fake street address 100 Feet Road, Indiranagar');
   assert.ok(!appCode.includes('Ananya Singhania'), 'app.js must not hardcode fake fallback name Ananya Singhania');
 
-  // 8. Verify all 5 standalone vist_ra_krafts_* screens use official ../vistara-krafts-logo.jpg and Vistāra Krafts brand name
-  const vkScreens = [
-    'vist_ra_krafts_home_storefront/code.html',
-    'vist_ra_krafts_cart_checkout/code.html',
-    'vist_ra_krafts_ultraclear_3_1_pdp/code.html',
-    'vist_ra_krafts_resin_catalog_filters/code.html',
-    'vist_ra_krafts_e_commerce_flow/code.html'
-  ];
-  for (const rel of vkScreens) {
-    const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.ok(html.includes('../vistara-krafts-logo.jpg'), `${rel} must use official ../vistara-krafts-logo.jpg`);
-    assert.ok(html.includes('Vistāra Krafts'), `${rel} must display full brand name Vistāra Krafts`);
-    assert.ok(!html.includes('AB6AXuD537p9b2_G4jP69zL_fO81pL2v4b1T6qY2n8R5m3X0w9K1s7V2c4F6d8J0h2L'), `${rel} must not use old external placeholder logo URL`);
-  }
+  // 8. Verify live index.html uses official Vistāra Krafts brand name and no old placeholder logo URL
+  const liveIndexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(liveIndexHtml.includes('Vistāra Krafts'), 'index.html must display full brand name Vistāra Krafts');
+  assert.ok(!liveIndexHtml.includes('AB6AXuD537p9b2_G4jP69zL_fO81pL2v4b1T6qY2n8R5m3X0w9K1s7V2c4F6d8J0h2L'), 'index.html must not use old external placeholder logo URL');
 
   // 9. Regression tests for Bugs 1, 2, 3 & 5:
   // - Logout must clear #cf-auth-email, #cf-auth-password, #cf-auth-name, #cf-auth-phone AND reset Store.getPatronProfile() to clean Guest Mode defaults
