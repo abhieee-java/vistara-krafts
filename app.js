@@ -1589,15 +1589,24 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       `;
     }
     return `
-      <div class="ram-card p-3 sm:p-3.5 rounded-2xl bg-white border border-[#e4e0d8] shadow-2xs flex flex-col gap-2.5 overflow-hidden" aria-hidden="true">
-        <div class="w-full aspect-square rounded-xl skeleton-box"></div>
-        <div class="flex flex-col gap-1.5 pt-1">
-          <div class="h-3.5 w-3/4 rounded-full skeleton-box"></div>
-          <div class="h-2.5 w-1/2 rounded-full skeleton-box"></div>
-        </div>
-        <div class="flex items-center justify-between pt-2 border-t border-[#f0ede6]">
-          <div class="h-4 w-16 rounded-md skeleton-box"></div>
-          <div class="h-7 w-20 rounded-xl skeleton-box"></div>
+      <div class="flex flex-col h-full overflow-hidden bg-transparent rounded-2xl" aria-hidden="true">
+        <div class="w-full aspect-square p-0 m-0 border-0 rounded-t-2xl rounded-b-none skeleton-box"></div>
+        <div class="bg-white border-x border-b border-t-0 border-[#e4e0d8] rounded-b-2xl rounded-t-none px-3 pt-2.5 pb-3 flex flex-col flex-1 gap-2">
+          <div class="flex flex-col pb-1 gap-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <div class="h-3 w-14 rounded-full skeleton-box"></div>
+              <div class="h-3.5 w-11 rounded skeleton-box"></div>
+            </div>
+            <div class="h-3.5 w-5/6 rounded-full skeleton-box"></div>
+            <div class="h-2.5 w-1/2 rounded-full skeleton-box"></div>
+          </div>
+          <div class="pt-1.5 mt-auto border-t border-surface-container flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <div class="h-5 w-16 rounded-md skeleton-box"></div>
+              <div class="h-3.5 w-10 rounded skeleton-box"></div>
+            </div>
+            <div class="w-full h-10 min-h-[40px] rounded-xl skeleton-box"></div>
+          </div>
         </div>
       </div>
     `;
@@ -4156,7 +4165,7 @@ function renderWishlistItemCard(p) {
   // =========================================================================
   // ORDERS VIEW LAZY LOADER (loads ./orders-view.js on demand)
   // =========================================================================
-  const ORDERS_MODULE_SRC = './orders-view.js?v=20261225_tracker4';
+  const ORDERS_MODULE_SRC = './orders-view.js?v=20261225_polish';
   let _ordersLoadPromise = null;
   let _ordersLoadError = '';
 

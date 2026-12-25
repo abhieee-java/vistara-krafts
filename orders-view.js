@@ -118,7 +118,7 @@
     const justConfirmedId = AppState.justConfirmedOrderId ? String(AppState.justConfirmedOrderId).replace(/^#/, '').trim() : '';
 
     return `
-      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-6 gap-4">
+      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-24 sm:pt-4 sm:pb-6 gap-4">
         <!-- Page Header -->
         <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">
           <div class="flex items-center gap-3 min-w-0">
