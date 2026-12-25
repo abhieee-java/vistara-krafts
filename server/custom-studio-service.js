@@ -60,6 +60,15 @@ function normalizeSpecFields(rawFields) {
 
 export function normalizeStudioPiece(raw) {
   if (!raw || typeof raw !== 'object') return null;
+  const basePrice = Math.max(0, Number(raw.basePrice ?? raw.base_price ?? 0) || 0);
+  const rawRegular = raw.regularPrice ?? raw.regular_price;
+  const parsedRegular = rawRegular !== null && rawRegular !== undefined && String(rawRegular).trim() !== ''
+    ? Math.max(0, Number(rawRegular) || 0)
+    : 0;
+  const regularPrice = parsedRegular > 0 ? parsedRegular : null;
+  const badge = sanitizeText(raw.badge ?? '', 40);
+  const priceLabel = sanitizeText(raw.priceLabel ?? raw.price_label ?? '', 60);
+  const enableBulkDiscount = Boolean(raw.enableBulkDiscount ?? raw.enable_bulk_discount ?? false);
   return {
     id: sanitizeText(raw.id || '', 64),
     title: sanitizeText(raw.title || '', 120),
@@ -67,8 +76,11 @@ export function normalizeStudioPiece(raw) {
     shortDescription: sanitizeText(raw.shortDescription ?? raw.short_description ?? '', 300),
     photos: sanitizePhotoList(raw.photos),
     status: raw.status === 'published' ? 'published' : 'draft',
-    basePrice: Math.max(0, Number(raw.basePrice ?? raw.base_price ?? 0) || 0),
-    priceLabel: sanitizeText(raw.priceLabel ?? raw.price_label ?? 'Fixed Price', 60) || 'Fixed Price',
+    basePrice,
+    regularPrice,
+    badge,
+    priceLabel,
+    enableBulkDiscount,
     specFields: normalizeSpecFields(raw.specFields ?? raw.spec_fields),
     sortOrder: Number(raw.sortOrder ?? raw.sort_order ?? 0) || 0,
     createdAt: raw.createdAt || raw.created_at || new Date().toISOString(),
@@ -187,7 +199,10 @@ export class CustomStudioService {
       photos: payload.photos,
       status: nextStatus,
       basePrice: nextPrice,
-      priceLabel: sanitizeText(payload.priceLabel ?? payload.price_label ?? 'Fixed Price', 60) || 'Fixed Price',
+      regularPrice: payload.regularPrice ?? payload.regular_price ?? null,
+      badge: sanitizeText(payload.badge ?? '', 40),
+      priceLabel: sanitizeText(payload.priceLabel ?? payload.price_label ?? '', 60),
+      enableBulkDiscount: Boolean(payload.enableBulkDiscount ?? payload.enable_bulk_discount ?? false),
       specFields: payload.specFields ?? payload.spec_fields,
       sortOrder: payload.sortOrder ?? payload.sort_order ?? 0,
       createdAt: payload.createdAt || nowIso,
@@ -208,7 +223,10 @@ export class CustomStudioService {
           photos: normalized.photos,
           status: normalized.status,
           basePrice: normalized.basePrice,
+          regularPrice: normalized.regularPrice,
+          badge: normalized.badge,
           priceLabel: normalized.priceLabel,
+          enableBulkDiscount: normalized.enableBulkDiscount,
           specFields: normalized.specFields,
           sortOrder: normalized.sortOrder
         },

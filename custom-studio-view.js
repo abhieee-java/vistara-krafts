@@ -568,7 +568,7 @@
             <div id="custom-studio-grid" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
               ${visiblePieces.map((piece, idx) => {
                 const photo = (piece.photos && piece.photos[0]) || '';
-                const badgeText = piece.category || 'Custom Order';
+                const badgeText = String(piece.badge || '').trim();
                 const isFav = Store.isWishlisted(piece.id);
                 return `
                   <article data-studio-piece-id="${esc(piece.id)}" class="ram-card product-card-contain p-2 sm:p-2.5 flex flex-col justify-between relative group h-full">
@@ -577,9 +577,11 @@
                         ${photo
                           ? `<img src="${esc(optimizeProductImgUrl(photo, 480))}" alt="${esc(piece.title)}" width="400" height="400" loading="${idx < 4 ? 'eager' : 'lazy'}" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">`
                           : `<div class="w-full h-full flex items-center justify-center text-[11px] font-medium text-on-surface-variant">Vistāra Studio</div>`}
+                        ${badgeText ? `
                         <div class="absolute top-1.5 left-1.5 max-w-[calc(100%-2.25rem)] flex flex-col gap-0.5 pointer-events-none">
                           <span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(badgeText)}</span>
                         </div>
+                        ` : ''}
                         <button type="button" aria-label="Save to Wishlist" data-wishlist-btn="${esc(piece.id)}" onclick="event.stopPropagation(); window.handleWishlistToggle(event, '${esc(piece.id)}')" class="absolute top-1.5 right-1.5 z-10 w-10 h-10 min-w-[40px] min-h-[40px] p-2 bg-transparent border-0 flex items-center justify-center ${isFav ? 'text-[#9e3322]' : 'text-white'} hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Save to Wishlist">
                           <svg class="w-4 h-4 ${isFav ? 'fill-[#9e3322]' : 'fill-none'} filter drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-colors" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>

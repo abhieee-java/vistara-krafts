@@ -525,19 +525,21 @@
     const baseVariantPrice = (activeVarIdx === 0 || !activeVariant.price)
       ? Number(product.price || 0)
       : Number(activeVariant.price || product.price || 0);
-    const baseVariantRegPrice = (activeVarIdx === 0 || !activeVariant.regularPrice)
-      ? Number(product.regularPrice || Math.round((product.price || 0) * 1.25))
-      : Number(activeVariant.regularPrice || product.regularPrice || Math.round((product.price || 0) * 1.25));
+    const rawVariantReg = (activeVarIdx === 0 || !activeVariant.regularPrice)
+      ? Number(product.regularPrice || 0)
+      : Number(activeVariant.regularPrice || product.regularPrice || 0);
+    const baseVariantRegPrice = rawVariantReg > baseVariantPrice ? rawVariantReg : baseVariantPrice;
 
     const currentPrice = baseVariantPrice + sizeDelta;
     const regularPrice = Math.max(currentPrice, baseVariantRegPrice + sizeDelta);
     const discountPct = regularPrice > currentPrice ? Math.round(((regularPrice - currentPrice) / regularPrice) * 100) : 0;
 
-    // Tiered volume pricing calculation synced with Store.getEffectiveUnitPrice
+    // Tiered volume pricing calculation synced with Store.getEffectiveUnitPrice & enableBulkDiscount
+    const showBulkDiscounts = !product.isCustomOrderPiece || product.enableBulkDiscount === true;
     const tier1Price = Store.getEffectiveUnitPrice(currentPrice, 1);
     const tier2Price = Store.getEffectiveUnitPrice(currentPrice, 3);
     const tier3Price = Store.getEffectiveUnitPrice(currentPrice, 6);
-    const effectiveUnit = Store.getEffectiveUnitPrice(currentPrice, AppState.pdpQty);
+    const effectiveUnit = showBulkDiscounts ? Store.getEffectiveUnitPrice(currentPrice, AppState.pdpQty) : currentPrice;
     const totalCtaPrice = effectiveUnit * AppState.pdpQty;
 
     const gallery = (Array.isArray(product.gallery) && product.gallery.length)
@@ -684,7 +686,7 @@
                 <div class="flex items-baseline flex-wrap gap-2 tabular-nums">
                   ${discountPct > 0 ? `<span id="pdp-display-discount" class="font-spec-numeral text-[15px] md:text-base font-semibold text-[#9e3322]">${discountPct}% off</span>` : ''}
                   <span id="pdp-display-price" class="font-spec-numeral text-2xl md:text-[28px] font-bold leading-none text-primary">${formatINR(currentPrice)}</span>
-                  <span id="pdp-display-regular" class="font-spec-numeral text-[13px] md:text-sm line-through text-outline">M.R.P.: ${formatINR(regularPrice)}</span>
+                  ${regularPrice > currentPrice ? `<span id="pdp-display-regular" class="font-spec-numeral text-[13px] md:text-sm line-through text-outline">M.R.P.: ${formatINR(regularPrice)}</span>` : ''}
                 </div>
                 <p class="text-[11px] md:text-xs mt-1 leading-snug text-on-surface-variant">Inclusive of all taxes <span id="pdp-display-unit" class="text-outline font-medium">(${esc(activeVariant.unitPrice || product.unitPriceLabel || 'Standard Edition')})</span></p>
               </div>
@@ -800,7 +802,90 @@
               </span>
             </div>
 
-            <!-- Custom Memory / Engraving Note (Collapsible when optional & empty) -->
+            ${(product.isCustomOrderPiece && Array.isArray(product.specFields) && product.specFields.length > 0) ? (() => {
+              const draft = (AppState.customOrderDrafts && AppState.customOrderDrafts[product.id]) || {};
+              const errs = AppState.customOrderErrors || {};
+              const uploadingMap = AppState.customOrderUploading || {};
+              const isSignedIn = typeof Store.isAuthenticated === 'function' ? Store.isAuthenticated() : true;
+              return `
+              <div id="pdp-spec-fields-card" class="p-3.5 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-primary flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-sm text-[#9e3322]" aria-hidden="true">edit_note</span>
+                    <span>Personalize Your Order</span>
+                  </span>
+                </div>
+                ${product.specFields.map((field) => {
+                  const fType = String(field.type || 'text').toLowerCase();
+                  const entry = draft[field.id] || {};
+                  const errMsg = errs[field.id] || '';
+                  const isUploading = Boolean(uploadingMap[field.id]);
+                  const reqMark = field.required ? ' <span class="text-[#9e3322]">*</span>' : '';
+                  const safeLabel = esc(field.label || 'Detail');
+                  const safePh = esc(field.placeholder || (fType === 'date' ? '' : `Enter ${field.label || 'detail'}`));
+
+                  if (fType === 'photo') {
+                    return `
+                    <div class="flex flex-col gap-1.5">
+                      <span class="text-xs font-semibold text-primary">${safeLabel}${reqMark}</span>
+                      ${entry.filePath ? `
+                      <div class="flex items-center gap-3 p-2.5 rounded-xl bg-white border border-[#e4e0d8]">
+                        ${entry.previewUrl ? `<img src="${esc(entry.previewUrl)}" alt="${safeLabel}" class="w-14 h-14 rounded-lg object-cover border border-[#e4e0d8] shrink-0">` : `<div class="w-14 h-14 rounded-lg bg-[#f4f2ed] flex items-center justify-center text-secondary shrink-0"><span class="material-symbols-outlined text-xl" aria-hidden="true">image</span></div>`}
+                        <div class="flex-1 min-w-0">
+                          <p class="text-xs font-bold text-[#266b4e] truncate">✓ Photo uploaded</p>
+                          <div class="flex items-center gap-3 mt-1">
+                            <label class="text-[11px] font-semibold text-primary hover:underline cursor-pointer">
+                              Replace
+                              <input type="file" accept="image/*" class="sr-only" onchange="window.handlePdpSpecPhotoChange(this, '${esc(product.id)}', '${esc(field.id)}')">
+                            </label>
+                            <button type="button" onclick="window.clearPdpSpecPhoto('${esc(product.id)}', '${esc(field.id)}')" class="text-[11px] font-semibold text-[#9e3322] hover:underline cursor-pointer">Remove</button>
+                          </div>
+                        </div>
+                      </div>
+                      ` : `
+                      <label class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white border border-dashed ${errMsg ? 'border-[#9e3322]' : 'border-[#b08d57]/70'} hover:border-primary flex items-center justify-center gap-2 text-xs font-semibold text-primary cursor-pointer transition-colors ${isUploading ? 'opacity-60 pointer-events-none' : ''}">
+                        <span class="material-symbols-outlined text-base text-secondary" aria-hidden="true">${isUploading ? 'hourglass_top' : 'upload'}</span>
+                        <span>${isUploading ? 'Uploading photo...' : `Upload ${safeLabel}`}</span>
+                        <input type="file" accept="image/*" class="sr-only" ${isUploading ? 'disabled' : ''} onchange="window.handlePdpSpecPhotoChange(this, '${esc(product.id)}', '${esc(field.id)}')">
+                      </label>
+                      ${!isSignedIn ? `<p class="text-[11px] text-on-surface-variant">Sign in required to upload photos securely.</p>` : ''}
+                      `}
+                      ${errMsg ? `<p class="text-[11px] font-medium text-[#9e3322]">${esc(errMsg)}</p>` : ''}
+                    </div>`;
+                  }
+
+                  if (fType === 'textarea') {
+                    return `
+                    <div class="flex flex-col gap-1">
+                      <label for="pdp-spec-${esc(field.id)}" class="text-xs font-semibold text-primary">${safeLabel}${reqMark}</label>
+                      <textarea id="pdp-spec-${esc(field.id)}" rows="2" oninput="window.setPdpSpecDraftValue('${esc(product.id)}', '${esc(field.id)}', this.value)" placeholder="${safePh}" class="w-full px-3 py-2 rounded-[10px] bg-white border ${errMsg ? 'border-[#9e3322]' : 'border-[#d1d1d6]'} text-[13.5px] text-primary placeholder:text-gray-400 placeholder:text-[13px] focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary">${esc(entry.value || '')}</textarea>
+                      ${errMsg ? `<p class="text-[11px] font-medium text-[#9e3322]">${esc(errMsg)}</p>` : ''}
+                    </div>`;
+                  }
+
+                  if (fType === 'select' && Array.isArray(field.options) && field.options.length > 0) {
+                    return `
+                    <div class="flex flex-col gap-1">
+                      <label for="pdp-spec-${esc(field.id)}" class="text-xs font-semibold text-primary">${safeLabel}${reqMark}</label>
+                      <select id="pdp-spec-${esc(field.id)}" onchange="window.setPdpSpecDraftValue('${esc(product.id)}', '${esc(field.id)}', this.value)" class="w-full h-10 min-h-[40px] px-3 rounded-[10px] bg-white border ${errMsg ? 'border-[#9e3322]' : 'border-[#d1d1d6]'} text-[13.5px] text-primary focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary">
+                        <option value="">Select ${safeLabel}</option>
+                        ${field.options.map((opt) => `<option value="${esc(opt)}" ${entry.value === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
+                      </select>
+                      ${errMsg ? `<p class="text-[11px] font-medium text-[#9e3322]">${esc(errMsg)}</p>` : ''}
+                    </div>`;
+                  }
+
+                  return `
+                  <div class="flex flex-col gap-1">
+                    <label for="pdp-spec-${esc(field.id)}" class="text-xs font-semibold text-primary">${safeLabel}${reqMark}</label>
+                    <input id="pdp-spec-${esc(field.id)}" type="${fType === 'date' ? 'date' : 'text'}" value="${esc(entry.value || '')}" oninput="window.setPdpSpecDraftValue('${esc(product.id)}', '${esc(field.id)}', this.value)" placeholder="${safePh}" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border ${errMsg ? 'border-[#9e3322]' : 'border-[#d1d1d6]'} text-[13.5px] text-primary placeholder:text-gray-400 placeholder:text-[13px] focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary box-border leading-normal">
+                    ${errMsg ? `<p class="text-[11px] font-medium text-[#9e3322]">${esc(errMsg)}</p>` : ''}
+                  </div>`;
+                }).join('')}
+              </div>
+              `;
+            })() : `
+            <!-- Custom Note (Collapsible when optional & empty) -->
             ${noteExpanded ? '' : `
             <button id="pdp-note-toggle-btn" type="button" onclick="window.togglePdpNoteInput()" class="w-full py-2.5 px-3.5 rounded-xl bg-surface-container-low border border-dashed border-[#d1d1d6] hover:border-primary/50 text-xs font-semibold text-primary flex items-center gap-1.5 cursor-pointer transition-colors">
               <span class="material-symbols-outlined text-sm text-[#9e3322]" aria-hidden="true">add</span>
@@ -811,13 +896,15 @@
               <div class="flex items-center justify-between gap-2">
                 <label for="pdp-custom-note" class="text-xs font-bold text-primary flex items-center gap-1.5">
                   <span class="material-symbols-outlined text-sm text-[#9e3322]" aria-hidden="true">edit_note</span>
-                  <span>${product.isCustomizable ? 'Personalization / Couple Name & Date Engraving (Free)' : 'Order Note (Optional)'}</span>
+                  <span>${product.isCustomOrderPiece ? 'Special Request / Note (Optional)' : (product.isCustomizable ? 'Personalization (Optional)' : 'Order Note (Optional)')}</span>
                 </label>
                 <span class="text-[10px] font-bold text-[#9e3322] uppercase tracking-wider bg-[#ffe4de] px-2 py-0.5 rounded-full shrink-0">Included</span>
               </div>
-              <input id="pdp-custom-note" type="text" value="${esc(AppState.pdpCustomNote)}" oninput="window.setPdpCustomNote(this.value)" placeholder="${product.isCustomizable ? 'e.g. Aarav & Meera • 12 Oct 2026 • Gold Foil Calligraphy' : (isResinCat ? 'e.g. Include printed ASTM Certificate of Analysis with shipment' : 'e.g. Gift note, name preference, or special request')}" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 text-[13.5px] text-primary placeholder:text-gray-400 placeholder:text-[13px] focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary transition-all box-border leading-normal">
+              <input id="pdp-custom-note" type="text" value="${esc(AppState.pdpCustomNote)}" oninput="window.setPdpCustomNote(this.value)" placeholder="${product.isCustomOrderPiece ? 'e.g. Any details for your order' : (product.isCustomizable ? 'e.g. Name, date, or custom message' : (isResinCat ? 'e.g. Include printed ASTM Certificate of Analysis with shipment' : 'e.g. Gift note, name preference, or special request'))}" style="height: 40px; min-height: 40px;" class="w-full h-10 min-h-[40px] px-3 py-2 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 text-[13.5px] text-primary placeholder:text-gray-400 placeholder:text-[13px] focus:outline-none focus:ring-1 focus:ring-primary/20 focus:border-primary transition-all box-border leading-normal">
             </div>
+            `}
 
+            ${showBulkDiscounts ? `
             <!-- Compact Buy More, Save More Strip -->
             <div class="p-3.5 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex flex-col gap-2">
               <div class="flex items-center justify-between">
@@ -845,6 +932,7 @@
                 </div>
               </div>
             </div>
+            ` : ''}
 
             <!-- Live Indian PIN Code Serviceability Check (Compact when saved) -->
             <div class="p-3 rounded-xl bg-surface-container-low border border-[#e4e0d8] flex flex-col gap-2">

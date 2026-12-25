@@ -1724,7 +1724,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
           <div class="relative w-full sm:w-28 h-32 sm:h-28 rounded-xl bg-surface-container-low overflow-hidden shrink-0 cursor-pointer" onclick="window.navigateTo('product', '${esc(p.id)}')">
             <img src="${esc(optimizeProductImgUrl(p.image, 360))}" alt="${esc(p.name)}" width="112" height="112" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
             <div class="absolute top-1.5 left-1.5 flex flex-col gap-0.5 max-w-[calc(100%-1rem)] pointer-events-none">
-              <span class="truncate px-1.5 py-0.5 rounded-md bg-primary text-on-primary text-[8.5px] font-semibold shadow-xs">${esc(p.badge)}</span>
+              ${p.badge ? `<span class="truncate px-1.5 py-0.5 rounded-md bg-primary text-on-primary text-[8.5px] font-semibold shadow-xs">${esc(p.badge)}</span>` : ''}
               ${affinityTag}
             </div>
           </div>
@@ -1822,7 +1822,7 @@ ${avgRating ? `
         <div class="catalog-card-media relative w-full aspect-square p-0 m-0 border-0 rounded-t-2xl rounded-b-none bg-surface-container-low overflow-hidden cursor-pointer" onpointerdown="window.preloadProductPdpImages('${esc(p.id)}')" onclick="window.navigateTo('product', '${esc(p.id)}')">
           <img src="${esc(optimizeProductImgUrl(p.image, 480))}" alt="${esc(p.name)}" width="400" height="400" class="w-full h-full object-cover block transition-transform duration-500 group-hover:scale-105" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
           <div class="absolute top-2 left-2 max-w-[calc(100%-2.75rem)] flex flex-col gap-0.5 pointer-events-none">
-            <span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(p.badge)}</span>
+            ${p.badge ? `<span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(p.badge)}</span>` : ''}
             ${affinityTag}
           </div>
           <button type="button" aria-label="Save to Wishlist" data-wishlist-btn="${esc(p.id)}" onclick="event.stopPropagation(); window.handleWishlistToggle(event, '${esc(p.id)}')" class="absolute top-2 right-2 z-10 w-10 h-10 min-w-[40px] min-h-[40px] p-2 bg-transparent border-0 flex items-center justify-center ${isFav ? 'text-[#9e3322]' : 'text-white'} hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Save to Wishlist">
@@ -6764,7 +6764,11 @@ function renderWishlistItemCard(p) {
     if (!prod) return false;
     const item = typeof window.getCurrentPdpCartItem === 'function' ? window.getCurrentPdpCartItem() : null;
     const unitPrice = item ? Number(item.price || prod.price || 0) : Number(prod.price || 0);
-    const effectiveUnit = Store.getEffectiveUnitPrice(unitPrice, AppState.pdpQty);
+    const effectiveUnit = Store.getEffectiveUnitPrice({
+      price: unitPrice,
+      isCustomOrderPiece: Boolean(prod.isCustomOrderPiece),
+      enableBulkDiscount: prod.isCustomOrderPiece ? Boolean(prod.enableBulkDiscount) : true
+    }, AppState.pdpQty);
     const totalCtaPrice = effectiveUnit * AppState.pdpQty;
 
     const qtyEl = document.getElementById('pdp-qty-value');
@@ -6836,9 +6840,10 @@ function renderWishlistItemCard(p) {
     const baseVPrice = (activeVarIdx === 0 || !v.price)
       ? Number(prod.price || 0)
       : Number(v.price || prod.price || 0);
-    const baseVRegPrice = (activeVarIdx === 0 || !v.regularPrice)
-      ? Number(prod.regularPrice || Math.round((prod.price || 0) * 1.25))
-      : Number(v.regularPrice || prod.regularPrice || Math.round((prod.price || 0) * 1.25));
+    const rawVReg = (activeVarIdx === 0 || !v.regularPrice)
+      ? Number(prod.regularPrice || 0)
+      : Number(v.regularPrice || prod.regularPrice || 0);
+    const baseVRegPrice = rawVReg > baseVPrice ? rawVReg : baseVPrice;
 
     const finalPrice = baseVPrice + sizeDelta;
     const finalRegPrice = Math.max(finalPrice, baseVRegPrice + sizeDelta);
@@ -6854,6 +6859,8 @@ function renderWishlistItemCard(p) {
       size: activeSize ? activeSize.label : '',
       price: finalPrice,
       regularPrice: finalRegPrice,
+      isCustomOrderPiece: Boolean(prod.isCustomOrderPiece),
+      enableBulkDiscount: prod.isCustomOrderPiece ? Boolean(prod.enableBulkDiscount) : true,
       qty: Math.max(1, AppState.pdpQty || 1),
       image: prod.image,
       customNote: AppState.pdpCustomNote
@@ -6946,6 +6953,49 @@ function renderWishlistItemCard(p) {
     if (prod.isCustomOrderPiece) {
       const enabledFields = Array.isArray(prod.specFields) ? prod.specFields : [];
       if (enabledFields.length > 0) {
+        if (Object.values(AppState.customOrderUploading || {}).some(Boolean)) {
+          window.showToast('Upload in progress', 'Please wait for your photo to finish uploading.');
+          return;
+        }
+        const draft = AppState.customOrderDrafts[prod.id] || {};
+        const hasInlineFields = Boolean(document.getElementById('pdp-spec-fields-card'));
+        if (hasInlineFields) {
+          const errors = {};
+          const personalization = [];
+          for (const field of enabledFields) {
+            const entry = draft[field.id] || {};
+            const fieldType = String(field.type || 'text').toLowerCase();
+            if (fieldType === 'photo') {
+              const filePath = String(entry.filePath || '').trim();
+              if (field.required && !filePath) {
+                errors[field.id] = `Please upload ${field.label}.`;
+              } else if (filePath) {
+                personalization.push({ fieldId: field.id, label: field.label, type: 'photo', value: 'Uploaded photo', filePath });
+              }
+            } else {
+              const val = String(entry.value || '').trim();
+              if (field.required && !val) {
+                errors[field.id] = `Please enter ${field.label}.`;
+              } else if (val) {
+                personalization.push({ fieldId: field.id, label: field.label, type: fieldType, value: val });
+              }
+            }
+          }
+          AppState.customOrderErrors = errors;
+          if (Object.keys(errors).length > 0) {
+            renderActiveView({ preserveScroll: true });
+            const firstErr = document.getElementById('pdp-spec-fields-card');
+            if (firstErr && typeof firstErr.scrollIntoView === 'function') {
+              firstErr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            return;
+          }
+          item.personalization = personalization;
+          AppState.checkoutMode = 'buy_now';
+          AppState.buyNowItem = item;
+          window.openCheckoutModal({ mode: 'buy_now', item });
+          return;
+        }
         window.openCustomOrderModal(prod, item);
         return;
       }
@@ -7012,6 +7062,69 @@ function renderWishlistItemCard(p) {
     const pendingDataUrl = AppState.customOrderDrafts?.[productId]?.[fieldId]?.pendingDataUrl;
     if (!pendingDataUrl) return;
     await window.uploadCustomOrderDraftPhoto(productId, fieldId, pendingDataUrl);
+  };
+
+  window.setPdpSpecDraftValue = function (productId, fieldId, value) {
+    if (!AppState.customOrderDrafts[productId]) AppState.customOrderDrafts[productId] = {};
+    const prev = AppState.customOrderDrafts[productId][fieldId] || {};
+    AppState.customOrderDrafts[productId][fieldId] = { ...prev, value: String(value ?? '') };
+    if (AppState.customOrderErrors && AppState.customOrderErrors[fieldId]) {
+      delete AppState.customOrderErrors[fieldId];
+    }
+    persistCustomOrderDrafts();
+  };
+
+  window.clearPdpSpecPhoto = function (productId, fieldId) {
+    if (AppState.customOrderDrafts[productId]) {
+      delete AppState.customOrderDrafts[productId][fieldId];
+    }
+    if (AppState.customOrderErrors) delete AppState.customOrderErrors[fieldId];
+    persistCustomOrderDrafts();
+    renderActiveView({ preserveScroll: true });
+  };
+
+  window.handlePdpSpecPhotoChange = async function (inputEl, productId, fieldId) {
+    const file = inputEl && inputEl.files ? inputEl.files[0] : null;
+    if (!file) return;
+    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type || '')) {
+      AppState.customOrderErrors[fieldId] = 'Please select a JPEG, PNG, or WebP image.';
+      renderActiveView({ preserveScroll: true });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      AppState.customOrderErrors[fieldId] = 'Image must be under 5 MB.';
+      renderActiveView({ preserveScroll: true });
+      return;
+    }
+    if (typeof Store.isAuthenticated === 'function' && !Store.isAuthenticated()) {
+      AppState.customOrderErrors[fieldId] = 'Please sign in to upload your photo securely.';
+      renderActiveView({ preserveScroll: true });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result || '');
+      AppState.customOrderUploading[fieldId] = true;
+      delete AppState.customOrderErrors[fieldId];
+      renderActiveView({ preserveScroll: true });
+      try {
+        const res = await Store.uploadCustomOrderPhoto(dataUrl);
+        if (!AppState.customOrderDrafts[productId]) AppState.customOrderDrafts[productId] = {};
+        AppState.customOrderDrafts[productId][fieldId] = {
+          value: 'Uploaded photo',
+          filePath: res.path,
+          previewUrl: res.signedUrl || dataUrl
+        };
+        delete AppState.customOrderErrors[fieldId];
+        persistCustomOrderDrafts();
+      } catch (err) {
+        AppState.customOrderErrors[fieldId] = (err && err.message) ? String(err.message) : 'Upload failed. Please retry.';
+      } finally {
+        AppState.customOrderUploading[fieldId] = false;
+        renderActiveView({ preserveScroll: true });
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   window.uploadCustomOrderDraftPhoto = async function (productId, fieldId, dataUrl) {

@@ -508,12 +508,16 @@
     },
 
     getEffectiveUnitPrice(priceOrItem, qtyArg) {
-      const basePrice = typeof priceOrItem === 'object' && priceOrItem !== null
+      const isObj = typeof priceOrItem === 'object' && priceOrItem !== null;
+      const basePrice = isObj
         ? Number(priceOrItem.price || 0)
         : Number(priceOrItem || 0);
-      const qty = typeof priceOrItem === 'object' && priceOrItem !== null && qtyArg === undefined
+      const qty = isObj && qtyArg === undefined
         ? Number(priceOrItem.qty || 1)
         : Number(qtyArg !== undefined ? qtyArg : 1);
+      if (isObj && (priceOrItem.enableBulkDiscount === false || (priceOrItem.isCustomOrderPiece && priceOrItem.enableBulkDiscount !== true))) {
+        return basePrice;
+      }
       if (qty >= 6) {
         return basePrice === 1299 ? 1089 : Math.round(basePrice * 0.84);
       }
@@ -547,32 +551,41 @@
       if (!Array.isArray(cached) || cached.length === 0) return [];
       return cached
         .filter((p) => p && p.status === 'published' && Number(p.basePrice || 0) > 0)
-        .map((p) => ({
-          id: p.id,
-          sku: `CS-${String(p.id).replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase() || 'CUSTOM'}`,
-          name: p.title,
-          subtitle: p.shortDescription || p.priceLabel || 'Made to Order',
-          category: p.category || 'keepsakes',
-          badge: p.priceLabel || 'Custom Order',
-          ratio: 'Made to Order',
-          price: Number(p.basePrice),
-          regularPrice: Number(p.basePrice),
-          image: (Array.isArray(p.photos) && p.photos[0]) || '',
-          gallery: Array.isArray(p.photos) ? p.photos : [],
-          images: Array.isArray(p.photos) ? p.photos : [],
-          inStock: true,
-          stock: 99,
-          rating: 5,
-          reviewsCount: 0,
-          isCustomOrderPiece: true,
-          isCustomizable: true,
-          specFields: Array.isArray(p.specFields) ? p.specFields : [],
-          variants: [],
-          colors: [],
-          shapes: [],
-          sizes: [],
-          giftingTags: ['keepsake', 'custom']
-        }));
+        .map((p) => {
+          const basePrice = Number(p.basePrice);
+          const rawRegular = Number(p.regularPrice || 0);
+          const regularPrice = rawRegular > basePrice ? rawRegular : basePrice;
+          const badge = String(p.badge || '').trim();
+          const priceLabel = String(p.priceLabel || '').trim();
+          return {
+            id: p.id,
+            sku: `CS-${String(p.id).replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase() || 'CUSTOM'}`,
+            name: p.title,
+            subtitle: p.shortDescription || priceLabel || 'Made to Order',
+            category: p.category || 'keepsakes',
+            badge,
+            priceLabel,
+            ratio: 'Made to Order',
+            price: basePrice,
+            regularPrice,
+            enableBulkDiscount: Boolean(p.enableBulkDiscount),
+            image: (Array.isArray(p.photos) && p.photos[0]) || '',
+            gallery: Array.isArray(p.photos) ? p.photos : [],
+            images: Array.isArray(p.photos) ? p.photos : [],
+            inStock: true,
+            stock: 99,
+            rating: 5,
+            reviewsCount: 0,
+            isCustomOrderPiece: true,
+            isCustomizable: true,
+            specFields: Array.isArray(p.specFields) ? p.specFields : [],
+            variants: [],
+            colors: [],
+            shapes: [],
+            sizes: [],
+            giftingTags: ['keepsake', 'custom']
+          };
+        });
     },
 
     getProductById(id, fallbackToFirst = false) {
