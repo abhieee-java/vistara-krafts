@@ -4828,7 +4828,7 @@ function renderWishlistItemCard(p) {
   // =========================================================================
   // PROFILE VIEW LAZY LOADER (loads ./profile-view.js on demand)
   // =========================================================================
-  const PROFILE_MODULE_SRC = './profile-view.js?v=20261225_lazy1';
+  const PROFILE_MODULE_SRC = './profile-view.js?v=20261225_lazy2';
   let _profileLoadPromise = null;
   let _profileLoadError = '';
 
@@ -4841,6 +4841,7 @@ function renderWishlistItemCard(p) {
         renderActiveView,
         updateGlobalBadges,
         renderUserAvatarHtml,
+        resolveUserAvatarUrl,
         clearFormInlineErrors,
         setInlineFieldError,
         isValidEmailFormat,
