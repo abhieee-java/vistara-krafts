@@ -20,13 +20,407 @@
 
     let activeLightboxGallery = [];
     let activeLightboxTitle = '';
+    let activeViewerCtx = null;
+    let viewerEl = null;
+    let viewerTrackEl = null;
+    let viewerIdx = 0;
+    let viewerScale = 1;
+    let viewerTx = 0;
+    let viewerTy = 0;
+    let viewerKeyHandler = null;
+    let viewerHashHandler = null;
+    let viewerCloseTimer = null;
+    let pdpStageDownPos = null;
+
+    function getReducedMotion() {
+      try {
+        return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      } catch (_e) {
+        return false;
+      }
+    }
+
+    function applyViewerZoomTransform(withTransition) {
+      if (!viewerTrackEl) return;
+      const activeImg = viewerTrackEl.querySelector(`[data-vk-viewer-img="${viewerIdx}"]`);
+      if (!activeImg) return;
+      activeImg.style.transition = (withTransition && !getReducedMotion()) ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+      activeImg.style.transform = `translate3d(${viewerTx}px, ${viewerTy}px, 0) scale(${viewerScale})`;
+      activeImg.style.cursor = viewerScale > 1 ? 'grab' : 'zoom-in';
+    }
+
+    function resetViewerZoom(withTransition) {
+      viewerScale = 1;
+      viewerTx = 0;
+      viewerTy = 0;
+      if (viewerTrackEl) {
+        viewerTrackEl.querySelectorAll('[data-vk-viewer-img]').forEach((img) => {
+          img.style.transition = (withTransition && !getReducedMotion()) ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+          img.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
+          img.style.cursor = 'zoom-in';
+        });
+      }
+    }
+
+    function clampViewerPan(stageW, stageH) {
+      const maxX = Math.max(0, ((viewerScale - 1) * stageW) / 2);
+      const maxY = Math.max(0, ((viewerScale - 1) * stageH) / 2);
+      viewerTx = Math.max(-maxX, Math.min(maxX, viewerTx));
+      viewerTy = Math.max(-maxY, Math.min(maxY, viewerTy));
+    }
+
+    function hydrateViewerNeighbors(idx) {
+      if (!viewerTrackEl || !activeViewerCtx) return;
+      const total = activeViewerCtx.gallery.length;
+      [idx - 1, idx, idx + 1].forEach((i) => {
+        if (i < 0 || i >= total) return;
+        const img = viewerTrackEl.querySelector(`[data-vk-viewer-img="${i}"]`);
+        if (img && img.getAttribute('data-src') && !img.getAttribute('src')) {
+          img.setAttribute('src', img.getAttribute('data-src'));
+        }
+      });
+    }
+
+    function setViewerSlide(nextIdx, smooth = true) {
+      if (!activeViewerCtx || !viewerEl) return;
+      const total = activeViewerCtx.gallery.length;
+      if (total === 0) return;
+      const clamped = Math.max(0, Math.min(total - 1, nextIdx));
+      resetViewerZoom(false);
+      viewerIdx = clamped;
+      if (viewerTrackEl) {
+        viewerTrackEl.style.transition = (smooth && !getReducedMotion()) ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+        viewerTrackEl.style.transform = `translate3d(-${viewerIdx * 100}%, 0, 0)`;
+      }
+      hydrateViewerNeighbors(viewerIdx);
+      viewerEl.querySelectorAll('[data-vk-viewer-thumb]').forEach((btn) => {
+        const i = Number(btn.getAttribute('data-vk-viewer-thumb'));
+        const isActive = i === viewerIdx;
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        btn.className = isActive
+          ? 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-[#16191f] cursor-pointer transition-all border-2 border-[#cda851] ring-2 ring-[#cda851]/25 opacity-100 p-0'
+          : 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-[#16191f] cursor-pointer transition-all border border-white/15 opacity-70 hover:opacity-100 p-0';
+        if (isActive && typeof btn.scrollIntoView === 'function') {
+          btn.scrollIntoView({ behavior: getReducedMotion() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
+        }
+      });
+      const prevBtn = viewerEl.querySelector('[data-vk-viewer-prev]');
+      const nextBtn = viewerEl.querySelector('[data-vk-viewer-next]');
+      if (prevBtn) prevBtn.style.opacity = viewerIdx <= 0 ? '0.35' : '1';
+      if (nextBtn) nextBtn.style.opacity = viewerIdx >= total - 1 ? '0.35' : '1';
+    }
+
+    window.closePdpGalleryViewer = function () {
+      if (!viewerEl) return;
+      const el = viewerEl;
+      const finalIdx = viewerIdx;
+      viewerEl = null;
+      viewerTrackEl = null;
+      if (viewerCloseTimer) { clearTimeout(viewerCloseTimer); viewerCloseTimer = null; }
+      if (viewerKeyHandler) { document.removeEventListener('keydown', viewerKeyHandler); viewerKeyHandler = null; }
+      if (viewerHashHandler) { window.removeEventListener('hashchange', viewerHashHandler); viewerHashHandler = null; }
+      document.documentElement.classList.remove('modal-open');
+      document.body.classList.remove('modal-open');
+
+      if (!getReducedMotion()) {
+        el.style.opacity = '0';
+        el.style.transform = 'scale(0.985)';
+        viewerCloseTimer = setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); viewerCloseTimer = null; }, 190);
+      } else {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }
+
+      if (activeViewerCtx && typeof window.selectPdpGallery === 'function' && finalIdx !== AppState.pdpGalleryIdx) {
+        window.selectPdpGallery(finalIdx);
+      }
+    };
+
+    window.openPdpGalleryViewer = function (startIdx) {
+      const ctx = activeViewerCtx;
+      if (!ctx || !Array.isArray(ctx.gallery) || ctx.gallery.length === 0) return;
+      if (viewerEl) window.closePdpGalleryViewer();
+
+      const total = ctx.gallery.length;
+      viewerIdx = Math.max(0, Math.min(total - 1, Number(startIdx != null ? startIdx : AppState.pdpGalleryIdx) || 0));
+      viewerScale = 1;
+      viewerTx = 0;
+      viewerTy = 0;
+
+      const wrap = document.createElement('div');
+      wrap.id = 'pdp-gallery-viewer';
+      wrap.setAttribute('role', 'dialog');
+      wrap.setAttribute('aria-modal', 'true');
+      wrap.setAttribute('aria-label', `${ctx.productName || 'Product'} photo gallery`);
+      wrap.className = 'fixed inset-0 z-[60] bg-[#0c0e11] flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none';
+      wrap.style.height = '100dvh';
+      wrap.style.opacity = getReducedMotion() ? '1' : '0';
+      wrap.style.transform = getReducedMotion() ? 'scale(1)' : 'scale(0.985)';
+      wrap.style.transition = getReducedMotion() ? 'none' : 'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
+
+      const ctaHtml = ctx.inStock === false
+        ? `<button type="button" disabled class="min-h-[44px] px-5 rounded-xl bg-white/15 text-white/55 text-sm font-bold cursor-not-allowed">Out of Stock</button>`
+        : (ctx.isCustomOrderPiece
+          ? `<button type="button" id="vk-viewer-buy-btn" class="min-h-[44px] px-5 rounded-xl bg-[#9e3322] hover:bg-[#852a1b] text-white text-sm font-bold active:scale-[0.97] transition cursor-pointer">Buy Now</button>`
+          : `<button type="button" id="vk-viewer-add-btn" class="min-h-[44px] px-5 rounded-xl bg-[#9e3322] hover:bg-[#852a1b] text-white text-sm font-bold active:scale-[0.97] transition cursor-pointer">Add to Bag</button>`);
+
+      const thumbsHtml = total > 1 ? `
+        <div role="tablist" aria-label="Product thumbnails" class="flex items-center ${total <= 5 ? 'justify-center' : 'justify-start sm:justify-center'} gap-2.5 overflow-x-auto px-4 py-3 no-scrollbar shrink-0" style="scrollbar-width:none;-ms-overflow-style:none;">
+          ${ctx.gallery.map((url, i) => `
+            <button type="button" role="tab" aria-label="View image ${i + 1}" aria-selected="${i === viewerIdx ? 'true' : 'false'}" data-vk-viewer-thumb="${i}" class="${i === viewerIdx ? 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-[#16191f] cursor-pointer transition-all border-2 border-[#cda851] ring-2 ring-[#cda851]/25 opacity-100 p-0' : 'w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-[#16191f] cursor-pointer transition-all border border-white/15 opacity-70 hover:opacity-100 p-0'}">
+              <img src="${esc(optimizeProductImgUrl(url, 160))}" alt="${esc(ctx.productName)} thumbnail ${i + 1}" class="w-full h-full object-cover pointer-events-none" loading="lazy" decoding="async" draggable="false">
+            </button>
+          `).join('')}
+        </div>
+      ` : '';
+
+      wrap.innerHTML = `
+        <div class="flex items-center justify-end shrink-0 z-10">
+          <button type="button" id="vk-viewer-close-btn" aria-label="Close gallery" class="mt-3 mr-4 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center cursor-pointer transition-colors">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div id="vk-viewer-stage" class="flex-1 min-h-0 flex items-center justify-center relative overflow-hidden touch-none">
+          <div id="vk-viewer-track" class="flex w-full h-full" style="transform:translate3d(-${viewerIdx * 100}%,0,0);will-change:transform;">
+            ${ctx.gallery.map((url, i) => {
+              const loadNow = Math.abs(i - viewerIdx) <= 1;
+              const opt = esc(optimizeProductImgUrl(url, 1200));
+              return `
+                <div class="w-full h-full shrink-0 flex items-center justify-center px-2 sm:px-6 overflow-hidden">
+                  <img data-vk-viewer-img="${i}" ${loadNow ? `src="${opt}"` : `data-src="${opt}"`} alt="${esc(ctx.productName)} — View ${i + 1}" class="max-w-full max-h-full object-contain select-none" style="transform:translate3d(0,0,0) scale(1);transform-origin:center center;cursor:zoom-in;" decoding="async" draggable="false">
+                </div>
+              `;
+            }).join('')}
+          </div>
+          ${total > 1 ? `
+            <button type="button" data-vk-viewer-prev aria-label="Previous image" class="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white items-center justify-center cursor-pointer transition-all z-10">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <button type="button" data-vk-viewer-next aria-label="Next image" class="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white items-center justify-center cursor-pointer transition-all z-10">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+          ` : ''}
+        </div>
+        ${thumbsHtml}
+        <div class="bg-[#121519]/95 backdrop-blur-md border-t border-white/10 px-4 py-3 flex items-center justify-between gap-3 shrink-0">
+          <div class="min-w-0 flex flex-col">
+            <span class="text-xs font-bold text-white truncate">${esc(ctx.unitLabel)}</span>
+            <div class="flex items-center gap-2 mt-0.5 tabular-nums">
+              <span class="px-1.5 py-0.5 rounded bg-[#cda851] text-[#0c0e11] text-[13px] font-extrabold leading-none">${formatINR(ctx.currentPrice)}</span>
+              ${ctx.regularPrice > ctx.currentPrice ? `<span class="text-xs text-white/55 line-through">${formatINR(ctx.regularPrice)}</span>` : ''}
+            </div>
+            <span class="text-[10.5px] text-white/55 mt-0.5 leading-none">Inclusive of all taxes</span>
+          </div>
+          <div class="shrink-0">${ctaHtml}</div>
+        </div>
+      `;
+
+      document.body.appendChild(wrap);
+      viewerEl = wrap;
+      viewerTrackEl = wrap.querySelector('#vk-viewer-track');
+      document.documentElement.classList.add('modal-open');
+      document.body.classList.add('modal-open');
+
+      if (!getReducedMotion()) {
+        requestAnimationFrame(() => {
+          if (viewerEl === wrap) {
+            wrap.style.opacity = '1';
+            wrap.style.transform = 'scale(1)';
+          }
+        });
+      }
+
+      const closeBtn = wrap.querySelector('#vk-viewer-close-btn');
+      if (closeBtn) closeBtn.addEventListener('click', () => window.closePdpGalleryViewer());
+
+      const prevBtn = wrap.querySelector('[data-vk-viewer-prev]');
+      const nextBtn = wrap.querySelector('[data-vk-viewer-next]');
+      if (prevBtn) prevBtn.addEventListener('click', () => setViewerSlide(viewerIdx - 1));
+      if (nextBtn) nextBtn.addEventListener('click', () => setViewerSlide(viewerIdx + 1));
+
+      wrap.querySelectorAll('[data-vk-viewer-thumb]').forEach((btn) => {
+        btn.addEventListener('click', () => setViewerSlide(Number(btn.getAttribute('data-vk-viewer-thumb'))));
+      });
+
+      const addBtn = wrap.querySelector('#vk-viewer-add-btn');
+      if (addBtn) {
+        addBtn.addEventListener('click', function () {
+          if (typeof window.addPdpToCart === 'function') window.addPdpToCart({ button: this });
+        });
+      }
+      const buyBtn = wrap.querySelector('#vk-viewer-buy-btn');
+      if (buyBtn) {
+        buyBtn.addEventListener('click', () => {
+          window.closePdpGalleryViewer();
+          if (typeof window.buyNowPdp === 'function') window.buyNowPdp();
+        });
+      }
+
+      // Stage gestures: double-tap zoom, pinch zoom, pan when zoomed, horizontal swipe when 1x
+      const stage = wrap.querySelector('#vk-viewer-stage');
+      if (stage) {
+        let lastTapTime = 0;
+        let lastTapX = 0;
+        let lastTapY = 0;
+        let swipeStartX = 0;
+        let swipeDeltaX = 0;
+        let isSwiping = false;
+        let isPanning = false;
+        let panStartX = 0;
+        let panStartY = 0;
+        let panOrigTx = 0;
+        let panOrigTy = 0;
+        let isPinching = false;
+        let pinchStartDist = 0;
+        let pinchStartScale = 1;
+
+        const toggleDoubleTapZoom = (clientX, clientY) => {
+          const rect = stage.getBoundingClientRect();
+          if (viewerScale > 1.05) {
+            resetViewerZoom(true);
+          } else {
+            viewerScale = 2.2;
+            const cx = clientX - (rect.left + rect.width / 2);
+            const cy = clientY - (rect.top + rect.height / 2);
+            viewerTx = -cx * (viewerScale - 1) * 0.55;
+            viewerTy = -cy * (viewerScale - 1) * 0.55;
+            clampViewerPan(rect.width, rect.height);
+            applyViewerZoomTransform(true);
+          }
+        };
+
+        stage.addEventListener('dblclick', (e) => {
+          e.preventDefault();
+          toggleDoubleTapZoom(e.clientX, e.clientY);
+        });
+
+        stage.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 2) {
+            isPinching = true;
+            isSwiping = false;
+            isPanning = false;
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            pinchStartDist = Math.hypot(dx, dy) || 1;
+            pinchStartScale = viewerScale;
+            return;
+          }
+          if (e.touches.length === 1) {
+            const t = e.touches[0];
+            if (viewerScale > 1.05) {
+              isPanning = true;
+              panStartX = t.clientX;
+              panStartY = t.clientY;
+              panOrigTx = viewerTx;
+              panOrigTy = viewerTy;
+            } else {
+              isSwiping = true;
+              swipeStartX = t.clientX;
+              swipeDeltaX = 0;
+              if (viewerTrackEl) viewerTrackEl.style.transition = 'none';
+            }
+          }
+        }, { passive: true });
+
+        stage.addEventListener('touchmove', (e) => {
+          const rect = stage.getBoundingClientRect();
+          if (isPinching && e.touches.length === 2) {
+            e.preventDefault();
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            const dist = Math.hypot(dx, dy) || 1;
+            viewerScale = Math.max(1, Math.min(3, pinchStartScale * (dist / pinchStartDist)));
+            clampViewerPan(rect.width, rect.height);
+            applyViewerZoomTransform(false);
+            return;
+          }
+          if (isPanning && e.touches.length === 1 && viewerScale > 1.05) {
+            e.preventDefault();
+            const t = e.touches[0];
+            viewerTx = panOrigTx + (t.clientX - panStartX);
+            viewerTy = panOrigTy + (t.clientY - panStartY);
+            clampViewerPan(rect.width, rect.height);
+            applyViewerZoomTransform(false);
+            return;
+          }
+          if (isSwiping && e.touches.length === 1 && total > 1) {
+            swipeDeltaX = e.touches[0].clientX - swipeStartX;
+            if (viewerTrackEl) {
+              const basePct = -(viewerIdx * 100);
+              viewerTrackEl.style.transform = `translate3d(calc(${basePct}% + ${swipeDeltaX}px), 0, 0)`;
+            }
+          }
+        }, { passive: false });
+
+        stage.addEventListener('touchend', (e) => {
+          if (isPinching) {
+            if (e.touches.length < 2) {
+              isPinching = false;
+              if (viewerScale < 1.06) resetViewerZoom(true);
+            }
+            return;
+          }
+          if (isPanning) {
+            isPanning = false;
+            return;
+          }
+          if (isSwiping) {
+            isSwiping = false;
+            const threshold = Math.min(80, (stage.clientWidth || 390) * 0.18);
+            if (Math.abs(swipeDeltaX) > threshold && total > 1) {
+              setViewerSlide(swipeDeltaX < 0 ? viewerIdx + 1 : viewerIdx - 1, true);
+            } else {
+              setViewerSlide(viewerIdx, true);
+            }
+            if (Math.abs(swipeDeltaX) < 12 && e.changedTouches && e.changedTouches.length === 1) {
+              const now = Date.now();
+              const t = e.changedTouches[0];
+              if (now - lastTapTime < 300 && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) < 32) {
+                toggleDoubleTapZoom(t.clientX, t.clientY);
+                lastTapTime = 0;
+              } else {
+                lastTapTime = now;
+                lastTapX = t.clientX;
+                lastTapY = t.clientY;
+              }
+            }
+            swipeDeltaX = 0;
+          }
+        }, { passive: true });
+      }
+
+      viewerKeyHandler = (e) => {
+        if (e.key === 'Escape') window.closePdpGalleryViewer();
+        else if (e.key === 'ArrowRight' && total > 1) setViewerSlide(viewerIdx + 1);
+        else if (e.key === 'ArrowLeft' && total > 1) setViewerSlide(viewerIdx - 1);
+      };
+      viewerHashHandler = () => window.closePdpGalleryViewer();
+      document.addEventListener('keydown', viewerKeyHandler);
+      window.addEventListener('hashchange', viewerHashHandler);
+      setViewerSlide(viewerIdx, false);
+    };
+
+    window.recordPdpStageDown = function (e) {
+      pdpStageDownPos = { x: e.clientX || 0, y: e.clientY || 0 };
+    };
 
     window.openPdpLightbox = function () {
-      if (typeof window.openLightbox !== 'function') return;
-      const idx = Math.max(0, Number(AppState && AppState.pdpGalleryIdx) || 0);
-      const src = activeLightboxGallery[idx] || activeLightboxGallery[0] || '';
-      if (!src) return;
-      window.openLightbox(optimizeProductImgUrl(src, 1200), activeLightboxTitle);
+      if (pdpStageDownPos) {
+        pdpStageDownPos = null;
+      }
+      window.openPdpGalleryViewer(AppState && AppState.pdpGalleryIdx);
+    };
+
+    window.handlePdpSlideClick = function (e, slideIdx) {
+      if (pdpStageDownPos && e) {
+        const dx = Math.abs((e.clientX || 0) - pdpStageDownPos.x);
+        const dy = Math.abs((e.clientY || 0) - pdpStageDownPos.y);
+        pdpStageDownPos = null;
+        if (dx > 10 || dy > 10) return;
+      }
+      window.openPdpGalleryViewer(slideIdx);
     };
 
     window.handlePdpShare = function (title) {
@@ -159,6 +553,16 @@
     const noteExpanded = Boolean(product.isCustomizable || (AppState.pdpCustomNote && String(AppState.pdpCustomNote).trim()));
     activeLightboxGallery = gallery;
     activeLightboxTitle = product.name || '';
+    activeViewerCtx = {
+      gallery,
+      productName: product.name || '',
+      productId: product.id || '',
+      unitLabel: (activeSize && activeSize.label) || (activeVariant && activeVariant.unitPrice) || product.unitPriceLabel || '1 Unit',
+      currentPrice,
+      regularPrice,
+      inStock: product.inStock !== false,
+      isCustomOrderPiece: Boolean(product.isCustomOrderPiece)
+    };
     const prodReviews = (AppState.reviews && AppState.reviews[product.id]) || [];
     const reviewsCount = prodReviews.length;
     const avgRating = reviewsCount > 0
@@ -198,7 +602,8 @@
                       alt="${esc(product.name)} — View ${idx + 1}"
                       width="640"
                       height="640"
-                      onclick="window.openPdpLightbox()"
+                      onpointerdown="window.recordPdpStageDown(event)"
+                      onclick="window.handlePdpSlideClick(event, ${idx})"
                       class="w-full h-full object-cover select-none cursor-zoom-in lg:cursor-crosshair"
                       loading="${isActiveSlide ? 'eager' : 'lazy'}"
                       decoding="async"
