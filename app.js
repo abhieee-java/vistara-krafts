@@ -4156,7 +4156,7 @@ function renderWishlistItemCard(p) {
   // =========================================================================
   // ORDERS VIEW LAZY LOADER (loads ./orders-view.js on demand)
   // =========================================================================
-  const ORDERS_MODULE_SRC = './orders-view.js?v=20261225_lazy1';
+  const ORDERS_MODULE_SRC = './orders-view.js?v=20261225_tracker4';
   let _ordersLoadPromise = null;
   let _ordersLoadError = '';
 

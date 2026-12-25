@@ -395,7 +395,12 @@
                    (stdStatus === 'packed' || stdStatus === 'ready_to_ship' || stdStatus === 'processing' || stdStatus === 'in_production') ? 2 : 1;
 
     const isCustomOrder = Boolean(ord.isCustom || ord.isCustomPreservation);
-    const preservationStages = Array.isArray(ord.stages) && isCustomOrder && ord.stages.length >= 6
+    const isFloralPreservation = Boolean(
+      ord.isFloralPreservation === true ||
+      ord.orderType === 'floral_preservation' ||
+      ord.order_type === 'floral_preservation'
+    );
+    const preservationStages = Array.isArray(ord.stages) && isFloralPreservation && ord.stages.length >= 6
       ? ord.stages
       : [
           'Awaiting Garland Dispatch',
@@ -451,7 +456,7 @@
                   </div>
                   <div class="min-w-0">
                     <h2 class="text-[15px] font-bold text-primary truncate">${esc(statusMeta.label)}</h2>
-                    <p class="text-xs text-on-surface-variant">${isCustomOrder ? 'Bespoke Studio Order' : 'Standard Storefront Order'}</p>
+                    <p class="text-xs text-on-surface-variant">${isFloralPreservation ? 'Floral Preservation Order' : isCustomOrder ? 'Custom Order' : 'Standard Storefront Order'}</p>
                   </div>
                 </div>
                 <span class="px-2.5 py-1 rounded-full border text-[11px] font-bold ${statusMeta.badgeClass} shrink-0">${esc(payStatusLabel)}</span>
@@ -463,7 +468,7 @@
                     ? 'Payment was not completed for this order. No amount was charged.'
                     : 'This order has been cancelled.'}
                 </div>
-              ` : isCustomOrder ? `
+              ` : isFloralPreservation ? `
                 <div class="space-y-2.5 pt-2.5 border-t border-[#f0ece4]">
                   <div class="flex items-center justify-between text-xs font-semibold text-primary">
                     <span>Bespoke Stage ${currentStage} of ${preservationStages.length}</span>
@@ -491,7 +496,7 @@
                 <div class="grid grid-cols-4 gap-2 pt-3 border-t border-[#f0ece4]">
                   ${[
                     { label: 'Placed', step: 1 },
-                    { label: 'Packed', step: 2 },
+                    { label: isCustomOrder ? 'In Making' : 'Packed', step: 2 },
                     { label: 'Shipped', step: 3 },
                     { label: 'Delivered', step: 4 }
                   ].map(st => {

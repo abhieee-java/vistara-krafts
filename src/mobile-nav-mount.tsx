@@ -113,7 +113,7 @@ function resolveTabFromHash(): StorefrontTabId {
   if (hash.startsWith("#/catalog") || hash.startsWith("#/product")) {
     return "catalog";
   }
-  if (hash.startsWith("#/orders") || hash.startsWith("#/account")) {
+  if (hash.startsWith("#/orders") || hash.startsWith("#/order/") || hash.startsWith("#/order-detail") || hash.startsWith("#/account")) {
     return "orders";
   }
   if (hash.startsWith("#/cart") || hash.startsWith("#/checkout")) {
