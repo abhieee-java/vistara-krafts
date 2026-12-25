@@ -543,10 +543,22 @@
           ${AppState.studioLoading && pieces.length === 0 ? `
             <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4" aria-hidden="true">
               ${[1, 2, 3, 4].map(() => `
-                <div class="ram-card p-2 sm:p-2.5 space-y-2">
-                  <div class="w-full aspect-square rounded-xl bg-[#f0ece3] animate-pulse"></div>
-                  <div class="h-3.5 w-3/4 rounded bg-[#ebe6dc] animate-pulse"></div>
-                  <div class="h-3 w-1/2 rounded bg-[#f0ece3] animate-pulse"></div>
+                <div class="flex flex-col h-full overflow-hidden bg-transparent rounded-2xl">
+                  <div class="w-full aspect-square p-0 m-0 border-0 rounded-t-2xl rounded-b-none skeleton-box"></div>
+                  <div class="bg-white border-x border-b border-t-0 border-[#e4e0d8] rounded-b-2xl rounded-t-none px-2.5 pt-2 pb-2.5 flex flex-col flex-1 gap-1.5">
+                    <div class="flex flex-col gap-1 py-0.5">
+                      <div class="h-3 w-5/6 rounded-full skeleton-box"></div>
+                      <div class="h-3 w-2/3 rounded-full skeleton-box"></div>
+                    </div>
+                    <div class="max-sm:hidden block h-2.5 w-1/2 rounded-full skeleton-box"></div>
+                    <div class="mt-auto pt-1 flex items-end justify-between gap-1.5">
+                      <div class="flex flex-col gap-1 min-w-0">
+                        <div class="h-4 w-12 rounded skeleton-box"></div>
+                        <div class="h-2.5 w-14 rounded skeleton-box"></div>
+                      </div>
+                      <div class="h-8 w-14 rounded-lg skeleton-box shrink-0"></div>
+                    </div>
+                  </div>
                 </div>
               `).join('')}
             </div>
@@ -570,42 +582,62 @@
                 const photo = (piece.photos && piece.photos[0]) || '';
                 const badgeText = String(piece.badge || '').trim();
                 const isFav = Store.isWishlisted(piece.id);
+                const sellPrice = Number(piece.basePrice || 0);
+                const regPrice = Number(piece.regularPrice || 0);
+                const hasDiscount = regPrice > sellPrice && sellPrice > 0;
+                const discountPct = hasDiscount ? Math.round(((regPrice - sellPrice) / regPrice) * 100) : 0;
+                const prodReviews = (AppState.reviews && AppState.reviews[piece.id]) || [];
+                const reviewsCount = prodReviews.length;
+                const avgRating = reviewsCount > 0
+                  ? (prodReviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / reviewsCount).toFixed(1)
+                  : null;
                 return `
-                  <article data-studio-piece-id="${esc(piece.id)}" class="ram-card product-card-contain p-2 sm:p-2.5 flex flex-col justify-between relative group h-full">
-                    <div class="flex flex-col flex-1">
-                      <div class="catalog-card-media relative w-full aspect-square rounded-xl bg-surface-container-low overflow-hidden mb-1.5 cursor-pointer" onclick="window.navigateTo('product', '${esc(piece.id)}')">
-                        ${photo
-                          ? `<img src="${esc(optimizeProductImgUrl(photo, 480))}" alt="${esc(piece.title)}" width="400" height="400" loading="${idx < 4 ? 'eager' : 'lazy'}" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">`
-                          : `<div class="w-full h-full flex items-center justify-center text-[11px] font-medium text-on-surface-variant">Vistāra Studio</div>`}
-                        ${badgeText ? `
-                        <div class="absolute top-1.5 left-1.5 max-w-[calc(100%-2.25rem)] flex flex-col gap-0.5 pointer-events-none">
-                          <span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(badgeText)}</span>
-                        </div>
-                        ` : ''}
-                        <button type="button" aria-label="Save to Wishlist" data-wishlist-btn="${esc(piece.id)}" onclick="event.stopPropagation(); window.handleWishlistToggle(event, '${esc(piece.id)}')" class="absolute top-1.5 right-1.5 z-10 w-10 h-10 min-w-[40px] min-h-[40px] p-2 bg-transparent border-0 flex items-center justify-center ${isFav ? 'text-[#9e3322]' : 'text-white'} hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Save to Wishlist">
-                          <svg class="w-4 h-4 ${isFav ? 'fill-[#9e3322]' : 'fill-none'} filter drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-colors" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-                          </svg>
-                        </button>
+                  <article data-studio-piece-id="${esc(piece.id)}" class="catalog-card-fullbleed product-card-contain flex flex-col h-full overflow-hidden bg-transparent rounded-2xl relative group">
+                    <div class="catalog-card-media relative w-full aspect-square p-0 m-0 border-0 rounded-t-2xl rounded-b-none bg-surface-container-low overflow-hidden cursor-pointer" onclick="window.navigateTo('product', '${esc(piece.id)}')">
+                      ${photo
+                        ? `<img src="${esc(optimizeProductImgUrl(photo, 480))}" alt="${esc(piece.title)}" width="400" height="400" loading="${idx < 4 ? 'eager' : 'lazy'}" decoding="async" class="w-full h-full object-cover block transition-transform duration-500 group-hover:scale-105">`
+                        : `<div class="w-full h-full flex items-center justify-center text-[11px] font-medium text-on-surface-variant">Vistāra Studio</div>`}
+                      ${badgeText ? `
+                      <div class="absolute top-2 left-2 max-w-[calc(100%-2.75rem)] flex flex-col gap-0.5 pointer-events-none">
+                        <span class="px-1.5 py-0.5 rounded-md bg-primary/90 text-on-primary font-label-sm text-[8.5px] sm:text-[9px] font-semibold tracking-normal shadow-2xs leading-tight truncate block">${esc(badgeText)}</span>
                       </div>
-
-                      <h2 class="font-title-md text-[13.5px] sm:text-[14px] leading-snug text-primary font-semibold tracking-[-0.015em] line-clamp-2 cursor-pointer hover:text-secondary transition-colors break-words mt-0.5" onclick="window.navigateTo('product', '${esc(piece.id)}')">
-                        ${esc(piece.title)}
-                      </h2>
-                      ${piece.shortDescription ? `<p class="text-[11px] text-on-surface-variant line-clamp-1 mt-0.5 leading-snug">${esc(piece.shortDescription)}</p>` : ''}
+                      ` : ''}
+                      <button type="button" aria-label="Save to Wishlist" data-wishlist-btn="${esc(piece.id)}" onclick="event.stopPropagation(); window.handleWishlistToggle(event, '${esc(piece.id)}')" class="absolute top-2 right-2 z-10 w-10 h-10 min-w-[40px] min-h-[40px] p-2 bg-transparent border-0 flex items-center justify-center ${isFav ? 'text-[#9e3322]' : 'text-white'} hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Save to Wishlist">
+                        <svg class="w-4 h-4 ${isFav ? 'fill-[#9e3322]' : 'fill-none'} filter drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-colors" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                        </svg>
+                      </button>
+                      ${avgRating ? `
+                      <div class="absolute bottom-1.5 left-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-white/[0.92] backdrop-blur-sm text-[10px] leading-none shadow-2xs pointer-events-none">
+                        <span class="material-symbols-outlined text-secondary text-[11px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">star</span>
+                        <span class="font-spec-numeral font-bold text-primary">${avgRating}</span>
+                        <span class="font-spec-numeral text-outline">(${reviewsCount})</span>
+                      </div>
+                      ` : ''}
                     </div>
 
-                    <div class="pt-1.5 mt-1.5 border-t border-surface-container flex flex-col gap-1.5">
-                      <div class="flex items-center justify-between gap-1 flex-wrap">
-                        <div class="flex items-baseline gap-1.5 min-w-0 flex-wrap">
-                          <span class="font-spec-numeral text-sm min-[360px]:text-base sm:text-lg text-primary font-bold">${formatINR(piece.basePrice)}</span>
+                    <div class="bg-white border-x border-b border-t-0 border-[#e4e0d8] rounded-b-2xl rounded-t-none px-2.5 pt-2 pb-2.5 flex flex-col flex-1 gap-1">
+                      <h2 class="font-title-md text-[12.5px] sm:text-[13.5px] leading-tight text-primary font-semibold tracking-[-0.015em] line-clamp-2 cursor-pointer hover:text-secondary transition-colors break-words" onclick="window.navigateTo('product', '${esc(piece.id)}')">
+                        ${esc(piece.title)}
+                      </h2>
+                      ${piece.shortDescription ? `<p class="max-sm:hidden text-[10px] text-on-surface-variant line-clamp-1 truncate leading-snug">${esc(piece.shortDescription)}</p>` : ''}
+
+                      <div class="mt-auto pt-1 flex items-end justify-between gap-1.5">
+                        <div class="flex flex-col min-w-0">
+                          <span class="font-spec-numeral text-[14.5px] sm:text-[16px] text-primary font-bold leading-none">${formatINR(sellPrice)}</span>
+                          ${hasDiscount ? `
+                          <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
+                            <span class="font-spec-numeral text-[10px] text-outline line-through leading-none">${formatINR(regPrice)}</span>
+                            <span class="font-spec-numeral text-[9.5px] font-bold text-[#9e3322] leading-none">${discountPct}% OFF</span>
+                          </div>
+                          ` : ''}
                         </div>
-                        <button type="button" onclick="window.navigateTo('product', '${esc(piece.id)}')" class="px-1.5 py-0.5 inline-flex items-center text-[11px] font-semibold text-secondary hover:underline cursor-pointer shrink-0">Details</button>
+                        <div class="shrink-0">
+                          <button type="button" aria-label="Buy Now" onclick="event.stopPropagation(); window.buyNowCustomOrderPiece('${esc(piece.id)}')" class="vk-bag-add catalog-quick-add-btn h-8 min-h-[32px] px-2.5 sm:px-3 rounded-lg bg-primary hover:bg-primary-container text-on-primary cursor-pointer text-[11px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.96] transition-all shadow-2xs">
+                            <span class="leading-none">Buy</span>
+                          </button>
+                        </div>
                       </div>
-                      <button type="button" onclick="event.stopPropagation(); window.buyNowCustomOrderPiece('${esc(piece.id)}')" class="w-full h-10 min-h-[40px] py-2 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary cursor-pointer font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
-                        <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">bolt</span>
-                        <span class="truncate leading-none">Buy Now</span>
-                      </button>
                     </div>
                   </article>
                 `;
