@@ -4,6 +4,8 @@ module.exports = {
     './index.html',
     './app.js',
     './bag-view.js',
+    './custom-studio-view.js',
+    './profile-view.js',
     './store-bridge.js',
     './privacy.html',
     './terms.html',

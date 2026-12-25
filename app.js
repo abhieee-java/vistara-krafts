@@ -4828,7 +4828,7 @@ function renderWishlistItemCard(p) {
   // =========================================================================
   // PROFILE VIEW LAZY LOADER (loads ./profile-view.js on demand)
   // =========================================================================
-  const PROFILE_MODULE_SRC = './profile-view.js?v=20261225_lazy2';
+  const PROFILE_MODULE_SRC = './profile-view.js?v=20261225_lazy3';
   let _profileLoadPromise = null;
   let _profileLoadError = '';
 
@@ -10785,6 +10785,10 @@ function renderWishlistItemCard(p) {
         }
       }
 
+      const loginAvatar = String(
+        (authData && authData.user && (authData.user.user_metadata?.avatar_url || authData.user.user_metadata?.picture)) || ''
+      ).trim();
+
       const res = Store.loginPatron({
         provider,
         mode,
@@ -10795,6 +10799,7 @@ function renderWishlistItemCard(p) {
         address,
         pincode,
         personaPreference,
+        ...(loginAvatar ? { avatar: loginAvatar } : {}),
         userId: (authData && authData.user && authData.user.id) || '',
         supabaseVerified: Boolean(authData && authData.user && authData.user.id),
         credential: lastGisCredential

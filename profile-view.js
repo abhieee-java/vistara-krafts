@@ -11,7 +11,7 @@
   function renderActiveView(opts) { if (typeof (deps.renderActiveView || global.renderActiveView) === 'function') (deps.renderActiveView || global.renderActiveView)(opts); }
   function updateGlobalBadges() { if (typeof (deps.updateGlobalBadges || global.updateGlobalBadges) === 'function') (deps.updateGlobalBadges || global.updateGlobalBadges)(); }
   function renderUserAvatarHtml(opts) { return (deps.renderUserAvatarHtml || global.renderUserAvatarHtml)(opts); }
-  function resolveUserAvatarUrl(u) { return typeof deps.resolveUserAvatarUrl === 'function' ? deps.resolveUserAvatarUrl(u) : ''; }
+  function resolveUserAvatarUrl(auth, profile) { return typeof deps.resolveUserAvatarUrl === 'function' ? deps.resolveUserAvatarUrl(auth, profile) : ''; }
   function clearFormInlineErrors(formId) { if (typeof deps.clearFormInlineErrors === 'function') deps.clearFormInlineErrors(formId); }
   function setInlineFieldError(el, msg) { if (typeof deps.setInlineFieldError === 'function') deps.setInlineFieldError(el, msg); }
   function isValidEmailFormat(email) { return typeof deps.isValidEmailFormat === 'function' ? deps.isValidEmailFormat(email) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '')); }
