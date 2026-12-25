@@ -1639,15 +1639,13 @@
       if (global.VistaraSupabase && typeof global.VistaraSupabase.upsertProfile === 'function') {
         const authUserId = payload.userId || (existingUser && existingUser.userId);
         if (authUserId) {
-          const dbAddress = (fullAddress && resolvedCity && !fullAddress.toLowerCase().includes(resolvedCity.toLowerCase()))
-            ? `${fullAddress}, ${resolvedCity}`
-            : fullAddress;
           global.VistaraSupabase.upsertProfile({
             id: authUserId,
             email,
             full_name: name,
             phone,
-            address: dbAddress,
+            address: fullAddress,
+            city: resolvedCity,
             pincode: resolvedPin,
             wishlist: mergedWishlist
           }).catch(() => {});
@@ -1808,15 +1806,13 @@
           if (global.VistaraSupabase && typeof global.VistaraSupabase.upsertProfile === 'function') {
             const authUserId = (existingAuth && existingAuth.userId) || sessionObj.userId;
             if (authUserId) {
-              const dbAddress = (resolvedAddress && resolvedCity && !resolvedAddress.toLowerCase().includes(resolvedCity.toLowerCase()))
-                ? `${resolvedAddress}, ${resolvedCity}`
-                : resolvedAddress;
               Promise.resolve(global.VistaraSupabase.upsertProfile({
                 id: authUserId,
                 email: sessionObj.email,
                 full_name: sessionObj.name,
                 phone: sessionObj.phone || '',
-                address: dbAddress,
+                address: resolvedAddress,
+                city: resolvedCity,
                 pincode: resolvedPin,
                 wishlist: this.getWishlist()
               })).then((res) => {

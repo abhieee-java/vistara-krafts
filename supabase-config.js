@@ -219,7 +219,7 @@
         return null;
       }
       try {
-        const allowedCols = ['id', 'email', 'full_name', 'phone', 'address', 'pincode', 'gender_preference', 'provider', 'wishlist', 'member_tier', 'loyalty_points'];
+        const allowedCols = ['id', 'email', 'full_name', 'phone', 'address', 'city', 'pincode', 'gender_preference', 'provider', 'wishlist', 'member_tier', 'loyalty_points'];
         const cleanPayload = {};
         allowedCols.forEach(col => {
           if (profilePayload[col] !== undefined && profilePayload[col] !== null) {

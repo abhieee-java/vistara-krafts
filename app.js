@@ -4828,7 +4828,7 @@ function renderWishlistItemCard(p) {
   // =========================================================================
   // PROFILE VIEW LAZY LOADER (loads ./profile-view.js on demand)
   // =========================================================================
-  const PROFILE_MODULE_SRC = './profile-view.js?v=20261225_lazy3';
+  const PROFILE_MODULE_SRC = './profile-view.js?v=20261225_city_db';
   let _profileLoadPromise = null;
   let _profileLoadError = '';
 
@@ -10778,6 +10778,7 @@ function renderWishlistItemCard(p) {
                 if (!name && userProfile.full_name) name = userProfile.full_name;
                 if (!phone && userProfile.phone) phone = userProfile.phone;
                 if (!address && userProfile.address) address = userProfile.address;
+                if (userProfile.city) var loginCity = String(userProfile.city).trim();
                 if (!pincode && userProfile.pincode) pincode = userProfile.pincode;
               }
             }
@@ -10797,6 +10798,7 @@ function renderWishlistItemCard(p) {
         name,
         phone,
         address,
+        ...(typeof loginCity !== 'undefined' && loginCity ? { city: loginCity } : {}),
         pincode,
         personaPreference,
         ...(loginAvatar ? { avatar: loginAvatar } : {}),
@@ -12999,14 +13001,18 @@ function renderWishlistItemCard(p) {
                 if (profile.full_name) fullName = profile.full_name;
                 if (profile.phone) phone = profile.phone;
                 if (profile.address) {
-                  const cleanNoPin = String(profile.address).replace(/\s*-\s*[1-9][0-9]{5}\s*$/, '').trim();
-                  address = cleanNoPin;
-                  const commaIdx = cleanNoPin.lastIndexOf(',');
+                  address = String(profile.address).replace(/\s*-\s*[1-9][0-9]{5}\s*$/, '').trim();
+                }
+                if (profile.city) {
+                  city = String(profile.city).trim();
+                } else if (address) {
+                  // Legacy fallback for rows saved before profiles.city column existed
+                  const commaIdx = address.lastIndexOf(',');
                   if (commaIdx > 0) {
-                    const possibleCity = cleanNoPin.slice(commaIdx + 1).trim();
+                    const possibleCity = address.slice(commaIdx + 1).trim();
                     if (possibleCity && possibleCity.length <= 40 && !/\d/.test(possibleCity)) {
                       city = possibleCity;
-                      address = cleanNoPin.slice(0, commaIdx).trim();
+                      address = address.slice(0, commaIdx).trim();
                     }
                   }
                 }

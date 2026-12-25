@@ -316,7 +316,7 @@
     renderActiveView();
   };
 
-  window.saveAccountProfile = function (ev) {
+  window.saveAccountProfile = async function (ev) {
     if (ev) ev.preventDefault();
     clearFormInlineErrors('account-profile-form');
     const nameEl = document.getElementById('acc-prof-name');
@@ -358,14 +358,58 @@
       hasErr = true;
     }
     if (hasErr) return;
+
+    const saveBtn = document.querySelector('#account-profile-form button[type="submit"]');
+    const origBtnHtml = saveBtn ? saveBtn.innerHTML : '';
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerHTML = '<span>Saving...</span>';
+    }
+
     Store.savePatronProfile({ name, phone, email, defaultAddress, address: defaultAddress, city, pincode });
     if (typeof Store.clearCheckoutDraft === 'function') {
       Store.clearCheckoutDraft();
     }
+
+    let dbFailed = false;
+    const existingAuth = (typeof Store.getAuthSession === 'function' && Store.getAuthSession()) || null;
+    const authUserId = (existingAuth && existingAuth.userId) || (getCurrentSupabaseUser() && getCurrentSupabaseUser().id) || '';
+    if (authUserId && window.VistaraSupabase && typeof window.VistaraSupabase.upsertProfile === 'function') {
+      try {
+        const dbRes = await window.VistaraSupabase.upsertProfile({
+          id: authUserId,
+          email: (existingAuth && existingAuth.email) || email,
+          full_name: name,
+          phone,
+          address: defaultAddress,
+          city,
+          pincode,
+          wishlist: typeof Store.getWishlist === 'function' ? Store.getWishlist() : []
+        });
+        if (dbRes && dbRes.error) {
+          dbFailed = true;
+          console.warn('[Vistāra Profile] Save to DB error:', dbRes.error.message || dbRes.error);
+        }
+      } catch (err) {
+        dbFailed = true;
+        console.warn('[Vistāra Profile] Save to DB exception:', err);
+      }
+    }
+
+    if (saveBtn && saveBtn.isConnected) {
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = origBtnHtml;
+    }
     AppState.editingAccountProfile = false;
     updateGlobalBadges();
-    renderActiveView();
-    showInlineHint(document.querySelector('[onclick*="editingAccountProfile"]'), '✓ Profile saved', 'success', 2600);
+    renderActiveView({ preserveScroll: true });
+    if (typeof window.showToast === 'function') {
+      if (dbFailed) {
+        window.showToast('Could not save', 'Check your connection and try again.');
+      } else {
+        window.showToast('Profile saved', 'Your details have been saved.');
+      }
+    }
   };
 
     return { renderProfileView };
