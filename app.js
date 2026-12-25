@@ -1591,21 +1591,18 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     return `
       <div class="flex flex-col h-full overflow-hidden bg-transparent rounded-2xl" aria-hidden="true">
         <div class="w-full aspect-square p-0 m-0 border-0 rounded-t-2xl rounded-b-none skeleton-box"></div>
-        <div class="bg-white border-x border-b border-t-0 border-[#e4e0d8] rounded-b-2xl rounded-t-none px-3 pt-2.5 pb-3 flex flex-col flex-1 gap-2">
-          <div class="flex flex-col pb-1 gap-1.5">
-            <div class="flex items-center justify-between gap-1">
-              <div class="h-3 w-14 rounded-full skeleton-box"></div>
-              <div class="h-3.5 w-11 rounded skeleton-box"></div>
-            </div>
-            <div class="h-3.5 w-5/6 rounded-full skeleton-box"></div>
-            <div class="h-2.5 w-1/2 rounded-full skeleton-box"></div>
+        <div class="bg-white border-x border-b border-t-0 border-[#e4e0d8] rounded-b-2xl rounded-t-none px-2.5 pt-2 pb-2.5 flex flex-col flex-1 gap-1">
+          <div class="flex flex-col gap-1 py-0.5">
+            <div class="h-3 w-5/6 rounded-full skeleton-box"></div>
+            <div class="h-3 w-2/3 rounded-full skeleton-box"></div>
           </div>
-          <div class="pt-1.5 mt-auto border-t border-surface-container flex flex-col gap-1.5">
-            <div class="flex items-center justify-between gap-1">
-              <div class="h-5 w-16 rounded-md skeleton-box"></div>
-              <div class="h-3.5 w-10 rounded skeleton-box"></div>
+          <div class="hidden sm:block h-2.5 w-1/2 rounded-full skeleton-box"></div>
+          <div class="mt-auto pt-1 flex items-end justify-between gap-1.5">
+            <div class="flex flex-col gap-1 min-w-0">
+              <div class="h-4 w-12 rounded skeleton-box"></div>
+              <div class="h-2.5 w-14 rounded skeleton-box"></div>
             </div>
-            <div class="w-full h-10 min-h-[40px] rounded-xl skeleton-box"></div>
+            <div class="h-8 w-14 rounded-lg skeleton-box shrink-0"></div>
           </div>
         </div>
       </div>
@@ -1833,53 +1830,48 @@ ${avgRating ? `
               <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
             </svg>
           </button>
+          ${avgRating ? `
+          <div class="absolute bottom-1.5 left-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-white/[0.92] backdrop-blur-sm text-[10px] leading-none shadow-2xs pointer-events-none">
+            <span class="material-symbols-outlined text-secondary text-[11px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">star</span>
+            <span class="font-spec-numeral font-bold text-primary">${avgRating}</span>
+            <span class="font-spec-numeral text-outline">(${reviewsCount})</span>
+          </div>
+          ` : ''}
         </div>
 
-        <!-- Bottom Details, Pricing & CTA Section (White Card Box Only Below Image) -->
-        <div class="bg-white border-x border-b border-t-0 border-[#e4e0d8] rounded-b-2xl rounded-t-none px-3 pt-2.5 pb-3 flex flex-col flex-1">
-          <!-- Section B: Product Information (Compact, Well-Organized Hierarchy) -->
-          <div class="flex flex-col pb-2">
-            <div class="flex items-center justify-between gap-1 mb-0.5">
-              ${avgRating ? `
-                <div class="flex items-center gap-1 min-w-0">
-                  <span class="material-symbols-outlined text-secondary text-[13px] shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">star</span>
-                  <span class="font-spec-numeral text-xs text-primary font-bold">${avgRating}</span>
-                  <span class="font-spec-numeral text-[10px] text-outline truncate">(${reviewsCount})</span>
-                </div>
-              ` : `<div class="min-w-0"></div>`}
-              ${discountPct > 0 ? `<span class="font-spec-numeral text-[9px] font-bold px-1 py-0.5 rounded bg-[#ffe4de] text-[#9e3322] shrink-0 leading-none">${discountPct}% OFF</span>` : ''}
-            </div>
+        <!-- Bottom Details, Pricing & CTA Section (Ultra-Compact White Card Box Below Image) -->
+        <div class="bg-white border-x border-b border-t-0 border-[#e4e0d8] rounded-b-2xl rounded-t-none px-2.5 pt-2 pb-2.5 flex flex-col flex-1 gap-1">
+          <h2 class="font-title-md text-[12.5px] sm:text-[13.5px] leading-tight text-primary font-semibold tracking-[-0.015em] line-clamp-2 cursor-pointer hover:text-secondary transition-colors break-words" onclick="window.navigateTo('product', '${esc(p.id)}')">
+            ${esc(p.shortName || p.name)}
+          </h2>
 
-            <h2 class="font-title-md text-[13.5px] sm:text-[14px] leading-snug text-primary font-semibold tracking-[-0.015em] line-clamp-2 cursor-pointer hover:text-secondary transition-colors break-words mt-0.5" onclick="window.navigateTo('product', '${esc(p.id)}')">
-              ${esc(p.shortName || p.name)}
-            </h2>
-
-            <!-- Compact Attribute Specifications directly beneath title (category-relevant) -->
-            <div class="flex items-center gap-1 text-[10px] text-on-surface-variant font-spec-numeral mt-0.5 truncate">
-              ${getCategoryCardSpecs(p).map((lbl, idx) => `${idx > 0 ? '<span class="text-outline/40">•</span>' : ''}<span class="${idx === 0 ? 'font-medium text-primary' : ''}">${esc(lbl)}</span>`).join('')}
-            </div>
+          <!-- Compact Attribute Specifications (hidden on narrow mobile, visible on sm+ desktop) -->
+          <div class="hidden sm:flex items-center gap-1 text-[10px] text-on-surface-variant font-spec-numeral truncate">
+            ${getCategoryCardSpecs(p).map((lbl, idx) => `${idx > 0 ? '<span class="text-outline/40">•</span>' : ''}<span class="${idx === 0 ? 'font-medium text-primary' : ''}">${esc(lbl)}</span>`).join('')}
           </div>
 
-          <!-- Section C & D: Purchase Information & Primary Action (Pinned to Bottom) -->
-          <div class="pt-1.5 mt-auto border-t border-surface-container flex flex-col gap-1.5">
-            <div class="flex items-center justify-between gap-1 flex-wrap">
-              <div class="flex items-baseline gap-1.5 min-w-0 flex-wrap">
-                <span id="card-price-${esc(p.id)}" class="font-spec-numeral text-sm min-[360px]:text-base sm:text-lg text-primary font-bold">${formatINR(activePrice)}</span>
-                ${p.regularPrice > activePrice ? `<span class="font-spec-numeral text-[10px] min-[360px]:text-[11px] text-outline line-through">${formatINR(p.regularPrice + (currentSize?.priceDelta || 0))}</span>` : ''}
+          <!-- Single Compact Bottom Action Row (Pinned to Bottom) -->
+          <div class="mt-auto pt-1 flex items-end justify-between gap-1.5">
+            <div class="flex flex-col min-w-0">
+              <span id="card-price-${esc(p.id)}" class="font-spec-numeral text-[14.5px] sm:text-[16px] text-primary font-bold leading-none">${formatINR(activePrice)}</span>
+              ${p.regularPrice > activePrice ? `
+              <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
+                <span class="font-spec-numeral text-[10px] text-outline line-through leading-none">${formatINR(p.regularPrice + (currentSize?.priceDelta || 0))}</span>
+                ${discountPct > 0 ? `<span class="font-spec-numeral text-[9.5px] font-bold text-[#9e3322] leading-none">${discountPct}% OFF</span>` : ''}
               </div>
-              <button type="button" onclick="window.navigateTo('product', '${esc(p.id)}')" class="px-1.5 py-0.5 inline-flex items-center text-[11px] font-semibold text-secondary hover:underline cursor-pointer shrink-0">Details</button>
+              ` : ''}
             </div>
-            ${p.isCustomOrderPiece ? `
-            <button type="button" onclick="window.buyNowCustomOrderPiece('${esc(p.id)}')" class="catalog-quick-add-btn w-full h-10 min-h-[40px] py-2 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary cursor-pointer font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
-              <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">bolt</span>
-              <span class="truncate leading-none">Buy Now</span>
-            </button>
-            ` : `
-            <button type="button" onclick="window.handleQuickAdd(this, '${esc(p.id)}')" ${p.inStock === false ? 'disabled' : ''} class="vk-bag-add catalog-quick-add-btn w-full h-10 min-h-[40px] py-2 px-3 rounded-xl ${p.inStock === false ? 'bg-surface-container text-on-surface-variant cursor-not-allowed opacity-60' : 'bg-primary hover:bg-primary-container text-on-primary cursor-pointer'} font-label-md text-xs font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-2xs">
-              <span class="material-symbols-outlined text-[16px] shrink-0 leading-none" aria-hidden="true">${p.inStock === false ? 'block' : 'add_shopping_cart'}</span>
-              <span class="truncate leading-none">${p.inStock === false ? 'Sold Out' : 'Add to Bag'}</span>
-            </button>
-            `}
+            <div class="shrink-0">
+              ${p.isCustomOrderPiece ? `
+              <button type="button" aria-label="Buy Now" onclick="window.buyNowCustomOrderPiece('${esc(p.id)}')" class="vk-bag-add catalog-quick-add-btn h-8 min-h-[32px] px-2.5 sm:px-3 rounded-lg bg-primary hover:bg-primary-container text-on-primary cursor-pointer text-[11px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.96] transition-all shadow-2xs">
+                <span class="leading-none">Buy</span>
+              </button>
+              ` : `
+              <button type="button" aria-label="${p.inStock === false ? 'Sold Out' : 'Add to Bag'}" onclick="window.handleQuickAdd(this, '${esc(p.id)}')" ${p.inStock === false ? 'disabled' : ''} class="vk-bag-add catalog-quick-add-btn h-8 min-h-[32px] px-2.5 sm:px-3 rounded-lg ${p.inStock === false ? 'bg-surface-container text-on-surface-variant cursor-not-allowed opacity-60' : 'bg-primary hover:bg-primary-container text-on-primary cursor-pointer'} text-[11px] font-bold inline-flex items-center justify-center gap-1 active:scale-[0.96] transition-all shadow-2xs">
+                <span class="leading-none">${p.inStock === false ? 'Sold Out' : '+ Add'}</span>
+              </button>
+              `}
+            </div>
           </div>
         </div>
         ${hasVarieties ? `
