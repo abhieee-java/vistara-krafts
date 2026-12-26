@@ -161,7 +161,7 @@
             <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between gap-2 text-[11px]">
               <div class="flex items-center gap-1.5 truncate">
                 <span class="material-symbols-outlined text-sm text-emerald-600 shrink-0" aria-hidden="true">verified_user</span>
-                <span class="truncate">Verified Patron: <strong>${esc(curName || curEmail)}</strong> (${esc(curEmail)})</span>
+                <span class="truncate"><strong>${esc(curName || curEmail)}</strong> (${esc(curEmail)})</span>
               </div>
               <span class="text-[9.5px] uppercase font-bold tracking-wider bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded shrink-0">Auto-Filled</span>
             </div>
