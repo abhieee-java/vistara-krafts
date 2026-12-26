@@ -9,6 +9,7 @@ module.exports = {
     './orders-view.js',
     './pdp-view.js',
     './dpdp-privacy.js',
+    './wishlist-view.js',
     './store-bridge.js',
     './privacy.html',
     './terms.html',

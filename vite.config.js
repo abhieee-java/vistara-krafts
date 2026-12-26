@@ -22,6 +22,7 @@ const STATIC_ASSETS = [
   'orders-view.js',
   'pdp-view.js',
   'dpdp-privacy.js',
+  'wishlist-view.js',
   'app.js',
   'styles.css',
   'tokens.css',
