@@ -2082,15 +2082,15 @@ ${avgRating ? `
           <div id="atelier-hero-carousel-container" class="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-lg border border-[#e4e0d8] bg-[#0d0d12]">
             <div class="aspect-square sm:aspect-auto sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
               <div class="absolute inset-0 z-0">
-                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.resin201))}" alt="Vistāra Krafts Clear Epoxy Resin and Silicone Moulds" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
+                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.resin201))}" alt="Vistāra Krafts handcrafted keepsakes, custom gifts, and craft supplies" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
                 <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
               </div>
               <div class="relative z-10 px-4 sm:px-10 lg:px-12 py-6 max-w-2xl flex flex-col items-start gap-2 sm:gap-3 text-white">
                 <h1 class="font-headline-lg text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-                  Crystal-Clear Resin, Moulds &amp; Studio Supplies.
+                  Handcrafted Keepsakes, Custom Gifts &amp; Craft Supplies.
                 </h1>
                 <p class="text-xs sm:text-sm text-[#f5f3ef] font-medium max-w-lg leading-snug sm:leading-relaxed drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
-                  Small-batch epoxy systems, reusable silicone moulds, and craft pigments built for reliable results.
+                  Made-to-order flower and baby keepsakes, thoughtful custom gifts, plus clear resin, silicone moulds, and pigments from Guwahati.
                 </p>
                 <div class="pt-1">
                   <button type="button" onclick="window.navigateTo('catalog', 'all')" class="btn-shimmer min-h-[42px] px-5 sm:px-6 rounded-xl bg-white text-primary font-bold text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5">
@@ -2109,8 +2109,8 @@ ${avgRating ? `
             <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#faf8f5] border border-[#e4e0d8]">
               <span class="material-symbols-outlined text-secondary text-2xl" aria-hidden="true">diamond</span>
               <div>
-                <p class="font-bold text-xs text-primary leading-tight">Glass-Clear &amp; Anti-Yellow</p>
-                <p class="text-[11px] text-on-surface-variant leading-tight">UV protected for Indian weather</p>
+                <p class="font-bold text-xs text-primary leading-tight">Archival-Quality Finish</p>
+                <p class="text-[11px] text-on-surface-variant leading-tight">UV-protected, built to last</p>
               </div>
             </div>
             <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#faf8f5] border border-[#e4e0d8]">
@@ -2121,10 +2121,10 @@ ${avgRating ? `
               </div>
             </div>
             <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#faf8f5] border border-[#e4e0d8]">
-              <span class="material-symbols-outlined text-[#9e3322] text-2xl" aria-hidden="true">local_florist</span>
+              <span class="material-symbols-outlined text-[#9e3322] text-2xl" aria-hidden="true">inventory_2</span>
               <div>
-                <p class="font-bold text-xs text-primary leading-tight">24h Flower Pickup</p>
-                <p class="text-[11px] text-on-surface-variant leading-tight">Safe pickup from your home</p>
+                <p class="font-bold text-xs text-primary leading-tight">Safe Gift Packaging</p>
+                <p class="text-[11px] text-on-surface-variant leading-tight">Packed with care for every order</p>
               </div>
             </div>
             <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#faf8f5] border border-[#e4e0d8]">
@@ -2245,15 +2245,15 @@ ${avgRating ? `
               </div>
             </div>
 
-            <!-- Banner 3: Wedding Keepsake Preservation -->
+            <!-- Banner 3: Custom Keepsakes -->
             <div class="atelier-spotlight-tile group relative h-64 rounded-2xl overflow-hidden cursor-pointer shadow-sm border border-[#e4e0d8]" onclick="window.navigateTo('custom-studio')">
-              <img src="${esc(optimizeProductImgUrl(Store.IMAGES.floralCube))}" alt="Wedding Keepsakes" class="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700">
+              <img src="${esc(optimizeProductImgUrl(Store.IMAGES.floralCube))}" alt="Custom Keepsakes" class="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700">
               <div class="absolute inset-0 bg-gradient-to-t from-[#0d0d12] via-[#0d0d12]/50 to-transparent flex flex-col justify-end p-5 text-white">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-[#ffd79b]">Made to Order</span>
-                <h3 class="font-title-md text-lg font-bold text-white mt-0.5">Wedding Flower Keepsakes</h3>
-                <p class="text-xs text-white/80 mt-0.5">50mm clear resin blocks &amp; clocks</p>
+                <h3 class="font-title-md text-lg font-bold text-white mt-0.5">Custom Keepsakes</h3>
+                <p class="text-xs text-white/80 mt-0.5">Flower, baby &amp; photo memory blocks</p>
                 <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#ffd79b] mt-3 group-hover:translate-x-1 transition-transform">
-                  <span>Book Your Slot</span>
+                  <span>Explore Custom</span>
                   <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
                 </span>
               </div>
@@ -2788,11 +2788,11 @@ ${avgRating ? `
         <!-- 1. Clean, Uncluttered Catalogue Header (Apple-Restrained) -->
         <div class="max-w-2xl min-w-0 scroll-mt-24">
           <h1 class="font-headline-lg text-2xl sm:text-3xl lg:text-4xl text-primary font-bold tracking-tight leading-snug break-words">
-            Keepsake Art &amp; Epoxy Resin Supplies
+            Keepsakes, Gifts &amp; Craft Supplies
           </h1>
         </div>
 
-        <!-- Bespoke Keepsake Callout Banner in Catalog -->
+        <!-- Custom Keepsakes Callout Banner in Catalog -->
         ${!isBridalBannerDismissed ? `
         <div id="catalog-bridal-banner" class="relative p-3.5 sm:p-4 pr-11 sm:pr-14 rounded-2xl bg-gradient-to-r from-[#fcf7ee] via-[#f7eedf] to-[#f4e6d0] border border-[#e8d8b8] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
           <button type="button" aria-label="Dismiss banner" title="Dismiss" onclick="window.dismissBridalBanner(event)" class="catalog-bridal-banner-close">
@@ -2800,11 +2800,11 @@ ${avgRating ? `
           </button>
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl bg-white border border-[#e8d8b8] flex items-center justify-center text-[#9e3322] shrink-0 shadow-2xs">
-              <span class="material-symbols-outlined text-xl" aria-hidden="true">local_florist</span>
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">featured_seasonal_and_gifts</span>
             </div>
             <div>
-              <p class="text-xs sm:text-sm font-bold text-primary">Preserve Your Own Bridal Flowers in Crystal Epoxy</p>
-              <p class="text-[11px] text-on-surface-variant">Free insured doorstep pickup across India • Handcrafted 21-day cryo-cure atelier block.</p>
+              <p class="text-xs sm:text-sm font-bold text-primary">Create a Personalised Keepsake or Custom Gift</p>
+              <p class="text-[11px] text-on-surface-variant">Baby keepsakes, flower preservation &amp; photo frames — made to order with safe delivery across India.</p>
             </div>
           </div>
           <button type="button" onclick="window.navigateTo('custom-studio')" class="min-h-[40px] px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold shrink-0 hover:bg-[#101d33] transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer self-start sm:self-auto">

@@ -423,8 +423,24 @@
       window.openPdpGalleryViewer(slideIdx);
     };
 
-    window.handlePdpShare = function (title) {
-      const shareUrl = window.location.href;
+    window.handlePdpShare = function (title, productId) {
+      let shareOrigin = 'https://www.vistarakrafts.com';
+      try {
+        const host = String(window.location.hostname || '').toLowerCase();
+        if (host.includes('staging') || host.endsWith('.workers.dev') || host === 'localhost' || host === '127.0.0.1') {
+          shareOrigin = window.location.origin;
+        }
+      } catch (_e) {}
+      let resolvedId = String(productId || '').trim();
+      if (!resolvedId) {
+        const hashMatch = String(window.location.hash || '').match(/#\/product\/([^/?#]+)/i);
+        if (hashMatch && hashMatch[1]) {
+          try { resolvedId = decodeURIComponent(hashMatch[1]); } catch (_e) { resolvedId = hashMatch[1]; }
+        }
+      }
+      const shareUrl = resolvedId
+        ? `${shareOrigin}/product/${encodeURIComponent(resolvedId)}`
+        : `${shareOrigin}/`;
       const shareTitle = String(title || 'Vistāra Krafts');
       if (window.navigator && typeof window.navigator.share === 'function') {
         window.navigator.share({ title: shareTitle, url: shareUrl }).catch((err) => {
@@ -639,7 +655,7 @@
                 </svg>
               </button>
               <!-- Floating Share Button (Matches Wishlist Aesthetic) -->
-              <button type="button" aria-label="Share product" onclick="event.stopPropagation(); window.handlePdpShare('${esc(product.name)}')" class="absolute top-[3.75rem] right-3.5 z-10 min-w-[44px] min-h-[44px] p-2 bg-transparent border-0 flex items-center justify-center text-white hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Share">
+              <button type="button" aria-label="Share product" onclick="event.stopPropagation(); window.handlePdpShare('${esc(product.name)}', '${esc(product.id)}')" class="absolute top-[3.75rem] right-3.5 z-10 min-w-[44px] min-h-[44px] p-2 bg-transparent border-0 flex items-center justify-center text-white hover:scale-110 active:scale-95 transition-transform cursor-pointer" title="Share">
                 <svg class="w-5 h-5 fill-none filter drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="18" cy="5" r="3"/>
                   <circle cx="6" cy="12" r="3"/>
