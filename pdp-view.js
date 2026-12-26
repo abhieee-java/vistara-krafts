@@ -434,8 +434,10 @@
       let resolvedId = String(productId || '').trim();
       if (!resolvedId) {
         const hashMatch = String(window.location.hash || '').match(/#\/product\/([^/?#]+)/i);
-        if (hashMatch && hashMatch[1]) {
-          try { resolvedId = decodeURIComponent(hashMatch[1]); } catch (_e) { resolvedId = hashMatch[1]; }
+        const pathMatch = String(window.location.pathname || '').match(/\/product\/([^/?#]+)/i);
+        const matched = (hashMatch && hashMatch[1]) || (pathMatch && pathMatch[1]) || '';
+        if (matched) {
+          try { resolvedId = decodeURIComponent(matched); } catch (_e) { resolvedId = matched; }
         }
       }
       const shareUrl = resolvedId

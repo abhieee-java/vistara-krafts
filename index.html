@@ -190,9 +190,11 @@
         var k = 'sb_publishable_gK22Lr7xNqKI7VFAfnsQTA_7UD0S2iu';
         var h = { apikey: k, Authorization: 'Bearer ' + k };
         var hash = (window.location.hash || '').toLowerCase();
-        var isCatalogOrHomeRoute = !hash || hash === '#' || hash === '#/' || hash.indexOf('#/home') === 0 || hash.indexOf('#/catalog') === 0 || hash.indexOf('#/cat') === 0 || hash.indexOf('#/catalogue') === 0 || hash.indexOf('#/product/') === 0;
+        var path = (window.location.pathname || '/').toLowerCase();
+        var activeLoc = (hash && hash !== '#' && hash.indexOf('access_token') === -1 && hash.indexOf('error') === -1) ? hash.replace(/^#/, '') : path;
+        var isCatalogOrHomeRoute = !activeLoc || activeLoc === '/' || activeLoc.indexOf('/home') === 0 || activeLoc.indexOf('/catalog') === 0 || activeLoc.indexOf('/category/') === 0 || activeLoc.indexOf('/cat') === 0 || activeLoc.indexOf('/catalogue') === 0 || activeLoc.indexOf('/product/') === 0;
         var hasCachedCart = false;
-        if (hash.indexOf('#/cart') === 0) {
+        if (activeLoc.indexOf('/cart') === 0) {
           try {
             var rawCart = localStorage.getItem('ram_vk_cart_v2');
             hasCachedCart = Boolean(rawCart && rawCart !== '[]' && rawCart.length > 4);
@@ -534,7 +536,9 @@
   <script>
     (function () {
       try {
-        var h = (window.location.hash || '').toLowerCase();
+        var rawH = (window.location.hash || '').toLowerCase();
+        var rawP = (window.location.pathname || '/').toLowerCase();
+        var h = (rawH && rawH !== '#' && rawH.indexOf('access_token') === -1 && rawH.indexOf('error') === -1) ? rawH : ('#' + rawP);
         var root = document.getElementById('app-view-root');
         if (!root) return;
         if (h.indexOf('#/cart') === 0) {

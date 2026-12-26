@@ -10092,7 +10092,7 @@ ${avgRating ? `
             if (hasGoogleNow && typeof window.showToast === 'function') {
               window.showToast('Google account connected. You can now sign in with Google.');
             }
-            if (typeof renderActiveView === 'function' && (window.location.hash || '').startsWith('#/profile')) {
+            if (typeof renderActiveView === 'function' && ((window.location.hash || '').startsWith('#/profile') || (window.location.pathname || '').startsWith('/profile'))) {
               renderActiveView({ preserveScroll: true });
             }
           }
@@ -10350,7 +10350,7 @@ ${avgRating ? `
             if (session) {
               currentSupabaseUser = session.user || currentSupabaseUser;
               processSupabaseSession(session);
-              if (typeof renderActiveView === 'function' && (window.location.hash || '').startsWith('#/profile')) {
+              if (typeof renderActiveView === 'function' && ((window.location.hash || '').startsWith('#/profile') || (window.location.pathname || '').startsWith('/profile'))) {
                 renderActiveView({ preserveScroll: true });
               }
             }
@@ -10540,9 +10540,15 @@ ${avgRating ? `
     const logoLink = document.getElementById('brand-logo-link');
     if (logoLink) {
       logoLink.addEventListener('click', (e) => {
-        if (window.location.hash === '#/home' || window.location.hash === '' || window.location.hash === '#') {
+        const curHash = window.location.hash || '';
+        const curPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+        const onHome = curHash ? (curHash === '#/home' || curHash === '#/' || curHash === '#') : (curPath === '/' || curPath === '/home');
+        if (onHome) {
           e.preventDefault();
           window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          e.preventDefault();
+          window.navigateTo('home');
         }
       });
     }

@@ -119,23 +119,48 @@ const TABS: Array<{ id: StorefrontTabId; label: string; iconSvg: string }> = [
   },
 ];
 
+function isAuthTokenHash(rawHash: string): boolean {
+  const h = String(rawHash || "").toLowerCase();
+  return (
+    h.includes("access_token") ||
+    h.includes("refresh_token") ||
+    h.includes("type=recovery") ||
+    h.includes("error_description") ||
+    h.startsWith("#error")
+  );
+}
+
+function getActiveRoutePath(): string {
+  if (typeof window === "undefined") return "/";
+  const rawHash = window.location.hash || "";
+  if (rawHash && rawHash !== "#" && !isAuthTokenHash(rawHash)) {
+    const cleanedHash = rawHash.replace(/^#/, "").split("?")[0].replace(/\/+$/, "").toLowerCase();
+    return cleanedHash || "/";
+  }
+  const cleanPath = (window.location.pathname || "/").replace(/\/+$/, "").toLowerCase();
+  return cleanPath || "/";
+}
+
 function resolveTabFromHash(): StorefrontTabId {
-  if (typeof window === "undefined") return "home";
-  const hash = (window.location.hash || "").toLowerCase();
-  const path = (window.location.pathname || "").toLowerCase();
-  const target = hash && !hash.startsWith("#access_token") && !hash.startsWith("#error") ? hash.replace(/^#/, "") : path;
-  if (target.startsWith("/catalog") || target.startsWith("/category") || target.startsWith("/product")) {
+  const currentPath = getActiveRoutePath();
+  if (
+    currentPath === "/catalog" ||
+    currentPath.startsWith("/catalog/") ||
+    currentPath.startsWith("/category/") ||
+    currentPath.startsWith("/product/")
+  ) {
     return "catalog";
   }
   if (
-    target.startsWith("/orders") ||
-    target.startsWith("/order/") ||
-    target.startsWith("/order-detail") ||
-    target.startsWith("/account")
+    currentPath === "/orders" ||
+    currentPath.startsWith("/orders/") ||
+    currentPath.startsWith("/order/") ||
+    currentPath.startsWith("/order-detail") ||
+    currentPath === "/account"
   ) {
     return "orders";
   }
-  if (target.startsWith("/cart") || target.startsWith("/checkout")) {
+  if (currentPath === "/cart" || currentPath === "/checkout") {
     return "cart";
   }
   return "home";
@@ -424,11 +449,11 @@ function mountMobileNav(): void {
   const syncRoute = (ev?: Event) => {
     const detail = (ev as CustomEvent<{ route?: string; param?: string }>)?.detail;
     const customRoute = detail?.route;
-    const rawHash = (window.location.hash || "").toLowerCase();
-    if (rawHash.startsWith("#/product/")) {
-      const pid = window.location.hash.replace(/^#\/product\//i, "").split("?")[0];
+    const currentPath = getActiveRoutePath();
+    if (currentPath.startsWith("/product/")) {
+      const pid = currentPath.replace(/^\/product\//i, "").split("/")[0];
       if (pid) lastCatalogRoute = { route: "product", param: pid };
-    } else if (rawHash.startsWith("#/catalog")) {
+    } else if (currentPath === "/catalog" || currentPath.startsWith("/category/")) {
       lastCatalogRoute = { route: "catalog" };
     }
     if (customRoute) {
@@ -438,7 +463,7 @@ function mountMobileNav(): void {
       } else if (customRoute === "product") {
         if (detail?.param) lastCatalogRoute = { route: "product", param: detail.param };
         setActiveTab("catalog");
-      } else if (customRoute === "orders" || customRoute === "account") {
+      } else if (customRoute === "orders" || customRoute === "order-detail" || customRoute === "account") {
         setActiveTab("orders");
       } else if (customRoute === "cart" || customRoute === "checkout") {
         setActiveTab("cart");
@@ -456,12 +481,12 @@ function mountMobileNav(): void {
   };
 
   const handleTabChange = (nextId: StorefrontTabId) => {
-    const rawHash = (window.location.hash || "").toLowerCase();
+    const currentPath = getActiveRoutePath();
     const isAlreadyOnExactRoute =
-      (nextId === "home" && (rawHash === "" || rawHash === "#" || rawHash === "#/" || rawHash === "#/home")) ||
-      (nextId === "catalog" && rawHash.startsWith("#/catalog")) ||
-      (nextId === "orders" && (rawHash.startsWith("#/orders") || rawHash.startsWith("#/account"))) ||
-      (nextId === "cart" && (rawHash.startsWith("#/cart") || rawHash.startsWith("#/checkout")));
+      (nextId === "home" && (currentPath === "/" || currentPath === "/home")) ||
+      (nextId === "catalog" && (currentPath === "/catalog" || currentPath.startsWith("/catalog/") || currentPath.startsWith("/category/"))) ||
+      (nextId === "orders" && (currentPath === "/orders" || currentPath.startsWith("/orders/") || currentPath === "/account")) ||
+      (nextId === "cart" && (currentPath === "/cart" || currentPath === "/checkout"));
 
     setActiveTab(nextId);
 
@@ -474,7 +499,7 @@ function mountMobileNav(): void {
 
     if (typeof window.navigateTo === "function") {
       if (nextId === "catalog") {
-        if (!rawHash.startsWith("#/product/") && lastCatalogRoute.route === "product" && lastCatalogRoute.param) {
+        if (!currentPath.startsWith("/product/") && lastCatalogRoute.route === "product" && lastCatalogRoute.param) {
           window.navigateTo("product", lastCatalogRoute.param);
         } else {
           window.navigateTo("catalog");
@@ -483,10 +508,10 @@ function mountMobileNav(): void {
         window.navigateTo(nextId);
       }
     } else {
-      if (nextId === "catalog" && !rawHash.startsWith("#/product/") && lastCatalogRoute.route === "product" && lastCatalogRoute.param) {
-        window.location.hash = `#/product/${lastCatalogRoute.param}`;
+      if (nextId === "catalog" && !currentPath.startsWith("/product/") && lastCatalogRoute.route === "product" && lastCatalogRoute.param) {
+        window.location.href = `/product/${encodeURIComponent(lastCatalogRoute.param)}`;
       } else {
-        window.location.hash = nextId === "home" ? "#/" : `#/${nextId}`;
+        window.location.href = nextId === "home" ? "/" : `/${nextId}`;
       }
     }
   };
