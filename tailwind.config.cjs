@@ -10,6 +10,7 @@ module.exports = {
     './pdp-view.js',
     './dpdp-privacy.js',
     './wishlist-view.js',
+    './auth-modals.js',
     './store-bridge.js',
     './privacy.html',
     './terms.html',

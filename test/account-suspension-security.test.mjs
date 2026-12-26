@@ -158,15 +158,17 @@ test('4. Server-Side OTP Defense: Blocked customer cannot request verification c
 test('5. Lockout Screen UX & Anti-Tamper DevTools Defense Verification', () => {
   const indexHtml = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
   const appJs = fs.readFileSync(path.resolve(__dirname, '../app.js'), 'utf8');
+  const authModalsJs = fs.readFileSync(path.resolve(__dirname, '../auth-modals.js'), 'utf8');
+  const combinedAuthSource = `${appJs}\n${authModalsJs}`;
 
   // Verify index.html contains the unbypassable lockout component
   assert.ok(indexHtml.includes('id="vk-account-suspended-screen"'), 'Must have #vk-account-suspended-screen element');
   assert.ok(indexHtml.includes('support@vistarakrafts.com'), 'Must provide support@vistarakrafts.com contact email');
   assert.ok(indexHtml.includes('If you believe this was done in error or if we have made any mistake'), 'Must state mistake resolution clause');
 
-  // Verify app.js contains the anti-tamper MutationObserver & guard
-  assert.ok(appJs.includes('window.triggerAccountSuspension'), 'app.js must define triggerAccountSuspension');
-  assert.ok(appJs.includes('window.startSuspensionAntiTamperGuard'), 'app.js must implement anti-tamper guard');
-  assert.ok(appJs.includes('MutationObserver'), 'app.js must use MutationObserver against DevTools removal');
-  assert.ok(appJs.includes('window.dismissSuspensionAndContinueAsGuest'), 'app.js must provide sign out & guest fallback');
+  // Verify app.js + lazy-loaded auth-modals.js contain the anti-tamper MutationObserver & guard
+  assert.ok(appJs.includes('window.triggerAccountSuspension'), 'app.js must expose triggerAccountSuspension shim');
+  assert.ok(combinedAuthSource.includes('window.startSuspensionAntiTamperGuard'), 'auth-modals.js must implement anti-tamper guard');
+  assert.ok(combinedAuthSource.includes('MutationObserver'), 'auth-modals.js must use MutationObserver against DevTools removal');
+  assert.ok(combinedAuthSource.includes('window.dismissSuspensionAndContinueAsGuest'), 'auth-modals.js must provide sign out & guest fallback');
 });

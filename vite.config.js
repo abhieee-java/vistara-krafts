@@ -23,6 +23,7 @@ const STATIC_ASSETS = [
   'pdp-view.js',
   'dpdp-privacy.js',
   'wishlist-view.js',
+  'auth-modals.js',
   'app.js',
   'styles.css',
   'tokens.css',
