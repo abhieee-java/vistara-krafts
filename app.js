@@ -9738,6 +9738,35 @@ function renderWishlistItemCard(p) {
               return;
             }
             if (data && data.user) {
+              // Check server-authoritative 90-day deletion status immediately on email/password login
+              // (onAuthStateChange skips this while isSubmittingEmailAuth is true)
+              if (typeof sb.rpc === 'function') {
+                try {
+                  const { data: delStatus } = await sb.rpc('get_account_deletion_status');
+                  if (delStatus && delStatus.status === 'pending_deletion') {
+                    if (Store && typeof Store.logoutPatron === 'function') {
+                      Store.logoutPatron({ keepSupabaseSession: true });
+                    }
+                    document.getElementById('cloudflare-auth-modal')?.classList.add('hidden');
+                    const resumeSession = data.session || { user: data.user };
+                    const resumeAfterRestore = async (restoredSession) => {
+                      if (typeof window.__completePatronLogin === 'function') {
+                        await window.__completePatronLogin(restoredSession);
+                      } else {
+                        window.location.reload();
+                      }
+                    };
+                    window.openAccountRecoveryModal(delStatus, resumeSession, resumeAfterRestore);
+                    return;
+                  }
+                  if (delStatus && delStatus.status === 'expired_pending_cleanup') {
+                    try { await sb.auth.signOut(); } catch (_e) {}
+                    if (Store && typeof Store.logoutPatron === 'function') Store.logoutPatron();
+                    window.showAuthError('Your account recovery period has ended.');
+                    return;
+                  }
+                } catch (_delCheckErr) {}
+              }
               let userProfile = null;
               try {
                 if (window.VistaraSupabase && typeof window.VistaraSupabase.fetchProfile === 'function') {
@@ -11670,6 +11699,8 @@ function renderWishlistItemCard(p) {
           } catch (_e) {}
         }
       };
+
+      window.__completePatronLogin = completePatronLogin;
 
       const processSupabaseSession = async (session) => {
         if (!session || !session.user || !session.user.email) return;
