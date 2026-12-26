@@ -15,7 +15,7 @@
     const document = global.document;
 
   function resolveOrderItemImage(item) {
-    if (!item) return './product-1.webp';
+    if (!item) return '/product-1.webp';
     const rawImg = item.productImage || item.image || item.img || '';
     const isLegacyAsset = !rawImg || (typeof rawImg === 'string' && (rawImg.startsWith('./assets/') || rawImg.includes('via.placeholder')));
     if (!isLegacyAsset) return rawImg;
@@ -29,7 +29,7 @@
       const matched = Store.getProducts().find(p => p && p.name && p.name.toLowerCase().trim() === targetName);
       if (matched && matched.image) return matched.image;
     }
-    return './product-1.webp';
+    return '/product-1.webp';
   }
 
   function getOrderStatusMeta(ord) {
@@ -722,7 +722,7 @@
       return api ? api.renderOrderDetailView() : '';
     },
     resolveOrderItemImage(item) {
-      return api ? api.resolveOrderItemImage(item) : './product-1.webp';
+      return api ? api.resolveOrderItemImage(item) : '/product-1.webp';
     },
     getOrderStatusMeta(ord) {
       return api ? api.getOrderStatusMeta(ord) : null;

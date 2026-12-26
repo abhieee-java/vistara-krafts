@@ -421,9 +421,85 @@ export default {
     }
 
     // 3. Dynamic product SEO route & dynamic sitemap.xml (with edge cache + ?refresh=1 bypass)
+    const SEO_CATEGORIES = {
+      casting: { label: 'Clear Epoxy Resin Kits', desc: 'Shop crystal-clear epoxy resin kits, 3:1 deep pour and 2:1 casting systems from Vistāra Krafts, Guwahati.' },
+      'deep-pour': { label: 'Deep Pour Resin', desc: 'Thick-pour, bubble-free clear epoxy resin systems for tables, river art, and deep flower keepsakes.' },
+      resin: { label: 'Epoxy Resin', desc: 'Clear casting and coating epoxy resin systems formulated for reliable curing in Indian weather.' },
+      'resin-kits': { label: 'Resin Kits', desc: 'Beginner-friendly and studio epoxy resin kits ready to mix and pour at home.' },
+      molds: { label: 'Silicone Moulds', desc: 'Reusable silicone moulds for coasters, trays, keychains, jewellery, and home decor.' },
+      moulds: { label: 'Silicone Moulds', desc: 'Reusable silicone moulds for coasters, trays, keychains, jewellery, and home decor.' },
+      'silicone-moulds': { label: 'Silicone Moulds', desc: 'Reusable silicone moulds for coasters, trays, keychains, jewellery, and home decor.' },
+      keepsakes: { label: 'Flower & Memory Keepsakes', desc: 'Handcrafted flower preservation blocks, baby keepsakes, and custom memory pieces made to order.' },
+      'baby-keepsakes': { label: 'Baby Keepsakes', desc: 'Custom baby memory frames and keepsake blocks made to order with safe packaging across India.' },
+      'flower-keepsakes': { label: 'Flower Keepsakes', desc: 'Preserve wedding and special-occasion flowers inside clear archival keepsake blocks.' },
+      pigments: { label: 'Colours, Mica & Gold Foil', desc: 'Alcohol inks, mica powders, shimmer pigments, and metallic foil flakes for craft projects.' },
+      colours: { label: 'Colours & Pigments', desc: 'Rich pigments, mica powders, inks, and shimmer additives for custom craft work.' },
+      accessories: { label: 'Craft Tools & Accessories', desc: 'Silica drying gel, mixing tools, stands, and finishing supplies for studio and home crafting.' },
+      tools: { label: 'Craft Tools & Accessories', desc: 'Silica drying gel, mixing tools, stands, and finishing supplies for studio and home crafting.' },
+      gifts: { label: 'Custom Gifts', desc: 'Thoughtful handmade gifts and personalised keepsakes packed safely for delivery across India.' },
+      'gift-sets': { label: 'Gift Sets', desc: 'Ready-to-gift keepsakes and craft sets from Vistāra Krafts, Guwahati.' }
+    };
+
+    const isCrawlerUa = (uaStr) =>
+      /bot|crawl|spider|slurp|whatsapp|instagram|facebookexternalhit|twitterbot|telegrambot|linkedinbot|pinterest|bingpreview|discordbot|slackbot|curl|wget/i.test(String(uaStr || ''));
+
+    const injectSeoHtml = (baseRes, seo) => {
+      if (!baseRes || typeof HTMLRewriter === 'undefined') return baseRes;
+      const jsonLdStr = seo.jsonLd ? JSON.stringify(seo.jsonLd) : '';
+      let rewriter = new HTMLRewriter();
+      if (seo.title) {
+        rewriter = rewriter.on('title', { element(el) { el.setInnerContent(seo.title); } });
+      }
+      if (seo.description) {
+        rewriter = rewriter.on('meta#meta-description, meta[name="description"]', {
+          element(el) { el.setAttribute('content', seo.description); }
+        });
+      }
+      if (seo.canonical) {
+        rewriter = rewriter.on('link#link-canonical, link[rel="canonical"]', {
+          element(el) { el.setAttribute('href', seo.canonical); }
+        });
+      }
+      if (seo.robots) {
+        rewriter = rewriter.on('meta[name="robots"]', {
+          element(el) { el.setAttribute('content', seo.robots); }
+        });
+      }
+      if (seo.ogType) {
+        rewriter = rewriter.on('meta#og-type', { element(el) { el.setAttribute('content', seo.ogType); } });
+      }
+      if (seo.ogTitle) {
+        rewriter = rewriter.on('meta#og-title', { element(el) { el.setAttribute('content', seo.ogTitle); } });
+        rewriter = rewriter.on('meta#twitter-title', { element(el) { el.setAttribute('content', seo.ogTitle); } });
+      }
+      if (seo.ogDescription) {
+        rewriter = rewriter.on('meta#og-description', { element(el) { el.setAttribute('content', seo.ogDescription); } });
+        rewriter = rewriter.on('meta#twitter-description', { element(el) { el.setAttribute('content', seo.ogDescription); } });
+      }
+      if (seo.canonical) {
+        rewriter = rewriter.on('meta#og-url', { element(el) { el.setAttribute('content', seo.canonical); } });
+        rewriter = rewriter.on('meta#twitter-url', { element(el) { el.setAttribute('content', seo.canonical); } });
+      }
+      if (seo.ogImage) {
+        rewriter = rewriter.on('meta#og-image', { element(el) { el.setAttribute('content', seo.ogImage); } });
+        rewriter = rewriter.on('meta#twitter-image', { element(el) { el.setAttribute('content', seo.ogImage); } });
+      }
+      if (jsonLdStr) {
+        rewriter = rewriter.on('head', {
+          element(el) {
+            el.append(`<script type="application/ld+json">${jsonLdStr}</script>`, { html: true });
+          }
+        });
+      }
+      return rewriter.transform(baseRes);
+    };
+
     const productMatch = pathname.match(/^\/product\/([^/]+)\/?$/);
     if (productMatch) {
-      const edgeCache = request.method === 'GET' && url.searchParams.get('refresh') !== '1' ? getEdgeCache() : null;
+      const ua = request.headers.get('user-agent') || '';
+      const accept = request.headers.get('accept') || '';
+      const isBot = isCrawlerUa(ua) || !accept.includes('text/html');
+      const edgeCache = request.method === 'GET' && isBot && url.searchParams.get('refresh') !== '1' ? getEdgeCache() : null;
       const cacheReq = edgeCache ? buildCacheRequest(url) : null;
       if (edgeCache && cacheReq) {
         const cached = await edgeCache.match(cacheReq);
@@ -441,6 +517,34 @@ export default {
       const productRes = await invokeNodeHandler(productPageHandler, request, env, ctx, {
         params: { id: decodedId }
       });
+
+      // Unknown product -> real HTTP 404 (branded 404.html for browsers, handler 404 for bots)
+      if (productRes.status === 404) {
+        return isBot
+          ? applySecurityAndCacheHeaders(productRes, pathname, url, env, { applyCacheRules: false })
+          : await serve404(env, request, url, 404);
+      }
+
+      // Human browser -> serve SPA /index.html cleanly on /product/:slug with injected SEO (zero redirect flash!)
+      if (!isBot) {
+        const html = await productRes.clone().text();
+        const pick = (re) => {
+          const m = html.match(re);
+          return m ? m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'") : '';
+        };
+        const indexRes = await fetchAsset(env, request, '/index.html');
+        const injected = injectSeoHtml(indexRes, {
+          title: pick(/<title>([^<]+)<\/title>/i),
+          description: pick(/<meta name="description" content="([^"]*)"/i),
+          canonical: pick(/<link rel="canonical" href="([^"]*)"/i) || `https://www.vistarakrafts.com${pathname}`,
+          ogType: 'product',
+          ogTitle: pick(/<meta property="og:title" content="([^"]*)"/i),
+          ogDescription: pick(/<meta property="og:description" content="([^"]*)"/i),
+          ogImage: pick(/<meta property="og:image" content="([^"]*)"/i)
+        });
+        return applySecurityAndCacheHeaders(injected, pathname, url, env, { isHtml: true });
+      }
+
       const outRes = applySecurityAndCacheHeaders(productRes, pathname, url, env, { applyCacheRules: false });
       if (edgeCache && cacheReq && outRes.status === 200) {
         const toCache = outRes.clone();
@@ -450,6 +554,93 @@ export default {
         return new Response(outRes.body, { status: outRes.status, headers: outHeaders });
       }
       return outRes;
+    }
+
+    // 3b. Clean SEO landing routes: /catalog, /category/:slug, /custom-studio
+    if (pathname === '/catalog' || pathname === '/catalog/' || pathname === '/catalogue' || pathname === '/catalogue/') {
+      const canonical = 'https://www.vistarakrafts.com/catalog';
+      const title = 'Catalogue — Keepsakes, Custom Gifts & Craft Supplies | Vistāra Krafts';
+      const desc = 'Browse handcrafted keepsakes, baby keepsakes, custom gifts, clear epoxy resin kits, silicone moulds, and craft supplies from Guwahati.';
+      const indexRes = await fetchAsset(env, request, '/index.html');
+      const injected = injectSeoHtml(indexRes, {
+        title,
+        description: desc,
+        canonical,
+        ogType: 'website',
+        ogTitle: title,
+        ogDescription: desc,
+        ogImage: 'https://www.vistarakrafts.com/vistara-krafts-logo.jpg',
+        jsonLd: [
+          { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Vistāra Krafts Catalogue', description: desc, url: canonical },
+          { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.vistarakrafts.com/' },
+            { '@type': 'ListItem', position: 2, name: 'Catalogue', item: canonical }
+          ] }
+        ]
+      });
+      return applySecurityAndCacheHeaders(injected, pathname, url, env, { isHtml: true });
+    }
+
+    if (pathname === '/custom-studio' || pathname === '/custom-studio/') {
+      const canonical = 'https://www.vistarakrafts.com/custom-studio';
+      const title = 'Custom Keepsakes & Personalised Gifts | Vistāra Krafts';
+      const desc = 'Order personalised flower keepsakes, baby memory frames, and custom photo pieces made to order with safe delivery across India.';
+      const indexRes = await fetchAsset(env, request, '/index.html');
+      const injected = injectSeoHtml(indexRes, {
+        title,
+        description: desc,
+        canonical,
+        ogType: 'website',
+        ogTitle: title,
+        ogDescription: desc,
+        ogImage: 'https://www.vistarakrafts.com/vistara-krafts-logo.jpg',
+        jsonLd: [
+          { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Custom Studio', description: desc, url: canonical },
+          { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.vistarakrafts.com/' },
+            { '@type': 'ListItem', position: 2, name: 'Custom Studio', item: canonical }
+          ] }
+        ]
+      });
+      return applySecurityAndCacheHeaders(injected, pathname, url, env, { isHtml: true });
+    }
+
+    const catMatch = pathname.match(/^\/category\/([^/]+)\/?$/);
+    if (catMatch) {
+      let rawSlug = '';
+      try { rawSlug = decodeURIComponent(catMatch[1]).toLowerCase().trim(); } catch (_e) { rawSlug = catMatch[1].toLowerCase().trim(); }
+      const catInfo = SEO_CATEGORIES[rawSlug];
+      if (!catInfo) {
+        return await serve404(env, request, url, 404);
+      }
+      const canonical = `https://www.vistarakrafts.com/category/${encodeURIComponent(rawSlug)}`;
+      const title = `${catInfo.label} | Vistāra Krafts`;
+      const indexRes = await fetchAsset(env, request, '/index.html');
+      const injected = injectSeoHtml(indexRes, {
+        title,
+        description: catInfo.desc,
+        canonical,
+        ogType: 'website',
+        ogTitle: title,
+        ogDescription: catInfo.desc,
+        ogImage: 'https://www.vistarakrafts.com/vistara-krafts-logo.jpg',
+        jsonLd: [
+          { '@context': 'https://schema.org', '@type': 'CollectionPage', name: catInfo.label, description: catInfo.desc, url: canonical },
+          { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.vistarakrafts.com/' },
+            { '@type': 'ListItem', position: 2, name: 'Catalogue', item: 'https://www.vistarakrafts.com/catalog' },
+            { '@type': 'ListItem', position: 3, name: catInfo.label, item: canonical }
+          ] }
+        ]
+      });
+      return applySecurityAndCacheHeaders(injected, pathname, url, env, { isHtml: true });
+    }
+
+    // 3c. Private SPA routes (noindex, nofollow)
+    if (/^\/(cart|checkout|orders|profile|account|wishlist|payment-failed)(\/|$)|^\/order\/[^/]+\/?$|^\/order-confirmed\/[^/]+\/?$/.test(pathname)) {
+      const indexRes = await fetchAsset(env, request, '/index.html');
+      const injected = injectSeoHtml(indexRes, { robots: 'noindex, nofollow' });
+      return applySecurityAndCacheHeaders(injected, pathname, url, env, { isHtml: true });
     }
 
     if (pathname === '/sitemap.xml') {

@@ -165,8 +165,8 @@ export default async function handler(req, res) {
   const rawImg = product.image || (Array.isArray(product.gallery) && product.gallery[0]) || '';
   const imageUrl = resolveAbsoluteImageUrl(rawImg, siteOrigin);
 
-  // Accurate Product + Offer structured data (never fabricate aggregateRating or reviews)
-  const jsonLd = {
+  // Accurate Product + Offer + BreadcrumbList structured data (never fabricate aggregateRating or reviews)
+  const productJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
@@ -191,6 +191,16 @@ export default async function handler(req, res) {
       }
     }
   };
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteOrigin}/` },
+      { '@type': 'ListItem', position: 2, name: product.isCustomPiece ? 'Custom Studio' : 'Catalogue', item: `${siteOrigin}/${product.isCustomPiece ? 'custom-studio' : 'catalog'}` },
+      { '@type': 'ListItem', position: 3, name: product.name, item: canonicalUrl }
+    ]
+  };
+  const jsonLd = [productJsonLd, breadcrumbJsonLd];
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');

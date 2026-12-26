@@ -1184,11 +1184,35 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     } catch (_e) {}
   };
 
+  function isAuthTokenHash(hashStr) {
+    const h = String(hashStr || '').replace(/^#\/?/, '');
+    return (
+      h.startsWith('access_token=') ||
+      h.includes('&access_token=') ||
+      h.includes('refresh_token=') ||
+      h.includes('type=recovery') ||
+      h.startsWith('error_description=') ||
+      h.startsWith('error=')
+    );
+  }
+
+  function buildCleanPath(route, param) {
+    if (route === 'home' || !route) return '/';
+    if (route === 'product' && param) return `/product/${encodeURIComponent(String(param))}`;
+    if (route === 'order-confirmed' && param) return `/order-confirmed/${encodeURIComponent(String(param))}`;
+    if ((route === 'order' || route === 'order-detail') && param) return `/order/${encodeURIComponent(String(param))}`;
+    if (route === 'catalog') {
+      const cat = param !== undefined && param !== null ? String(param).trim() : '';
+      return (cat && cat !== 'all') ? `/category/${encodeURIComponent(cat)}` : '/catalog';
+    }
+    return `/${route}`;
+  }
+
   window.navigateTo = function (route, param = null) {
     if (route === 'product' && param) {
       window.preloadProductPdpImages(param);
     }
-    const currentHash = window.location.hash || '#/';
+    const currentPath = (window.location.pathname || '/') + (window.location.search || '');
     if (AppState.currentRoute === 'catalog' && route !== 'catalog') {
       captureCatalogHistoryPlace(route === 'product' ? param : null);
       try {
@@ -1205,7 +1229,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
         window.scrollTo(0, 0);
       } catch (_e) {}
     }
-    let targetHash = '#/' + route;
+    let resolvedParam = param;
     if (route === 'product' && param) {
       try {
         sessionStorage.setItem('vk_last_viewed_product_id', String(param));
@@ -1223,13 +1247,12 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       AppState.pdpQty = 1;
       AppState.pdpGalleryIdx = 0;
       AppState.pdpCustomNote = '';
-      targetHash = '#/product/' + param;
     } else if (route === 'order-confirmed' && param) {
       AppState.confirmedOrderId = String(param).replace(/^#/, '').trim();
-      targetHash = `#/order-confirmed/${encodeURIComponent(AppState.confirmedOrderId)}`;
+      resolvedParam = AppState.confirmedOrderId;
     } else if (route === 'order' && param) {
       AppState.currentOrderId = String(param).replace(/^#/, '').trim();
-      targetHash = `#/order/${encodeURIComponent(AppState.currentOrderId)}`;
+      resolvedParam = AppState.currentOrderId;
     } else if (route === 'catalog') {
       if (param !== null) {
         const normalizedCat = typeof normalizeCatalogCategory === 'function'
@@ -1237,19 +1260,19 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
           : (param || 'all');
         AppState.catalogCategory = normalizedCat;
         AppState.catalogVisibleCount = 8;
-        targetHash = normalizedCat && normalizedCat !== 'all'
-          ? '#/catalog?category=' + encodeURIComponent(normalizedCat)
-          : '#/catalog';
+        resolvedParam = normalizedCat;
       } else {
-        targetHash = (AppState.catalogCategory && AppState.catalogCategory !== 'all')
-          ? '#/catalog?category=' + encodeURIComponent(AppState.catalogCategory)
-          : '#/catalog';
+        resolvedParam = (AppState.catalogCategory && AppState.catalogCategory !== 'all')
+          ? AppState.catalogCategory
+          : 'all';
       }
     }
 
+    const targetPath = buildCleanPath(route, resolvedParam);
+
     // Never re-render from scratch if user taps/double-taps the exact active route
-    const isSameHome = route === 'home' && AppState.currentRoute === 'home' && (currentHash === '#/' || currentHash === '#/home' || currentHash === '#');
-    const isSameExactRoute = isSameHome || (AppState.currentRoute === route && currentHash === targetHash && (route !== 'product' || param === AppState.currentProductId));
+    const isSameHome = route === 'home' && AppState.currentRoute === 'home' && (currentPath === '/' || currentPath === '/home');
+    const isSameExactRoute = isSameHome || (AppState.currentRoute === route && currentPath === targetPath && (route !== 'product' || param === AppState.currentProductId));
     if (isSameExactRoute) {
       if (typeof window.scrollTo === 'function' && window.scrollY > 24) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1257,27 +1280,37 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       return;
     }
 
-    if (window.location.hash !== targetHash) {
-      window.location.hash = targetHash;
+    if (window.history && typeof window.history.pushState === 'function') {
+      try {
+        window.history.pushState({ vkRoute: route, vkParam: resolvedParam }, '', targetPath);
+      } catch (_e) {
+        window.location.hash = targetPath === '/' ? '#/' : `#${targetPath}`;
+      }
+    } else {
+      window.location.hash = targetPath === '/' ? '#/' : `#${targetPath}`;
     }
     handleRouteChange(true);
   };
 
   function parseHash() {
-    let raw = (window.location.hash || '').replace(/^#\/?/, '');
+    const rawHash = window.location.hash || '';
+    const hasAuthTokens = isAuthTokenHash(rawHash);
+    let raw = rawHash.replace(/^#\/?/, '');
+    let cameFromLegacyHash = Boolean(raw && !hasAuthTokens);
+
     if (!raw && typeof window !== 'undefined' && window.location && window.location.pathname) {
       const pathClean = window.location.pathname.replace(/^\/+|\/+$/g, '');
-      const knownPrefixes = ['product/', 'order-confirmed/', 'order/', 'payment-failed', 'catalog', 'cat', 'catalogue', 'cart', 'wishlist', 'orders', 'account', 'profile', 'custom-studio'];
+      const knownPrefixes = ['product/', 'category/', 'order-confirmed/', 'order/', 'payment-failed', 'catalog', 'cat', 'catalogue', 'cart', 'checkout', 'wishlist', 'orders', 'account', 'profile', 'custom-studio'];
       if (pathClean && knownPrefixes.some(pref => pathClean === pref || pathClean.startsWith(pref))) {
         raw = pathClean + (window.location.search || '');
       }
     }
     if (!raw) raw = 'home';
-    // Guard against OAuth callback tokens in hash (e.g., #access_token=... or #error_description=...)
-    if (raw.startsWith('access_token=') || raw.includes('&access_token=') || raw.startsWith('error_description=') || raw.startsWith('error=')) {
+    // Guard against OAuth / password-recovery callback tokens in hash — NEVER strip them!
+    if (hasAuthTokens) {
       try {
         const saved = sessionStorage.getItem('vk_route_before_auth');
-        if (saved && saved !== '#' && saved !== '#/' && !saved.includes('access_token=') && !saved.includes('error=')) {
+        if (saved && saved !== '#' && saved !== '#/' && !isAuthTokenHash(saved)) {
           raw = saved.replace(/^#\/?/, '');
         } else {
           raw = 'home';
@@ -1291,12 +1324,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     const queryPart = qIdx >= 0 ? raw.slice(qIdx + 1) : '';
     const parts = (pathPart || '').split('/');
     let route = parts[0] || 'home';
-    if (route === 'cat' || route === 'catalogue') {
-      route = 'catalog';
-    } else if (route === 'order') {
-      route = 'order-detail';
-    }
-    const param = parts[1] || null;
+    let param = parts[1] || null;
     const queryParams = {};
     if (queryPart) {
       queryPart.split('&').forEach(pair => {
@@ -1311,6 +1339,29 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
         }
       });
     }
+    if (route === 'cat' || route === 'catalogue') {
+      route = 'catalog';
+    } else if (route === 'category' && param) {
+      route = 'catalog';
+      queryParams.category = decodeURIComponent(param);
+      param = null;
+    } else if (route === 'order') {
+      route = 'order-detail';
+    }
+
+    // Silently normalize legacy #/... URLs to clean pathname (never touches auth/recovery tokens!)
+    if (cameFromLegacyHash && !hasAuthTokens && typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+      const hasCodeQuery = String(window.location.search || '').includes('code=');
+      if (!hasCodeQuery && ['home', 'catalog', 'product', 'custom-studio', 'cart', 'checkout', 'orders', 'order-detail', 'order-confirmed', 'payment-failed', 'profile', 'account', 'wishlist'].includes(route)) {
+        const cleanTarget = route === 'catalog' && queryParams.category
+          ? buildCleanPath('catalog', queryParams.category)
+          : buildCleanPath(route, param);
+        try {
+          window.history.replaceState(window.history.state || null, '', cleanTarget);
+        } catch (_e) {}
+      }
+    }
+
     return { route, param, queryParams };
   }
 
@@ -2940,7 +2991,7 @@ ${avgRating ? `
   // =========================================================================
   // PDP VIEW LAZY LOADER (loads ./pdp-view.js on demand)
   // =========================================================================
-  const PDP_MODULE_SRC = './pdp-view.js?v=20261225_lazy1';
+  const PDP_MODULE_SRC = '/pdp-view.js?v=20261225_lazy1';
   let _pdpLoadPromise = null;
   let _pdpLoadError = '';
 
@@ -3149,7 +3200,7 @@ ${avgRating ? `
   // =========================================================================
   // 5. CUSTOM STUDIO LAZY LOADER (loads ./custom-studio-view.js on demand)
   // =========================================================================
-  const CUSTOM_STUDIO_MODULE_SRC = './custom-studio-view.js?v=20261225_lazy1';
+  const CUSTOM_STUDIO_MODULE_SRC = '/custom-studio-view.js?v=20261225_lazy1';
   let _customStudioLoadPromise = null;
   let _customStudioLoadError = '';
 
@@ -3290,7 +3341,7 @@ ${avgRating ? `
   // =========================================================================
   // 6. SAVED / WISHLIST VIEW LAZY LOADER (loads ./wishlist-view.js on demand)
   // =========================================================================
-  const WISHLIST_MODULE_SRC = './wishlist-view.js?v=20261226_lazy1';
+  const WISHLIST_MODULE_SRC = '/wishlist-view.js?v=20261226_lazy1';
   let _wishlistLoadPromise = null;
   let _wishlistLoadError = '';
 
@@ -3466,7 +3517,7 @@ ${avgRating ? `
   // =========================================================================
   // ORDERS VIEW LAZY LOADER (loads ./orders-view.js on demand)
   // =========================================================================
-  const ORDERS_MODULE_SRC = './orders-view.js?v=20261225_polish';
+  const ORDERS_MODULE_SRC = '/orders-view.js?v=20261225_polish';
   let _ordersLoadPromise = null;
   let _ordersLoadError = '';
 
@@ -3592,7 +3643,7 @@ ${avgRating ? `
   // =========================================================================
   // PROFILE VIEW LAZY LOADER (loads ./profile-view.js on demand)
   // =========================================================================
-  const PROFILE_MODULE_SRC = './profile-view.js?v=20261225_city_db';
+  const PROFILE_MODULE_SRC = '/profile-view.js?v=20261225_city_db';
   let _profileLoadPromise = null;
   let _profileLoadError = '';
 
@@ -8023,7 +8074,7 @@ ${avgRating ? `
   // =========================================================================
   // AUTH MODALS LAZY LOADER (loads ./auth-modals.js on demand)
   // =========================================================================
-  const AUTH_MODALS_MODULE_SRC = './auth-modals.js?v=20261226_lazy1';
+  const AUTH_MODALS_MODULE_SRC = '/auth-modals.js?v=20261226_lazy1';
   let _authModalsLoadPromise = null;
   let _authModalsLoadError = '';
 
@@ -9627,7 +9678,7 @@ ${avgRating ? `
   // =========================================================================
   // DPDP PRIVACY, GRIEVANCE, DELETION & RECOVERY LAZY LOADER
   // =========================================================================
-  const DPDP_MODULE_SRC = './dpdp-privacy.js?v=20261226_lazy1';
+  const DPDP_MODULE_SRC = '/dpdp-privacy.js?v=20261226_lazy1';
   let _dpdpLoadPromise = null;
   let _dpdpReady = false;
 
@@ -10612,7 +10663,7 @@ ${avgRating ? `
     });
   }
 
-  // Bind popstate + hashchange for history-entry place restoration
+  // Bind popstate + hashchange for history-entry place restoration & Back/Forward clean URL routing
   window.addEventListener('popstate', (event) => {
     try {
       const statePlace = (event && event.state && event.state.vkCatalogPlace) ||
@@ -10622,6 +10673,7 @@ ${avgRating ? `
     } catch (_e) {
       pendingCatalogRestorePlace = null;
     }
+    handleRouteChange(false);
   });
   window.addEventListener('hashchange', handleRouteChange);
 

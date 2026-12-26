@@ -122,18 +122,20 @@ const TABS: Array<{ id: StorefrontTabId; label: string; iconSvg: string }> = [
 function resolveTabFromHash(): StorefrontTabId {
   if (typeof window === "undefined") return "home";
   const hash = (window.location.hash || "").toLowerCase();
-  if (hash.startsWith("#/catalog") || hash.startsWith("#/product")) {
+  const path = (window.location.pathname || "").toLowerCase();
+  const target = hash && !hash.startsWith("#access_token") && !hash.startsWith("#error") ? hash.replace(/^#/, "") : path;
+  if (target.startsWith("/catalog") || target.startsWith("/category") || target.startsWith("/product")) {
     return "catalog";
   }
   if (
-    hash.startsWith("#/orders") ||
-    hash.startsWith("#/order/") ||
-    hash.startsWith("#/order-detail") ||
-    hash.startsWith("#/account")
+    target.startsWith("/orders") ||
+    target.startsWith("/order/") ||
+    target.startsWith("/order-detail") ||
+    target.startsWith("/account")
   ) {
     return "orders";
   }
-  if (hash.startsWith("#/cart") || hash.startsWith("#/checkout")) {
+  if (target.startsWith("/cart") || target.startsWith("/checkout")) {
     return "cart";
   }
   return "home";
