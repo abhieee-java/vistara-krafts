@@ -637,6 +637,30 @@
               '</div>' +
               '<div class="flex flex-col gap-3">' + orderCardSkel + orderCardSkel + orderCardSkel + '</div>' +
             '</div>';
+        } else if (/^#\/(catalog|cat|catalogue)(\/|\?|$)/.test(h)) {
+          var catCardSkel =
+            '<div class="flex flex-col h-full overflow-hidden bg-transparent rounded-2xl" aria-hidden="true">' +
+              '<div class="w-full aspect-square rounded-t-2xl rounded-b-none bg-[#ede8de] animate-pulse"></div>' +
+              '<div class="bg-white border-x border-b border-t-0 border-[#e4e0d8] rounded-b-2xl rounded-t-none px-2.5 pt-2 pb-2.5 flex flex-col flex-1 gap-1.5">' +
+                '<div class="h-3 w-5/6 rounded-full bg-[#ebe6dc] animate-pulse"></div>' +
+                '<div class="h-3 w-2/3 rounded-full bg-[#f0ece3] animate-pulse"></div>' +
+                '<div class="mt-auto pt-1 flex items-end justify-between gap-1.5">' +
+                  '<div class="h-4 w-12 rounded bg-[#ebe6dc] animate-pulse"></div>' +
+                  '<div class="h-8 w-14 rounded-lg bg-[#efeae1] animate-pulse shrink-0"></div>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+          root.innerHTML =
+            '<div id="route-loading-shell" class="flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 pt-2.5 sm:pt-4 pb-44 sm:pb-28 gap-3" aria-busy="true" aria-label="Loading catalogue">' +
+              '<div class="h-8 w-64 sm:w-80 rounded-lg bg-[#ebe6dc] animate-pulse"></div>' +
+              '<div class="flex items-center gap-2 w-full">' +
+                '<div class="flex-1 h-[44px] rounded-xl bg-white border border-[#d1d1d6] animate-pulse"></div>' +
+                '<div class="w-28 sm:w-36 h-[44px] rounded-xl bg-white border border-[#e4e0d8] animate-pulse shrink-0"></div>' +
+              '</div>' +
+              '<div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">' +
+                catCardSkel + catCardSkel + catCardSkel + catCardSkel + catCardSkel + catCardSkel +
+              '</div>' +
+            '</div>';
         } else if (h && h !== '#' && h !== '#/home' && h.indexOf('#/home?') !== 0) {
           root.innerHTML = '<div id="route-loading-shell" class="flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-6 sm:pt-4 gap-4 animate-pulse" aria-busy="true">' +
             '<div class="h-8 w-48 rounded-lg bg-[#ebe6dc]"></div>' +

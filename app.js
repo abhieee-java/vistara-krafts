@@ -734,9 +734,15 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
 
   // Fluid Viewport Scroll Reveals
   function initSotdScrollReveals() {
-    if (typeof document === 'undefined' || typeof IntersectionObserver === 'undefined') return;
+    if (typeof document === 'undefined') return;
     const reveals = document.querySelectorAll('.sotd-reveal:not(.is-visible)');
     if (!reveals.length) return;
+    const prefersReduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || typeof IntersectionObserver === 'undefined') {
+      reveals.forEach(el => el.classList.add('is-visible'));
+      return;
+    }
+    const vh = (typeof window !== 'undefined' && window.innerHeight) || 900;
     const obs = new IntersectionObserver((entries, observer) => {
       entries.forEach(entry => {
         if (entry.isIntersecting) {
@@ -744,8 +750,15 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
           observer.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.12 });
-    reveals.forEach(el => obs.observe(el));
+    }, { threshold: 0.05 });
+    reveals.forEach(el => {
+      const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+      if (rect && rect.top < vh + 120 && rect.bottom > -80) {
+        el.classList.add('is-visible');
+      } else {
+        obs.observe(el);
+      }
+    });
   }
 
   // Master Interaction Binder
@@ -2692,8 +2705,8 @@ ${avgRating ? `
       const catalogSettled = typeof Store.hasCatalogSynced === 'function' ? Store.hasCatalogSynced() : true;
       if (!catalogSettled) {
         return `
-          <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4" aria-label="Loading products">
-            ${[1, 2, 3, 4].map(() => renderProductSkeletonCard(false)).join('')}
+          <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4" aria-busy="true" aria-label="Loading products">
+            ${[1, 2, 3, 4, 5, 6].map(() => renderProductSkeletonCard(false)).join('')}
           </div>
         `;
       }
@@ -4576,6 +4589,8 @@ ${avgRating ? `
         if (catContainer.dataset.catalogFilterKey === filterKey) {
           catContainer.innerHTML = renderCatalogProductsContent(filtered);
           catContainer.dataset.catalogFingerprint = nextFp;
+          catContainer.querySelectorAll('.sotd-reveal').forEach(el => el.classList.add('is-visible'));
+          initSotdScrollReveals();
           updateGlobalBadges();
           return;
         }
@@ -5820,6 +5835,7 @@ ${avgRating ? `
     if (!prefersReduced) container.style.opacity = '0.78';
 
     container.innerHTML = renderCatalogProductsContent(filtered);
+    container.querySelectorAll('.sotd-reveal').forEach(el => el.classList.add('is-visible'));
 
     const finishSwap = () => {
       if (seq !== catalogFilterSeq) return;
