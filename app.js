@@ -1733,7 +1733,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
 
     if (isListView) {
       return `
-        <article id="product-card-${esc(p.id)}" class="ram-card product-card-contain sotd-reveal p-3 sm:p-3.5 flex flex-col sm:flex-row gap-3.5 items-start sm:items-center group" data-product-id="${esc(p.id)}">
+        <article id="product-card-${esc(p.id)}" class="ram-card product-card-contain p-3 sm:p-3.5 flex flex-col sm:flex-row gap-3.5 items-start sm:items-center group" data-product-id="${esc(p.id)}">
           <div class="relative w-full sm:w-28 h-32 sm:h-28 rounded-xl bg-surface-container-low overflow-hidden shrink-0 cursor-pointer" onclick="window.navigateTo('product', '${esc(p.id)}')">
             <img src="${esc(optimizeProductImgUrl(p.image, 360))}" alt="${esc(p.name)}" width="112" height="112" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
             <div class="absolute top-1.5 left-1.5 flex flex-col gap-0.5 max-w-[calc(100%-1rem)] pointer-events-none">
@@ -1830,7 +1830,7 @@ ${avgRating ? `
     }
 
     return `
-      <article id="product-card-${esc(p.id)}" class="catalog-card-fullbleed product-card-contain sotd-tilt sotd-reveal is-visible flex flex-col h-full overflow-hidden bg-transparent rounded-2xl relative group" data-product-id="${esc(p.id)}" data-price="${activePrice}" data-ratio="${esc(p.ratio)}">
+      <article id="product-card-${esc(p.id)}" class="catalog-card-fullbleed product-card-contain sotd-tilt flex flex-col h-full overflow-hidden bg-transparent rounded-2xl relative group" data-product-id="${esc(p.id)}" data-price="${activePrice}" data-ratio="${esc(p.ratio)}">
         <!-- Section A: Full-Bleed Product Image (zero padding, border, or bottom gap) -->
         <div class="catalog-card-media relative w-full aspect-square p-0 m-0 border-0 rounded-t-2xl rounded-b-none bg-surface-container-low overflow-hidden cursor-pointer" onpointerdown="window.preloadProductPdpImages('${esc(p.id)}')" onclick="window.navigateTo('product', '${esc(p.id)}')">
           <img src="${esc(optimizeProductImgUrl(p.image, 480))}" alt="${esc(p.name)}" width="400" height="400" class="w-full h-full object-cover block transition-transform duration-500 group-hover:scale-105" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
