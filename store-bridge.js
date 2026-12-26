@@ -3021,6 +3021,74 @@
       return announcementState;
     },
 
+    getHeroCarouselConfig() {
+      const allowedRoutes = ['catalog', 'custom-studio', 'product', 'home', 'orders'];
+      const sanitizeUrl = (u) => {
+        const s = String(u || '').trim();
+        if (!s) return '';
+        if (/^https?:\/\//i.test(s) || (s.startsWith('/') && !s.startsWith('//'))) return s;
+        return '';
+      };
+      const normalize = (raw) => {
+        if (!raw || typeof raw !== 'object') {
+          return { enabled: true, autoPlayMs: 5000, slides: [], updated_at: '' };
+        }
+        const rawSlides = Array.isArray(raw.slides) ? raw.slides : [];
+        const slides = rawSlides
+          .slice(0, 8)
+          .map((s, idx) => {
+            if (!s || typeof s !== 'object') return null;
+            const imageUrl = sanitizeUrl(s.imageUrl);
+            const headline = String(s.headline || '').trim().slice(0, 90);
+            if (!imageUrl || !headline) return null;
+            const route = allowedRoutes.includes(s.ctaRoute) ? s.ctaRoute : 'catalog';
+            return {
+              id: String(s.id || `slide_${idx + 1}`).slice(0, 64),
+              imageUrl,
+              mobileImageUrl: sanitizeUrl(s.mobileImageUrl),
+              headline,
+              subtitle: String(s.subtitle || '').trim().slice(0, 160),
+              ctaLabel: String(s.ctaLabel || '').trim().slice(0, 30),
+              ctaRoute: route,
+              ctaParam: String(s.ctaParam || (route === 'catalog' ? 'all' : '')).trim().slice(0, 100),
+              active: s.active !== false,
+              sortOrder: typeof s.sortOrder === 'number' ? s.sortOrder : idx
+            };
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.sortOrder - b.sortOrder);
+        const autoPlayMsRaw = Number(raw.autoPlayMs);
+        const autoPlayMs = [0, 4000, 5000, 7000, 10000].includes(autoPlayMsRaw) ? autoPlayMsRaw : 5000;
+        return {
+          enabled: raw.enabled !== false,
+          autoPlayMs,
+          slides,
+          updated_at: String(raw.updated_at || '')
+        };
+      };
+      const cached = safeRead('vk_hero_carousel_cache', null);
+      return normalize(cached);
+    },
+
+    getHeroSlides() {
+      const cfg = this.getHeroCarouselConfig();
+      if (!cfg || !cfg.enabled || !Array.isArray(cfg.slides)) return [];
+      return cfg.slides.filter((s) => s.active === true);
+    },
+
+    applyHeroCarouselSetting(rawValue) {
+      const prevRaw = JSON.stringify(safeRead('vk_hero_carousel_cache', null));
+      if (rawValue && typeof rawValue === 'object') {
+        safeWrite('vk_hero_carousel_cache', rawValue);
+      } else {
+        safeWrite('vk_hero_carousel_cache', null);
+      }
+      const nextRaw = JSON.stringify(safeRead('vk_hero_carousel_cache', null));
+      if (prevRaw !== nextRaw && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('vk-hero-carousel-updated'));
+      }
+    },
+
     async syncSettingsFromSupabase() {
       if (global.__VK_SETTINGS_SYNC_PROMISE) {
         return global.__VK_SETTINGS_SYNC_PROMISE;
@@ -3074,6 +3142,10 @@
         }
         const sectionsRow = settingsRows.find(r => r.key === 'storefront_sections');
         const versionRow = settingsRows.find(r => r.key === 'store_published_version');
+        const heroRow = settingsRows.find(r => r.key === 'hero_carousel');
+        if (settingsOk && typeof this.applyHeroCarouselSetting === 'function') {
+          this.applyHeroCarouselSetting(heroRow && heroRow.value ? heroRow.value : null);
+        }
 
         if (versionRow && versionRow.value) {
           const dbVer = Number(versionRow.value.version || versionRow.value || 0);
@@ -4378,6 +4450,13 @@
               return;
             }
 
+            if (record.key === 'hero_carousel') {
+              if (typeof Store.applyHeroCarouselSetting === 'function') {
+                Store.applyHeroCarouselSetting(val);
+              }
+              return;
+            }
+
             if (record.key === 'shipping') {
               const nextThresh = val.free_shipping_threshold ?? val.freeShippingThreshold;
               if (nextThresh !== undefined && !isNaN(Number(nextThresh))) {
@@ -4547,6 +4626,10 @@
             .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, (payload) => {
               if (payload?.eventType === 'DELETE' && payload.old?.key === 'announcement_bar') {
                 applyRealtimeSetting({ key: 'announcement_bar' });
+                return;
+              }
+              if (payload?.eventType === 'DELETE' && payload.old?.key === 'hero_carousel') {
+                if (typeof Store.applyHeroCarouselSetting === 'function') Store.applyHeroCarouselSetting(null);
                 return;
               }
               applyRealtimeSetting(payload?.new || {});

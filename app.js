@@ -2077,29 +2077,10 @@ ${avgRating ? `
           </div>
         </section>
 
-        <!-- 2. Atelier Single Strong Hero Banner (No Auto-Cycling, One Clear CTA) -->
+        <!-- 2. Dynamic Admin-Controlled Hero Carousel (Safe Fallback to Default Hero) -->
         <section class="w-full px-3.5 sm:px-8 py-2.5 sm:py-4 bg-[#faf8f5] border-b border-[#e4e0d8]">
           <div id="atelier-hero-carousel-container" class="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-lg border border-[#e4e0d8] bg-[#0d0d12]">
-            <div class="aspect-square sm:aspect-auto sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
-              <div class="absolute inset-0 z-0">
-                <img src="${esc(optimizeProductImgUrl(Store.IMAGES.resin201))}" alt="Vistāra Krafts handcrafted keepsakes, custom gifts, and craft supplies" fetchpriority="high" decoding="async" class="w-full h-full object-cover object-center sm:object-right scale-105">
-                <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
-              </div>
-              <div class="relative z-10 px-4 sm:px-10 lg:px-12 py-6 max-w-2xl flex flex-col items-start gap-2 sm:gap-3 text-white">
-                <h1 class="font-headline-lg text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-                  Handcrafted Keepsakes, Custom Gifts &amp; Craft Supplies.
-                </h1>
-                <p class="text-xs sm:text-sm text-[#f5f3ef] font-medium max-w-lg leading-snug sm:leading-relaxed drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
-                  Made-to-order flower and baby keepsakes, thoughtful custom gifts, plus clear resin, silicone moulds, and pigments from Guwahati.
-                </p>
-                <div class="pt-1">
-                  <button type="button" onclick="window.navigateTo('catalog', 'all')" class="btn-shimmer min-h-[42px] px-5 sm:px-6 rounded-xl bg-white text-primary font-bold text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5">
-                    <span>Shop Catalogue</span>
-                    <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
-                  </button>
-                </div>
-              </div>
-            </div>
+            ${renderHomeHeroInnerHtml()}
           </div>
         </section>
 
@@ -5466,47 +5447,239 @@ ${avgRating ? `
     }
   };
 
-  // Atelier Home Promotional Carousel Controller
+  // Dynamic Admin-Controlled Hero Carousel Helpers & Controller
+  const HERO_ALLOWED_ROUTES = ['catalog', 'custom-studio', 'product', 'home', 'orders'];
   let homeBannerTimer = null;
+  let isHeroInteracting = false;
+  let heroScrollSyncRaf = null;
+  let heroVisibilityBound = false;
+
+  function getDefaultHeroSlide() {
+    return {
+      id: 'default_hero',
+      imageUrl: Store.IMAGES.resin201,
+      mobileImageUrl: '',
+      headline: 'Handcrafted Keepsakes, Custom Gifts & Craft Supplies.',
+      subtitle: 'Made-to-order flower and baby keepsakes, thoughtful custom gifts, plus clear resin, silicone moulds, and pigments from Guwahati.',
+      ctaLabel: 'Shop Catalogue',
+      ctaRoute: 'catalog',
+      ctaParam: 'all'
+    };
+  }
+
+  function getActiveHeroSlidesForRender() {
+    try {
+      if (typeof Store !== 'undefined' && typeof Store.getHeroSlides === 'function') {
+        const dynamicSlides = Store.getHeroSlides();
+        if (Array.isArray(dynamicSlides) && dynamicSlides.length > 0) {
+          return dynamicSlides;
+        }
+      }
+    } catch (_e) {}
+    return [getDefaultHeroSlide()];
+  }
+
+  window.handleHeroCtaClick = function (route, param) {
+    const cleanRoute = HERO_ALLOWED_ROUTES.includes(route) ? route : 'catalog';
+    const cleanParam = String(param || '').trim();
+    if (cleanRoute === 'catalog') {
+      window.navigateTo('catalog', cleanParam || 'all');
+    } else if (cleanRoute === 'product' && cleanParam) {
+      window.navigateTo('product', cleanParam);
+    } else if (cleanRoute === 'custom-studio' || cleanRoute === 'home' || cleanRoute === 'orders') {
+      window.navigateTo(cleanRoute);
+    } else {
+      window.navigateTo('catalog', 'all');
+    }
+  };
+
+  function renderHomeHeroInnerHtml() {
+    const slides = getActiveHeroSlidesForRender();
+    const isMulti = slides.length > 1;
+    const renderSlide = (s, idx) => {
+      const desktopSrc = optimizeProductImgUrl(s.imageUrl || Store.IMAGES.resin201);
+      const mobileSrc = s.mobileImageUrl ? optimizeProductImgUrl(s.mobileImageUrl) : '';
+      const isFirst = idx === 0;
+      const loadingAttr = isFirst ? 'loading="eager" fetchpriority="high" decoding="async"' : 'loading="lazy" fetchpriority="low" decoding="async"';
+      const ctaRoute = HERO_ALLOWED_ROUTES.includes(s.ctaRoute) ? s.ctaRoute : 'catalog';
+      const ctaParam = String(s.ctaParam || (ctaRoute === 'catalog' ? 'all' : ''));
+      const headingTag = isFirst ? 'h1' : 'h2';
+
+      const mediaHtml = mobileSrc
+        ? `<picture>
+            <source media="(max-width: 639px)" srcset="${esc(mobileSrc)}">
+            <img src="${esc(desktopSrc)}" alt="${esc(s.headline)}" ${loadingAttr} class="w-full h-full object-cover object-center sm:object-right scale-105">
+          </picture>`
+        : `<img src="${esc(desktopSrc)}" alt="${esc(s.headline)}" ${loadingAttr} class="w-full h-full object-cover object-center sm:object-right scale-105">`;
+
+      return `
+        <div class="atelier-hero-slide shrink-0 w-full snap-start snap-always aspect-square sm:aspect-auto sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
+          <div class="absolute inset-0 z-0">
+            ${mediaHtml}
+            <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
+          </div>
+          <div class="relative z-10 px-4 sm:px-10 lg:px-12 py-6 ${isMulti ? 'pb-10 sm:pb-6' : ''} max-w-2xl flex flex-col items-start gap-2 sm:gap-3 text-white">
+            <${headingTag} class="font-headline-lg text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
+              ${esc(s.headline)}
+            </${headingTag}>
+            ${s.subtitle ? `
+              <p class="text-xs sm:text-sm text-[#f5f3ef] font-medium max-w-lg leading-snug sm:leading-relaxed drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                ${esc(s.subtitle)}
+              </p>
+            ` : ''}
+            ${s.ctaLabel ? `
+              <div class="pt-1">
+                <button type="button" onclick="window.handleHeroCtaClick('${esc(ctaRoute)}', '${esc(ctaParam)}')" class="btn-shimmer min-h-[42px] px-5 sm:px-6 rounded-xl bg-white text-primary font-bold text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5">
+                  <span>${esc(s.ctaLabel)}</span>
+                  <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    };
+
+    if (!isMulti) {
+      return renderSlide(slides[0], 0);
+    }
+
+    return `
+      <div id="atelier-hero-carousel-track" class="flex w-full overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar" style="touch-action: pan-x pan-y;" role="region" aria-label="Featured promotions">
+        ${slides.map((s, i) => renderSlide(s, i)).join('')}
+      </div>
+      <button type="button" aria-label="Previous slide" onclick="window.prevHomeBanner()" class="max-sm:hidden flex items-center justify-center absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/45 hover:bg-black/70 text-white border border-white/20 backdrop-blur-sm transition cursor-pointer">
+        <span class="material-symbols-outlined text-lg" aria-hidden="true">chevron_left</span>
+      </button>
+      <button type="button" aria-label="Next slide" onclick="window.nextHomeBanner()" class="max-sm:hidden flex items-center justify-center absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/45 hover:bg-black/70 text-white border border-white/20 backdrop-blur-sm transition cursor-pointer">
+        <span class="material-symbols-outlined text-lg" aria-hidden="true">chevron_right</span>
+      </button>
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/35 backdrop-blur-sm" role="tablist" aria-label="Slide pagination">
+        ${slides.map((_, i) => `
+          <button type="button" aria-label="Go to slide ${i + 1}" onclick="window.setHomeBanner(${i})" class="atelier-carousel-dot h-2 rounded-full transition-all duration-300 cursor-pointer ${i === 0 ? 'bg-[#cda851] w-7' : 'bg-white/45 w-2 hover:bg-white/75'}"></button>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function updateHeroDots(activeIdx) {
+    const dots = document.querySelectorAll('.atelier-carousel-dot');
+    dots.forEach((dot, i) => {
+      if (i === activeIdx) {
+        dot.classList.add('bg-[#cda851]', 'w-7');
+        dot.classList.remove('bg-white/45', 'w-2');
+      } else {
+        dot.classList.remove('bg-[#cda851]', 'w-7');
+        dot.classList.add('bg-white/45', 'w-2');
+      }
+    });
+  }
+
+  function stopHomeBannerTimer() {
+    if (homeBannerTimer) {
+      clearInterval(homeBannerTimer);
+      homeBannerTimer = null;
+    }
+  }
+
+  function startHomeBannerTimer() {
+    stopHomeBannerTimer();
+    if (AppState.currentRoute !== 'home') return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (isHeroInteracting) return;
+    const prefersReduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+    const slides = document.querySelectorAll('.atelier-hero-slide');
+    if (slides.length < 2) return;
+    const cfg = typeof Store !== 'undefined' && typeof Store.getHeroCarouselConfig === 'function'
+      ? Store.getHeroCarouselConfig()
+      : { autoPlayMs: 0 };
+    const delay = Number(cfg.autoPlayMs || 0);
+    if (delay <= 0) return;
+    homeBannerTimer = setInterval(() => {
+      if (AppState.currentRoute !== 'home' || document.hidden || isHeroInteracting) {
+        stopHomeBannerTimer();
+        return;
+      }
+      window.nextHomeBanner();
+    }, delay);
+  }
+
   window.setHomeBanner = function (idx) {
     const track = document.getElementById('atelier-hero-carousel-track');
-    const dots = document.querySelectorAll('.atelier-carousel-dot');
     const slides = document.querySelectorAll('.atelier-hero-slide');
     if (!track || slides.length === 0) return;
     const maxIdx = slides.length - 1;
     const targetIdx = Math.max(0, Math.min(idx, maxIdx));
     AppState.homeBannerIdx = targetIdx;
-    track.style.transform = `translateX(-${targetIdx * 100}%)`;
-    dots.forEach((dot, i) => {
-      if (i === targetIdx) {
-        dot.classList.add('bg-[#aa771c]', 'w-7');
-        dot.classList.remove('bg-white/40', 'w-2');
-      } else {
-        dot.classList.remove('bg-[#aa771c]', 'w-7');
-        dot.classList.add('bg-white/40', 'w-2');
-      }
-    });
+    const slideW = track.clientWidth || 1;
+    track.scrollTo({ left: targetIdx * slideW, behavior: 'smooth' });
+    updateHeroDots(targetIdx);
   };
 
   window.nextHomeBanner = function () {
     const slides = document.querySelectorAll('.atelier-hero-slide');
-    if (!slides || slides.length === 0) return;
+    if (!slides || slides.length < 2) return;
     const nextIdx = ((AppState.homeBannerIdx || 0) + 1) % slides.length;
     window.setHomeBanner(nextIdx);
   };
 
   window.prevHomeBanner = function () {
     const slides = document.querySelectorAll('.atelier-hero-slide');
-    if (!slides || slides.length === 0) return;
+    if (!slides || slides.length < 2) return;
     const prevIdx = ((AppState.homeBannerIdx || 0) - 1 + slides.length) % slides.length;
     window.setHomeBanner(prevIdx);
   };
 
   window.initHomeCarousel = function () {
-    if (homeBannerTimer) {
-      clearInterval(homeBannerTimer);
-      homeBannerTimer = null;
+    stopHomeBannerTimer();
+    AppState.homeBannerIdx = 0;
+    const container = document.getElementById('atelier-hero-carousel-container');
+    const track = document.getElementById('atelier-hero-carousel-track');
+    if (!container || !track) return;
+
+    track.addEventListener('scroll', () => {
+      if (heroScrollSyncRaf) return;
+      heroScrollSyncRaf = requestAnimationFrame(() => {
+        heroScrollSyncRaf = null;
+        const w = track.clientWidth || 1;
+        const idx = Math.round(track.scrollLeft / w);
+        AppState.homeBannerIdx = idx;
+        updateHeroDots(idx);
+      });
+    }, { passive: true });
+
+    const pause = () => {
+      isHeroInteracting = true;
+      stopHomeBannerTimer();
+    };
+    const resume = () => {
+      isHeroInteracting = false;
+      startHomeBannerTimer();
+    };
+    container.addEventListener('mouseenter', pause);
+    container.addEventListener('mouseleave', resume);
+    container.addEventListener('touchstart', pause, { passive: true });
+    container.addEventListener('touchend', resume, { passive: true });
+    container.addEventListener('focusin', pause);
+    container.addEventListener('focusout', resume);
+
+    if (!heroVisibilityBound && typeof document !== 'undefined') {
+      heroVisibilityBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopHomeBannerTimer();
+        else startHomeBannerTimer();
+      });
+      window.addEventListener('vk-hero-carousel-updated', () => {
+        if (AppState.currentRoute !== 'home' || isHeroInteracting) return;
+        const heroEl = document.getElementById('atelier-hero-carousel-container');
+        if (!heroEl) return;
+        heroEl.innerHTML = renderHomeHeroInnerHtml();
+        window.initHomeCarousel();
+      });
     }
+
+    startHomeBannerTimer();
   };
 
   // Atelier Bestsellers Category Filter Tabs
