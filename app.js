@@ -596,7 +596,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
         const activeTag = document.activeElement ? document.activeElement.tagName : '';
         const isEditable = document.activeElement && (document.activeElement.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag));
         if (!isEditable) {
-          const nonHomeRoutes = ['catalog', 'product', 'social', 'custom-studio', 'wishlist', 'cart', 'account', 'orders', 'profile', '404'];
+          const nonHomeRoutes = ['catalog', 'product', 'custom-studio', 'wishlist', 'cart', 'account', 'orders', 'profile', '404'];
           if (nonHomeRoutes.includes(AppState.currentRoute)) {
             e.preventDefault();
             window.handleBackButton('home');
@@ -1254,7 +1254,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     let raw = (window.location.hash || '').replace(/^#\/?/, '');
     if (!raw && typeof window !== 'undefined' && window.location && window.location.pathname) {
       const pathClean = window.location.pathname.replace(/^\/+|\/+$/g, '');
-      const knownPrefixes = ['product/', 'order-confirmed/', 'order/', 'payment-failed', 'catalog', 'cat', 'catalogue', 'cart', 'wishlist', 'orders', 'account', 'profile', 'social', 'custom-studio'];
+      const knownPrefixes = ['product/', 'order-confirmed/', 'order/', 'payment-failed', 'catalog', 'cat', 'catalogue', 'cart', 'wishlist', 'orders', 'account', 'profile', 'custom-studio'];
       if (pathClean && knownPrefixes.some(pref => pathClean === pref || pathClean.startsWith(pref))) {
         raw = pathClean + (window.location.search || '');
       }
@@ -1333,7 +1333,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
       }, 150);
       return;
     }
-    const validRoutes = ['home', 'catalog', 'cat', 'catalogue', 'product', 'order-confirmed', 'order-detail', 'payment-failed', 'social', 'custom-studio', 'wishlist', 'cart', 'account', 'orders', 'profile', '404', '500'];
+    const validRoutes = ['home', 'catalog', 'cat', 'catalogue', 'product', 'order-confirmed', 'order-detail', 'payment-failed', 'custom-studio', 'wishlist', 'cart', 'account', 'orders', 'profile', '404', '500'];
 
     if (AppState.currentRoute === 'catalog' && route !== 'catalog') {
       try {
@@ -3075,158 +3075,7 @@ ${avgRating ? `
     document.addEventListener('touchstart', warmPdp, { passive: true, capture: true });
   }
 
-  // =========================================================================
-  // 4. SOCIAL COMMERCE HUB (@resin.art.memories)
-  // =========================================================================
-  function renderSocialView() {
-    const posts = Store.getSocialPosts();
-    const filtered = AppState.socialTagFilter === 'all'
-      ? posts
-      : posts.filter(p => p.tag === AppState.socialTagFilter);
-
-    return `
-      <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-6 sm:pt-4 gap-5">
-        <!-- Back Navigation Button -->
-        <div class="flex items-center">
-          <button type="button" onclick="window.handleBackButton('home')" aria-label="Go back to previous page" class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary/80 hover:text-primary min-h-[44px] py-1 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors cursor-pointer w-fit">
-            <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_back</span>
-            <span>Back to Discover</span>
-          </button>
-        </div>
-
-        <!-- Official Instagram Profile Header Card -->
-        <div class="ram-card p-5 sm:p-6 !bg-[#031a38] bg-gradient-to-r from-[#031a38] via-[#1b2f4e] to-[#2c1e21] text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-          <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-            <div class="story-ring w-20 h-20 sm:w-24 sm:h-24 shrink-0">
-              <img src="${esc(Store.IMAGES.logoVistara)}" alt="@resin.art.memories" class="w-full h-full rounded-full object-cover border-2 border-[#031a38]">
-            </div>
-            <div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <h1 class="font-headline-sm text-xl sm:text-2xl font-bold tracking-tight">@resin.art.memories</h1>
-                <span class="px-2.5 py-0.5 rounded-full bg-[#9e3322] text-white text-[10px] font-bold uppercase whitespace-nowrap">Verified Official Storefront</span>
-              </div>
-              <p class="text-xs sm:text-sm text-white/90 mt-1.5 max-w-xl leading-relaxed">
-                🌹 Preserving Wedding Varmalas, Anniversary Roses &amp; Intimate Memories in Museum-Grade Crystal Resin • Powered by Vistāra Krafts Optical Formulations
-              </p>
-              <div class="flex flex-wrap items-center gap-4 sm:gap-5 mt-3 font-spec-numeral text-xs">
-                <span><strong>642</strong> Creations</span>
-                <span><strong>48.9K</strong> Patrons</span>
-                <span><strong>100%</strong> Custom Hand-Poured</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            <a href="https://www.instagram.com/resin.art.memories?utm_source=qr" target="_blank" rel="noopener noreferrer" class="flex-1 md:flex-initial min-h-[48px] px-4 py-2.5 rounded-xl bg-[#9e3322] hover:opacity-95 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap">
-              <span class="material-symbols-outlined text-base" aria-hidden="true">open_in_new</span>
-              <span>Follow on Instagram</span>
-            </a>
-            <button type="button" onclick="window.openShareMemoryModal()" class="flex-1 md:flex-initial min-h-[48px] px-4 py-2.5 rounded-xl bg-white text-primary text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer">
-              <span class="material-symbols-outlined text-base text-[#9e3322]" aria-hidden="true">add_a_photo</span>
-              <span>Post Your Memory</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Filter Pills -->
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 max-w-full">
-            ${[
-              { id: 'all', label: 'All Feed Posts' },
-              { id: 'BridalVarmala', label: '#BridalVarmala' },
-              { id: 'OceanArt', label: '#OceanArt' },
-              { id: 'ResinFormulas', label: '#ResinFormulas' },
-              { id: 'ClientLove', label: '#ClientLove' }
-            ].map(t => `
-              <button type="button" onclick="window.setSocialTagFilter('${t.id}')" class="min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${AppState.socialTagFilter === t.id ? 'bg-primary text-white shadow-xs' : 'bg-surface-container-high text-primary hover:bg-secondary-container/50'}">
-                ${esc(t.label)}
-              </button>
-            `).join('')}
-          </div>
-          <span class="text-xs text-on-surface-variant font-spec-numeral shrink-0">${filtered.length} Shoppable Posts</span>
-        </div>
-
-        <!-- Social Feed Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          ${filtered.map(post => {
-            const tagged = Store.getProductById(post.productId);
-            return `
-              <article class="ram-card overflow-hidden flex flex-col justify-between bg-white min-w-0">
-                <div>
-                  <div class="p-3.5 flex items-center justify-between border-b border-surface-container">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      <img src="${esc(post.avatar)}" alt="${esc(post.authorName)}" class="w-9 h-9 rounded-full object-cover ring-2 ring-[#9e3322] shrink-0">
-                      <div class="min-w-0">
-                        <p class="text-xs font-bold text-primary truncate">${esc(post.authorName)}</p>
-                        <p class="text-[11px] text-on-surface-variant truncate">${esc(post.handle)} • ${esc(post.timeAgo)}</p>
-                      </div>
-                    </div>
-                    <span class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-primary text-[10px] font-bold shrink-0">#${esc(post.tag)}</span>
-                  </div>
-
-                  <div class="relative aspect-square bg-surface-container overflow-hidden group" ondblclick="window.handleSocialLike('${esc(post.id)}')">
-                    <img src="${esc(post.image)}" alt="${esc(post.caption)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                    <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-xs text-white text-[10px] font-semibold">${esc(post.badge)}</span>
-                  </div>
-
-                  <div class="p-4 flex flex-col gap-2.5 min-w-0">
-                    <div class="flex items-center justify-between">
-                      <div class="flex items-center gap-3">
-                        <button type="button" onclick="window.handleSocialLike('${esc(post.id)}')" class="min-h-[44px] px-2 flex items-center gap-1 text-xs font-bold ${post.liked ? 'text-[#9e3322]' : 'text-primary'} cursor-pointer">
-                          <span class="material-symbols-outlined text-xl ${post.liked ? 'animate-heart-pop' : ''}" style="font-variation-settings: 'FILL' ${post.liked ? 1 : 0};" aria-hidden="true">favorite</span>
-                          <span class="font-spec-numeral">${post.likes.toLocaleString('en-IN')}</span>
-                        </button>
-                        <span class="flex items-center gap-1 text-xs text-on-surface-variant font-spec-numeral">
-                          <span class="material-symbols-outlined text-lg" aria-hidden="true">chat_bubble</span>
-                          ${(post.comments || []).length}
-                        </span>
-                      </div>
-                      <button type="button" onclick="window.handleSocialSave('${esc(post.id)}')" class="min-h-[44px] px-2 text-xs font-semibold flex items-center gap-1 ${post.saved ? 'text-secondary' : 'text-on-surface-variant'} cursor-pointer">
-                        <span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' ${post.saved ? 1 : 0};" aria-hidden="true">bookmark</span>
-                        <span>${post.saved ? 'Saved' : 'Save'}</span>
-                      </button>
-                    </div>
-
-                    <p class="text-xs text-on-surface leading-relaxed break-anywhere">${esc(post.caption)}</p>
-
-                    <!-- Comments List -->
-                    <div class="pt-2 border-t border-surface-container flex flex-col gap-1.5 max-h-28 overflow-y-auto">
-                      ${(post.comments || []).map(c => `
-                        <p class="text-[11px] text-on-surface-variant break-anywhere"><strong class="text-primary">${esc(c.user)}</strong> ${esc(c.text)}</p>
-                      `).join('')}
-                    </div>
-
-                    <!-- Add Comment Input -->
-                    <form novalidate class="flex gap-1.5 pt-1" onsubmit="event.preventDefault(); window.handleSocialComment('${esc(post.id)}', this);">
-                      <input type="text" name="commentText" required aria-label="Add a comment for @resin.art.memories" placeholder="Add a comment for @resin.art.memories..." class="min-w-0 flex-1 h-12 px-3 rounded-lg bg-surface-container-low border border-[#e4e0d8] text-xs text-primary">
-                      <button type="submit" class="px-4 h-12 rounded-lg bg-primary text-white text-xs font-semibold shrink-0 cursor-pointer">Post</button>
-                    </form>
-                  </div>
-                </div>
-
-                <!-- Tagged Shoppable Product Strip -->
-                ${tagged ? `
-                  <div class="p-3 bg-[#fdf6f3] border-t border-[#e4e0d8] flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="window.navigateTo('product', '${esc(tagged.id)}')">
-                      <img src="${esc(tagged.image)}" alt="${esc(tagged.shortName)}" class="w-10 h-10 rounded-lg object-cover shrink-0 border border-[#e4e0d8]">
-                      <div class="min-w-0">
-                        <span class="text-[10px] uppercase tracking-wider text-[#9e3322] font-bold block">Tagged in Reel</span>
-                        <p class="text-xs font-bold text-primary truncate">${esc(tagged.shortName)}</p>
-                        <p class="font-spec-numeral text-xs font-bold text-secondary">${formatINR(tagged.price)}</p>
-                      </div>
-                    </div>
-                    <button type="button" onclick="window.handleQuickAdd(this, '${esc(tagged.id)}')" class="vk-bag-add min-h-[44px] px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold shrink-0 cursor-pointer">
-                      Add to Bag
-                    </button>
-                  </div>
-                ` : ''}
-              </article>
-            `;
-          }).join('')}
-        </div>
-      </div>
-    `;
-  }
+  // renderSocialView removed (Social Feed route #/social retired)
 
   // renderCustomStickyActionBar moved to lazy-loaded custom-studio-view.js
 
@@ -3599,7 +3448,6 @@ function renderWishlistItemCard(p) {
                   <div class="min-w-0 flex-1">
                     <p class="text-xs font-bold text-primary truncate">${esc(post.handle)} • #${esc(post.tag)}</p>
                     <p class="text-[11px] text-on-surface-variant line-clamp-2 mt-0.5">${esc(post.caption)}</p>
-                    <button type="button" onclick="window.navigateTo('social')" class="min-h-[44px] inline-flex items-center text-[11px] font-bold text-[#9e3322] mt-0.5 hover:underline cursor-pointer">View in Feed →</button>
                   </div>
                 </div>
               `).join('')}
@@ -4664,20 +4512,6 @@ function renderWishlistItemCard(p) {
           { name: 'Custom Bridal Varmala & Pour Calculator', url: canonicalUrl }
         ]
       };
-    } else if (route === 'social') {
-      const canonicalUrl = `${siteUrl}/#/social`;
-      routeMeta = {
-        ...routeMeta,
-        title: `@resin.art.memories Community Feed & Shoppable Reels | Vistāra Krafts India`,
-        description: `Explore 50,000+ community creations, bridal varmala unboxings, ocean wave charcuterie pours, and deep-pour river table tutorials from @resin.art.memories.`,
-        canonicalUrl,
-        priceAmount: '1299',
-        pageSchemaType: 'CollectionPage',
-        breadcrumbs: [
-          { name: 'Vistāra Krafts Home', url: `${siteUrl}/` },
-          { name: '@resin.art.memories Community Feed', url: canonicalUrl }
-        ]
-      };
     } else if (route === 'wishlist' || route === 'cart' || route === 'account' || route === 'orders' || route === 'profile') {
       const canonicalUrl = `${siteUrl}/#/${route}`;
       const routeLabels = {
@@ -4815,9 +4649,6 @@ function renderWishlistItemCard(p) {
           break;
         case 'product':
           root.innerHTML = renderPdpView();
-          break;
-        case 'social':
-          root.innerHTML = renderSocialView();
           break;
         case 'custom-studio':
           root.innerHTML = renderCustomStudioView();
@@ -7954,7 +7785,7 @@ function renderWishlistItemCard(p) {
     });
     document.getElementById('share-memory-modal')?.classList.add('hidden');
     syncBodyModalLock();
-    window.navigateTo('social');
+    window.navigateTo('home');
     window.showToast('Post shared', 'Your photo is now visible to others.');
   };
 
