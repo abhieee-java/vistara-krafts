@@ -254,11 +254,12 @@ export class CustomStudioService {
         current.unshift(normalized);
       }
 
-      const upsertRes = await this.supaRest('settings', 'POST', {
-        key: STUDIO_PIECES_SETTINGS_KEY,
-        value: { pieces: current, updated_at: nowIso },
-        description: 'Vistāra Krafts Custom Studio v1 pieces catalog'
-      }, { Prefer: 'resolution=merge-duplicates,return=representation' });
+      const upsertRes = await this.supaRest('rpc/admin_upsert_setting', 'POST', {
+        p_key: STUDIO_PIECES_SETTINGS_KEY,
+        p_value: { pieces: current, updated_at: nowIso },
+        p_description: 'Vistāra Krafts Custom Studio v1 pieces catalog',
+        p_token: adminToken
+      });
 
       if (upsertRes.error) {
         throw new Error(`Failed to persist studio piece: ${upsertRes.error}`);
@@ -284,11 +285,12 @@ export class CustomStudioService {
       const current = await this.listPieces({ includeDrafts: true, adminToken });
       const filtered = current.filter((p) => p.id !== cleanId);
       const nowIso = new Date().toISOString();
-      const saveRes = await this.supaRest('settings', 'POST', {
-        key: STUDIO_PIECES_SETTINGS_KEY,
-        value: { pieces: filtered, updated_at: nowIso },
-        description: 'Vistāra Krafts Custom Studio v1 pieces catalog'
-      }, { Prefer: 'resolution=merge-duplicates,return=representation' });
+      const saveRes = await this.supaRest('rpc/admin_upsert_setting', 'POST', {
+        p_key: STUDIO_PIECES_SETTINGS_KEY,
+        p_value: { pieces: filtered, updated_at: nowIso },
+        p_description: 'Vistāra Krafts Custom Studio v1 pieces catalog',
+        p_token: adminToken
+      });
       if (saveRes.error) throw new Error(`Failed to delete studio piece: ${saveRes.error}`);
       return { deleted: true, id: cleanId };
     });
