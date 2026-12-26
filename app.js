@@ -753,7 +753,7 @@ if (typeof window !== 'undefined' && typeof window.dismissVkSplash !== 'function
     }, { threshold: 0.05 });
     reveals.forEach(el => {
       const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
-      if (rect && rect.top < vh + 120 && rect.bottom > -80) {
+      if (rect && rect.top < vh + 120) {
         el.classList.add('is-visible');
       } else {
         obs.observe(el);
@@ -1830,7 +1830,7 @@ ${avgRating ? `
     }
 
     return `
-      <article id="product-card-${esc(p.id)}" class="catalog-card-fullbleed product-card-contain sotd-tilt sotd-reveal flex flex-col h-full overflow-hidden bg-transparent rounded-2xl relative group" data-product-id="${esc(p.id)}" data-price="${activePrice}" data-ratio="${esc(p.ratio)}">
+      <article id="product-card-${esc(p.id)}" class="catalog-card-fullbleed product-card-contain sotd-tilt sotd-reveal is-visible flex flex-col h-full overflow-hidden bg-transparent rounded-2xl relative group" data-product-id="${esc(p.id)}" data-price="${activePrice}" data-ratio="${esc(p.ratio)}">
         <!-- Section A: Full-Bleed Product Image (zero padding, border, or bottom gap) -->
         <div class="catalog-card-media relative w-full aspect-square p-0 m-0 border-0 rounded-t-2xl rounded-b-none bg-surface-container-low overflow-hidden cursor-pointer" onpointerdown="window.preloadProductPdpImages('${esc(p.id)}')" onclick="window.navigateTo('product', '${esc(p.id)}')">
           <img src="${esc(optimizeProductImgUrl(p.image, 480))}" alt="${esc(p.name)}" width="400" height="400" class="w-full h-full object-cover block transition-transform duration-500 group-hover:scale-105" loading="${cardIndex < 4 ? 'eager' : 'lazy'}" fetchpriority="${cardIndex < 2 ? 'high' : (cardIndex < 4 ? 'auto' : 'low')}" decoding="async">
