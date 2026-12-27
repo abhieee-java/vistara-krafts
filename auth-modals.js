@@ -1582,28 +1582,7 @@
               }
               let friendlyMsg = error.message;
               if (errMsg.includes('invalid login credentials') || errMsg.includes('invalid credentials') || errMsg.includes('invalid password')) {
-                friendlyMsg = 'Invalid email or password.';
-                try {
-                  const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                  const t = ac ? setTimeout(() => ac.abort(), 4000) : null;
-                  const hintRes = await fetch('/api/auth-email-hint', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email }),
-                    signal: ac ? ac.signal : undefined
-                  });
-                  if (t) clearTimeout(t);
-                  if (hintRes.ok) {
-                    const hint = await hintRes.json().catch(() => ({}));
-                    if (hint?.status === 'google_only') {
-                      friendlyMsg = 'This account uses Google sign-in.';
-                    } else if (hint?.status === 'not_found') {
-                      friendlyMsg = 'No account found with this email.';
-                    } else if (hint?.status === 'password') {
-                      friendlyMsg = 'Wrong password. Try again or reset it.';
-                    }
-                  }
-                } catch (_e) {}
+                friendlyMsg = 'Invalid email or password. Try Google sign-in or reset your password.';
               } else if (errMsg.includes('rate limit') || errMsg.includes('too many')) {
                 friendlyMsg = 'Too many attempts. Wait a minute.';
               }
