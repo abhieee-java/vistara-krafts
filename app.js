@@ -3528,7 +3528,8 @@ ${avgRating ? `
         AppState,
         esc,
         renderActiveView,
-        renderOrdersSkeletonHtml
+        renderOrdersSkeletonHtml,
+        optimizeProductImgUrl
       });
       return true;
     }
@@ -8601,7 +8602,6 @@ ${avgRating ? `
               window.openCustomOrderModal(match, pendingItem);
             }
           }, 80);
-          window.showToast('Personalise your order', 'Please upload your photo and details to reorder this custom piece.');
           return;
         }
         pendingItem.personalization = [];
@@ -8617,7 +8617,6 @@ ${avgRating ? `
 
       // Bespoke Custom Studio commission with no catalog piece match
       window.navigateTo('custom-studio');
-      window.showToast('Personalise your order', 'Upload your photos and details to place a new custom order.');
       return;
     }
 
@@ -8641,7 +8640,6 @@ ${avgRating ? `
       }
     });
     updateGlobalBadges();
-    window.showToast('Items added', `Items from #${cleanId} are back in your bag.`);
     window.navigateTo('cart');
   };
 

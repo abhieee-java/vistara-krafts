@@ -9,27 +9,76 @@
   function esc(v) { return (deps.esc || global.esc || ((s) => String(s ?? '')))(v); }
   function renderActiveView(opts) { if (typeof (deps.renderActiveView || global.renderActiveView) === 'function') (deps.renderActiveView || global.renderActiveView)(opts); }
   function renderOrdersSkeletonHtml() { return typeof deps.renderOrdersSkeletonHtml === 'function' ? deps.renderOrdersSkeletonHtml() : ''; }
+  function optimizeProductImgUrl(url, width) {
+    const fn = deps.optimizeProductImgUrl || global.optimizeProductImgUrl;
+    return typeof fn === 'function' ? fn(url, width) : url;
+  }
 
   function bindHandlers() {
     const window = global;
     const document = global.document;
 
   function resolveOrderItemImage(item) {
-    if (!item) return '/product-1.webp';
+    const FALLBACK = '/vistara-krafts-logo-128.webp';
+    const isValidImg = (val) => {
+      if (!val || typeof val !== 'string') return false;
+      const s = val.trim();
+      if (!s) return false;
+      if (s.startsWith('./assets/') || s.includes('via.placeholder')) return false;
+      return true;
+    };
+    const extractProdImg = (prod) => {
+      if (!prod) return '';
+      if (isValidImg(prod.image)) return prod.image;
+      if (Array.isArray(prod.images) && isValidImg(prod.images[0])) return prod.images[0];
+      return '';
+    };
+    if (!item) return FALLBACK;
+
+    if (typeof Store !== 'undefined' && Store) {
+      const customProds = typeof Store.getCustomOrderProducts === 'function' ? (Store.getCustomOrderProducts() || []) : [];
+      const regularProds = typeof Store.getProducts === 'function' ? (Store.getProducts() || []) : [];
+      const allLive = [...customProds, ...regularProds];
+
+      // 1. Match live product by ID (Store.getProductById + custom order products)
+      const pid = item.productId || item.product_id || item.id;
+      if (pid) {
+        let liveProd = null;
+        if (typeof Store.getProductById === 'function') {
+          liveProd = Store.getProductById(pid) || null;
+        }
+        if (!liveProd) {
+          liveProd = customProds.find(p => p && String(p.id) === String(pid)) || null;
+        }
+        const liveImg = extractProdImg(liveProd);
+        if (liveImg) return optimizeProductImgUrl(liveImg, 160);
+      }
+
+      // 2. Match live product by SKU or case-insensitive productName / name
+      const itemSku = String(item.sku || '').trim();
+      const targetName = String(item.productName || item.name || '').toLowerCase().trim();
+      if (itemSku || targetName) {
+        const matched = allLive.find(p => {
+          if (!p) return false;
+          if (itemSku && p.sku && String(p.sku).trim() === itemSku) return true;
+          if (targetName) {
+            const pName = String(p.name || '').toLowerCase().trim();
+            const pShort = String(p.shortName || '').toLowerCase().trim();
+            if (pName === targetName || pShort === targetName) return true;
+          }
+          return false;
+        });
+        const matchedImg = extractProdImg(matched);
+        if (matchedImg) return optimizeProductImgUrl(matchedImg, 160);
+      }
+    }
+
+    // 3. Fallback to saved order snapshot
     const rawImg = item.productImage || item.image || item.img || '';
-    const isLegacyAsset = !rawImg || (typeof rawImg === 'string' && (rawImg.startsWith('./assets/') || rawImg.includes('via.placeholder')));
-    if (!isLegacyAsset) return rawImg;
-    if (item.productId && typeof Store !== 'undefined' && typeof Store.getProductById === 'function') {
-      const liveProd = Store.getProductById(item.productId);
-      if (liveProd && liveProd.image) return liveProd.image;
-      if (liveProd && Array.isArray(liveProd.images) && liveProd.images[0]) return liveProd.images[0];
-    }
-    if (typeof Store !== 'undefined' && typeof Store.getProducts === 'function' && item.productName) {
-      const targetName = String(item.productName).toLowerCase().trim();
-      const matched = Store.getProducts().find(p => p && p.name && p.name.toLowerCase().trim() === targetName);
-      if (matched && matched.image) return matched.image;
-    }
-    return '/product-1.webp';
+    if (isValidImg(rawImg)) return optimizeProductImgUrl(rawImg, 160);
+
+    // 4. Final fallback
+    return FALLBACK;
   }
 
   function getOrderStatusMeta(ord) {
@@ -280,7 +329,7 @@
                       <div class="flex items-center gap-2.5 mt-3.5 overflow-hidden">
                         ${thumbs.map((it, idx) => `
                           <div class="relative w-14 h-14 rounded-xl border border-[#ece8e0] bg-[#faf8f4] overflow-hidden shrink-0">
-                            <img src="${esc(resolveOrderItemImage(it))}" alt="${esc(it.productName || 'Order item')}" loading="lazy" class="w-full h-full object-cover">
+                            <img src="${esc(resolveOrderItemImage(it))}" alt="${esc(it.productName || 'Order item')}" loading="lazy" onerror="this.onerror=null;this.src='/vistara-krafts-logo-128.webp';" class="w-full h-full object-cover">
                             ${idx === 3 && extraCount > 0 ? `
                               <div class="absolute inset-0 bg-primary/70 text-white text-xs font-bold flex items-center justify-center">+${extraCount}</div>
                             ` : ''}
@@ -526,7 +575,7 @@
                   const pFields = pData && Array.isArray(pData.fields) ? pData.fields : [];
                   return `
                     <div class="py-2.5 first:pt-0 last:pb-0 flex items-start gap-3">
-                      <img src="${esc(resolveOrderItemImage(it))}" alt="${esc(it.productName || 'Product')}" onclick="${pid ? `navigateTo('product', '${esc(pid)}')` : ''}" class="w-14 h-14 rounded-xl border border-[#ece8e0] bg-[#faf8f4] object-cover shrink-0 ${pid ? 'cursor-pointer' : ''}">
+                      <img src="${esc(resolveOrderItemImage(it))}" alt="${esc(it.productName || 'Product')}" onclick="${pid ? `navigateTo('product', '${esc(pid)}')` : ''}" onerror="this.onerror=null;this.src='/vistara-krafts-logo-128.webp';" class="w-14 h-14 rounded-xl border border-[#ece8e0] bg-[#faf8f4] object-cover shrink-0 ${pid ? 'cursor-pointer' : ''}">
                       <div class="flex-1 min-w-0">
                         <p onclick="${pid ? `navigateTo('product', '${esc(pid)}')` : ''}" class="text-sm font-semibold text-primary ${pid ? 'hover:underline cursor-pointer' : ''}">${esc(it.productName || it.name || 'Handcrafted Piece')}</p>
                         ${variantLabel ? `<p class="text-xs text-on-surface-variant mt-0.5">${esc(variantLabel)}</p>` : ''}
