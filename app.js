@@ -5559,22 +5559,22 @@ ${avgRating ? `
         : `<img src="${esc(desktopSrc)}" alt="${esc(s.headline)}" ${loadingAttr} class="w-full h-full object-cover object-center">`;
 
       return `
-        <div class="atelier-hero-slide shrink-0 w-full snap-start snap-always flex flex-col lg:grid lg:grid-cols-12 lg:items-stretch lg:h-[380px] xl:h-[420px] bg-white overflow-hidden">
-          <div class="relative w-full aspect-[4/3] sm:aspect-[16/9] lg:aspect-auto lg:h-full lg:col-span-7 lg:order-2 bg-[#faf8f5] overflow-hidden">
+        <div class="atelier-hero-slide shrink-0 w-full snap-start snap-always aspect-square sm:aspect-auto sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden bg-[#faf8f5]">
+          <div class="absolute inset-0 z-0">
             ${mediaHtml}
           </div>
-          <div class="relative z-10 lg:col-span-5 lg:order-1 bg-white px-4 sm:px-8 lg:px-10 py-5 ${isMulti ? 'pb-11 lg:pb-6' : ''} flex flex-col justify-center items-start gap-2 sm:gap-3 text-[#031a38]">
-            <${headingTag} class="font-headline-lg text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-[1.18] text-[#031a38]">
+          <div class="relative z-10 px-4 sm:px-10 lg:px-12 py-6 ${isMulti ? 'pb-10 sm:pb-6' : ''} max-w-2xl flex flex-col items-start gap-2 sm:gap-3 text-white">
+            <${headingTag} class="font-headline-lg text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]">
               ${esc(s.headline)}
             </${headingTag}>
             ${s.subtitle ? `
-              <p class="text-xs sm:text-sm text-[#484f5c] font-medium max-w-lg leading-snug sm:leading-relaxed">
+              <p class="text-xs sm:text-sm text-white font-medium max-w-lg leading-snug sm:leading-relaxed drop-shadow-[0_1px_4px_rgba(0,0,0,0.5)]">
                 ${esc(s.subtitle)}
               </p>
             ` : ''}
             ${s.ctaLabel ? `
               <div class="pt-1">
-                <button type="button" onclick="window.handleHeroCtaClick('${esc(ctaRoute)}', '${esc(ctaParam)}')" class="btn-shimmer min-h-[42px] px-5 sm:px-6 rounded-xl bg-[#031a38] text-white font-bold text-xs uppercase tracking-wider shadow-sm hover:bg-[#082c59] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5">
+                <button type="button" onclick="window.handleHeroCtaClick('${esc(ctaRoute)}', '${esc(ctaParam)}')" class="btn-shimmer min-h-[42px] px-5 sm:px-6 rounded-xl bg-white text-primary font-bold text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5">
                   <span>${esc(s.ctaLabel)}</span>
                   <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                 </button>
