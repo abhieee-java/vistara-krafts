@@ -3836,25 +3836,23 @@
       safeWrite(STORAGE_KEYS.DPDP_TICKETS, tickets);
       this.notify('dpdp_ticket_created', newTicket);
 
-      // Async write to Supabase dpdp_grievances table
+      // Async write via validated, rate-limited submit_dpdp_grievance RPC
       try {
         if (global.VistaraSupabase && typeof global.VistaraSupabase.getClient === 'function') {
           const client = global.VistaraSupabase.getClient();
           if (client) {
-            client.from('dpdp_grievances').insert([{
-              ticket_id: newTicket.ticketId,
-              request_type: newTicket.requestType,
-              full_name: newTicket.fullName,
-              email: newTicket.email,
-              mobile: newTicket.mobile,
-              order_id: newTicket.orderId,
-              details: newTicket.details,
-              status: 'open',
-              sla_deadline: newTicket.slaDeadline,
-              resolution_notes: '',
-              created_at: newTicket.createdAtIso,
-              updated_at: newTicket.updatedAtIso
-            }]).then(({ error }) => {
+            client.rpc('submit_dpdp_grievance', {
+              p_payload: {
+                ticket_id: newTicket.ticketId,
+                request_type: newTicket.requestType,
+                full_name: newTicket.fullName,
+                email: newTicket.email,
+                mobile: newTicket.mobile,
+                order_id: newTicket.orderId,
+                details: newTicket.details,
+                sla_deadline: newTicket.slaDeadline
+              }
+            }).then(({ error }) => {
               if (error) console.warn('[DPDP] Supabase grievance sync note:', error.message);
             }).catch(err => {
               console.warn('[DPDP] Supabase grievance insert warning:', err);
