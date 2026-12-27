@@ -228,9 +228,16 @@
         });
         cleanPayload.updated_at = new Date().toISOString();
 
-        const { data, error } = await sb
-          .from('profiles')
-          .upsert(cleanPayload)
+        const targetId = cleanPayload.id;
+        let query;
+        if (cleanPayload.email) {
+          query = sb.from('profiles').upsert(cleanPayload);
+        } else {
+          const updateFields = { ...cleanPayload };
+          delete updateFields.id;
+          query = sb.from('profiles').update(updateFields).eq('id', targetId);
+        }
+        const { data, error } = await query
           .select()
           .maybeSingle();
         return { data, error };

@@ -4501,7 +4501,7 @@ ${avgRating ? `
         ]
       };
     } else if (route === 'custom-studio') {
-      const canonicalUrl = `${siteUrl}/#/custom-studio`;
+      const canonicalUrl = `${siteUrl}/custom-studio`;
       const shapePrice = (AppState.customBuilder && AppState.customBuilder.shapePrice) || 4499;
       routeMeta = {
         ...routeMeta,
@@ -5411,21 +5411,15 @@ ${avgRating ? `
           const authSession = Store.getAuthSession();
           const uid = authSession ? (authSession.userId || authSession.id) : null;
           if (client && uid) {
-            try {
-              if (isAdded) {
-                await client.from('wishlist').insert({ user_id: uid, product_id: productId });
-              } else {
-                await client.from('wishlist').delete().eq('user_id', uid).eq('product_id', productId);
-              }
-            } catch (_tableIgnored) {}
-            if (typeof window.VistaraSupabase.upsertProfile === 'function') {
-              const res = await window.VistaraSupabase.upsertProfile({
-                id: uid,
-                wishlist: Store.getWishlist()
-              });
-              if (res && res.error && res.error.message && res.error.message.includes('network')) {
-                throw res.error;
-              }
+            const { error: wishErr } = await client
+              .from('profiles')
+              .update({
+                wishlist: Store.getWishlist(),
+                updated_at: new Date().toISOString()
+              })
+              .eq('id', uid);
+            if (wishErr && wishErr.message && wishErr.message.includes('network')) {
+              throw wishErr;
             }
           }
         }
