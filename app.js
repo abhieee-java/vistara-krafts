@@ -2130,7 +2130,7 @@ ${avgRating ? `
 
         <!-- 2. Dynamic Admin-Controlled Hero Carousel (Safe Fallback to Default Hero) -->
         <section class="w-full px-3.5 sm:px-8 py-2.5 sm:py-4 bg-[#faf8f5] border-b border-[#e4e0d8]">
-          <div id="atelier-hero-carousel-container" class="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-lg border border-[#e4e0d8] bg-[#0d0d12]">
+          <div id="atelier-hero-carousel-container" class="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm border border-[#e4e0d8] bg-[#faf8f5]">
             ${renderHomeHeroInnerHtml()}
           </div>
         </section>
@@ -5552,30 +5552,29 @@ ${avgRating ? `
       const headingTag = isFirst ? 'h1' : 'h2';
 
       const mediaHtml = mobileSrc
-        ? `<picture>
+        ? `<picture class="block w-full h-full">
             <source media="(max-width: 639px)" srcset="${esc(mobileSrc)}">
-            <img src="${esc(desktopSrc)}" alt="${esc(s.headline)}" ${loadingAttr} class="w-full h-full object-cover object-center sm:object-right scale-105">
+            <img src="${esc(desktopSrc)}" alt="${esc(s.headline)}" ${loadingAttr} class="w-full h-full object-cover object-center">
           </picture>`
-        : `<img src="${esc(desktopSrc)}" alt="${esc(s.headline)}" ${loadingAttr} class="w-full h-full object-cover object-center sm:object-right scale-105">`;
+        : `<img src="${esc(desktopSrc)}" alt="${esc(s.headline)}" ${loadingAttr} class="w-full h-full object-cover object-center">`;
 
       return `
-        <div class="atelier-hero-slide shrink-0 w-full snap-start snap-always aspect-square sm:aspect-auto sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden">
-          <div class="absolute inset-0 z-0">
+        <div class="atelier-hero-slide shrink-0 w-full snap-start snap-always flex flex-col lg:grid lg:grid-cols-12 lg:items-stretch lg:h-[380px] xl:h-[420px] bg-white overflow-hidden">
+          <div class="relative w-full aspect-[4/3] sm:aspect-[16/9] lg:aspect-auto lg:h-full lg:col-span-7 lg:order-2 bg-[#faf8f5] overflow-hidden">
             ${mediaHtml}
-            <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/85 via-50% to-transparent sm:bg-gradient-to-r sm:from-[#0a0a0f] sm:via-[#0a0a0f]/95 sm:via-60% sm:to-transparent z-0"></div>
           </div>
-          <div class="relative z-10 px-4 sm:px-10 lg:px-12 py-6 ${isMulti ? 'pb-10 sm:pb-6' : ''} max-w-2xl flex flex-col items-start gap-2 sm:gap-3 text-white">
-            <${headingTag} class="font-headline-lg text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
+          <div class="relative z-10 lg:col-span-5 lg:order-1 bg-white px-4 sm:px-8 lg:px-10 py-5 ${isMulti ? 'pb-11 lg:pb-6' : ''} flex flex-col justify-center items-start gap-2 sm:gap-3 text-[#031a38]">
+            <${headingTag} class="font-headline-lg text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-[1.18] text-[#031a38]">
               ${esc(s.headline)}
             </${headingTag}>
             ${s.subtitle ? `
-              <p class="text-xs sm:text-sm text-[#f5f3ef] font-medium max-w-lg leading-snug sm:leading-relaxed drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+              <p class="text-xs sm:text-sm text-[#484f5c] font-medium max-w-lg leading-snug sm:leading-relaxed">
                 ${esc(s.subtitle)}
               </p>
             ` : ''}
             ${s.ctaLabel ? `
               <div class="pt-1">
-                <button type="button" onclick="window.handleHeroCtaClick('${esc(ctaRoute)}', '${esc(ctaParam)}')" class="btn-shimmer min-h-[42px] px-5 sm:px-6 rounded-xl bg-white text-primary font-bold text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5">
+                <button type="button" onclick="window.handleHeroCtaClick('${esc(ctaRoute)}', '${esc(ctaParam)}')" class="btn-shimmer min-h-[42px] px-5 sm:px-6 rounded-xl bg-[#031a38] text-white font-bold text-xs uppercase tracking-wider shadow-sm hover:bg-[#082c59] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5">
                   <span>${esc(s.ctaLabel)}</span>
                   <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                 </button>
@@ -5594,15 +5593,15 @@ ${avgRating ? `
       <div id="atelier-hero-carousel-track" class="flex w-full overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar" style="touch-action: pan-x pan-y;" role="region" aria-label="Featured promotions">
         ${slides.map((s, i) => renderSlide(s, i)).join('')}
       </div>
-      <button type="button" aria-label="Previous slide" onclick="window.prevHomeBanner()" class="max-sm:hidden flex items-center justify-center absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/45 hover:bg-black/70 text-white border border-white/20 backdrop-blur-sm transition cursor-pointer">
+      <button type="button" aria-label="Previous slide" onclick="window.prevHomeBanner()" class="max-sm:hidden flex items-center justify-center absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-[#031a38] border border-[#e4e0d8] shadow-sm backdrop-blur-sm transition cursor-pointer">
         <span class="material-symbols-outlined text-lg" aria-hidden="true">chevron_left</span>
       </button>
-      <button type="button" aria-label="Next slide" onclick="window.nextHomeBanner()" class="max-sm:hidden flex items-center justify-center absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/45 hover:bg-black/70 text-white border border-white/20 backdrop-blur-sm transition cursor-pointer">
+      <button type="button" aria-label="Next slide" onclick="window.nextHomeBanner()" class="max-sm:hidden flex items-center justify-center absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-[#031a38] border border-[#e4e0d8] shadow-sm backdrop-blur-sm transition cursor-pointer">
         <span class="material-symbols-outlined text-lg" aria-hidden="true">chevron_right</span>
       </button>
-      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/35 backdrop-blur-sm" role="tablist" aria-label="Slide pagination">
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#e4e0d8] shadow-sm backdrop-blur-sm" role="tablist" aria-label="Slide pagination">
         ${slides.map((_, i) => `
-          <button type="button" aria-label="Go to slide ${i + 1}" onclick="window.setHomeBanner(${i})" class="atelier-carousel-dot h-2 rounded-full transition-all duration-300 cursor-pointer ${i === 0 ? 'bg-[#cda851] w-7' : 'bg-white/45 w-2 hover:bg-white/75'}"></button>
+          <button type="button" aria-label="Go to slide ${i + 1}" onclick="window.setHomeBanner(${i})" class="atelier-carousel-dot h-2 rounded-full transition-all duration-300 cursor-pointer ${i === 0 ? 'bg-[#031a38] w-7' : 'bg-[#031a38]/25 w-2 hover:bg-[#031a38]/50'}"></button>
         `).join('')}
       </div>
     `;
@@ -5612,11 +5611,11 @@ ${avgRating ? `
     const dots = document.querySelectorAll('.atelier-carousel-dot');
     dots.forEach((dot, i) => {
       if (i === activeIdx) {
-        dot.classList.add('bg-[#cda851]', 'w-7');
-        dot.classList.remove('bg-white/45', 'w-2');
+        dot.classList.add('bg-[#031a38]', 'w-7');
+        dot.classList.remove('bg-[#031a38]/25', 'w-2');
       } else {
-        dot.classList.remove('bg-[#cda851]', 'w-7');
-        dot.classList.add('bg-white/45', 'w-2');
+        dot.classList.remove('bg-[#031a38]', 'w-7');
+        dot.classList.add('bg-[#031a38]/25', 'w-2');
       }
     });
   }
