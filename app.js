@@ -2112,7 +2112,7 @@ ${avgRating ? `
     return `
       <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto">
         <!-- 1. Atelier Iconic Category Circles Strip (Spacious, Original Size, Zero Congestion) -->
-        <section class="w-full px-3.5 sm:px-8 pt-2 pb-3 sm:pt-3 sm:pb-4 bg-white border-b border-[#e4e0d8]">
+        <section class="w-full px-3.5 sm:px-8 pt-2 pb-2 sm:pt-3 sm:pb-3 bg-white border-b border-[#e4e0d8]">
           <div class="atelier-curation-strip flex items-center justify-start lg:justify-between gap-3 sm:gap-6 overflow-x-auto py-1 scroll-smooth [mask-image:linear-gradient(to_right,black_88%,transparent_100%)] lg:[mask-image:none] pr-6 lg:pr-0">
             ${categoryCircles.map(c => `
               <button type="button" onclick="window.navigateTo('${c.route}', ${c.param ? `'${c.param}'` : 'null'})" class="atelier-curation-item w-[84px] sm:w-[96px] lg:w-auto flex flex-col items-center gap-1.5 sm:gap-2 group cursor-pointer shrink-0 text-center snap-start">
@@ -2121,7 +2121,6 @@ ${avgRating ? `
                 </div>
                 <div class="flex flex-col items-center w-full px-0.5">
                   <span class="text-[10.5px] sm:text-xs font-bold text-primary group-hover:text-secondary transition-colors text-center leading-tight whitespace-normal break-words w-full">${c.label}</span>
-                  <span class="text-[9.5px] sm:text-[10px] text-on-surface-variant/80 font-medium text-center leading-tight whitespace-nowrap mt-0.5">${c.badge}</span>
                 </div>
               </button>
             `).join('')}
