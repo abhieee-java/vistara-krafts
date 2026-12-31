@@ -5550,36 +5550,46 @@ ${avgRating ? `
       const ctaParam = String(s.ctaParam || (ctaRoute === 'catalog' ? 'all' : ''));
       const headingTag = isFirst ? 'h1' : 'h2';
 
+      const headline = String(s.headline || '').trim();
+      const subtitle = String(s.subtitle || '').trim();
+      const ctaLabel = String(s.ctaLabel || '').trim();
+      const hasOverlayText = Boolean(headline || subtitle || ctaLabel);
+      const altText = headline || subtitle || 'Featured banner';
+
       const mediaHtml = mobileSrc
         ? `<picture class="block w-full h-full">
             <source media="(max-width: 639px)" srcset="${esc(mobileSrc)}">
-            <img src="${esc(desktopSrc)}" alt="${esc(s.headline)}" ${loadingAttr} class="w-full h-full object-cover object-center">
+            <img src="${esc(desktopSrc)}" alt="${esc(altText)}" ${loadingAttr} class="w-full h-full object-cover object-center">
           </picture>`
-        : `<img src="${esc(desktopSrc)}" alt="${esc(s.headline)}" ${loadingAttr} class="w-full h-full object-cover object-center">`;
+        : `<img src="${esc(desktopSrc)}" alt="${esc(altText)}" ${loadingAttr} class="w-full h-full object-cover object-center">`;
 
       return `
         <div class="atelier-hero-slide shrink-0 w-full snap-start snap-always aspect-square sm:aspect-auto sm:min-h-[340px] lg:min-h-[390px] flex items-end sm:items-center relative overflow-hidden bg-[#faf8f5]">
           <div class="absolute inset-0 z-0">
             ${mediaHtml}
           </div>
-          <div class="relative z-10 px-4 sm:px-10 lg:px-12 py-6 ${isMulti ? 'pb-10 sm:pb-6' : ''} max-w-2xl flex flex-col items-start gap-2 sm:gap-3 text-white">
-            <${headingTag} class="font-headline-lg text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]">
-              ${esc(s.headline)}
-            </${headingTag}>
-            ${s.subtitle ? `
-              <p class="text-xs sm:text-sm text-white font-medium max-w-lg leading-snug sm:leading-relaxed drop-shadow-[0_1px_4px_rgba(0,0,0,0.5)]">
-                ${esc(s.subtitle)}
-              </p>
-            ` : ''}
-            ${s.ctaLabel ? `
-              <div class="pt-1">
-                <button type="button" onclick="window.handleHeroCtaClick('${esc(ctaRoute)}', '${esc(ctaParam)}')" class="btn-shimmer min-h-[42px] px-5 sm:px-6 rounded-xl bg-white text-primary font-bold text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5">
-                  <span>${esc(s.ctaLabel)}</span>
-                  <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
-                </button>
-              </div>
-            ` : ''}
-          </div>
+          ${hasOverlayText ? `
+            <div class="relative z-10 px-4 sm:px-10 lg:px-12 py-6 ${isMulti ? 'pb-10 sm:pb-6' : ''} max-w-2xl flex flex-col items-start gap-2 sm:gap-3 text-white">
+              ${headline ? `
+                <${headingTag} class="font-headline-lg text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.18] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]">
+                  ${esc(headline)}
+                </${headingTag}>
+              ` : ''}
+              ${subtitle ? `
+                <p class="text-xs sm:text-sm text-white font-medium max-w-lg leading-snug sm:leading-relaxed drop-shadow-[0_1px_4px_rgba(0,0,0,0.5)]">
+                  ${esc(subtitle)}
+                </p>
+              ` : ''}
+              ${ctaLabel ? `
+                <div class="pt-1">
+                  <button type="button" onclick="window.handleHeroCtaClick('${esc(ctaRoute)}', '${esc(ctaParam)}')" class="btn-shimmer min-h-[42px] px-5 sm:px-6 rounded-xl bg-white text-primary font-bold text-xs uppercase tracking-wider shadow-md hover:bg-[#faf8f5] active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1.5">
+                    <span>${esc(ctaLabel)}</span>
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
         </div>
       `;
     };

@@ -3040,7 +3040,7 @@
             if (!s || typeof s !== 'object') return null;
             const imageUrl = sanitizeUrl(s.imageUrl);
             const headline = String(s.headline || '').trim().slice(0, 90);
-            if (!imageUrl || !headline) return null;
+            if (!imageUrl) return null;
             const route = allowedRoutes.includes(s.ctaRoute) ? s.ctaRoute : 'catalog';
             return {
               id: String(s.id || `slide_${idx + 1}`).slice(0, 64),
