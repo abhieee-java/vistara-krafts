@@ -7209,6 +7209,16 @@ ${avgRating ? `
                   </select>
                 ` : fType === 'date' ? `
                   <input id="co-input-${esc(field.id)}" type="date" value="${esc(entry.value || '')}" onchange="window.setCustomOrderDraftValue('${esc(prod.id)}', '${esc(field.id)}', this.value)" class="w-full h-10 px-3 rounded-xl border ${err ? 'border-error' : 'border-[#e4e0d8]'} bg-white text-xs text-primary outline-none focus:border-primary">
+                ` : fType === 'weight' ? `
+                  <button id="co-input-${esc(field.id)}" type="button" onclick="window.openWeightWheelPicker('${esc(prod.id)}', '${esc(field.id)}', '${esc(field.label)}')" class="w-full min-h-[42px] h-10 px-3 rounded-xl border ${err ? 'border-error' : 'border-[#e4e0d8]'} bg-white hover:border-[#031a38]/50 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer">
+                    ${entry.value ? `
+                      <span class="text-xs font-bold text-[#031a38] tabular-nums">${esc(entry.value)}</span>
+                      <span class="text-[11px] font-semibold text-[#b08d57] shrink-0">Edit</span>
+                    ` : `
+                      <span class="text-xs text-gray-400 truncate">${esc(field.placeholder || 'Select birth weight (kg / g)')}</span>
+                      <span class="material-symbols-outlined text-[18px] text-[#031a38]/55 shrink-0" aria-hidden="true">scale</span>
+                    `}
+                  </button>
                 ` : `
                   <input id="co-input-${esc(field.id)}" type="text" value="${esc(entry.value || '')}" oninput="window.setCustomOrderDraftValue('${esc(prod.id)}', '${esc(field.id)}', this.value)" placeholder="${esc(field.placeholder || 'Enter ' + field.label)}" class="w-full h-10 px-3 rounded-xl border ${err ? 'border-error' : 'border-[#e4e0d8]'} bg-white text-xs text-primary outline-none focus:border-primary">
                 `}
@@ -7229,6 +7239,179 @@ ${avgRating ? `
     `;
     document.body.appendChild(wrapper);
   }
+
+  // =========================================================================
+  // PURE NAKED TWO-COLUMN WEIGHT WHEEL PICKER (kg | g)
+  // =========================================================================
+  const WEIGHT_KG_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  const WEIGHT_G_OPTIONS = Array.from({ length: 20 }, (_, i) => i * 50); // 000..950 in 50g steps
+  const WEIGHT_ROW_H = 44;
+
+  function parseWeightDraft(rawValue) {
+    const m = String(rawValue || '').trim().match(/^(\d+(?:\.\d+)?)\s*kg$/i);
+    if (!m) return { kgIdx: 3, gIdx: 5 }; // default 3.25 kg
+    const total = Number(m[1]);
+    if (!Number.isFinite(total) || total < 0) return { kgIdx: 3, gIdx: 5 };
+    const kg = Math.min(8, Math.floor(total));
+    const remG = Math.round(((total - kg) * 1000) / 50) * 50;
+    const gClamped = Math.max(0, Math.min(950, remG));
+    return {
+      kgIdx: Math.max(0, WEIGHT_KG_OPTIONS.indexOf(kg)),
+      gIdx: Math.max(0, WEIGHT_G_OPTIONS.indexOf(gClamped))
+    };
+  }
+
+  function formatWeightValue(kg, g) {
+    return `${(kg + g / 1000).toFixed(2)} kg`;
+  }
+
+  let _activeWeightState = null;
+
+  function onWeightWheelKeydown(ev) {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      window.closeWeightWheelPicker();
+    }
+  }
+
+  window.closeWeightWheelPicker = function () {
+    const el = document.getElementById('weight-wheel-picker');
+    if (el) el.remove();
+    document.removeEventListener('keydown', onWeightWheelKeydown);
+    _activeWeightState = null;
+  };
+
+  window.confirmWeightWheelPicker = function () {
+    if (!_activeWeightState) return;
+    const { productId, fieldId, kgIdx, gIdx } = _activeWeightState;
+    const kg = WEIGHT_KG_OPTIONS[kgIdx] ?? 3;
+    const g = WEIGHT_G_OPTIONS[gIdx] ?? 250;
+    const formatted = formatWeightValue(kg, g);
+    window.setCustomOrderDraftValue(productId, fieldId, formatted);
+    window.closeWeightWheelPicker();
+    renderCustomOrderModal();
+  };
+
+  window.openWeightWheelPicker = function (productId, fieldId, label) {
+    window.closeWeightWheelPicker();
+    const existingVal = AppState.customOrderDrafts?.[productId]?.[fieldId]?.value || '';
+    const initial = parseWeightDraft(existingVal);
+    _activeWeightState = {
+      productId,
+      fieldId,
+      kgIdx: initial.kgIdx,
+      gIdx: initial.gIdx
+    };
+
+    const prefersReduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const overlay = document.createElement('div');
+    overlay.id = 'weight-wheel-picker';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', label || 'Select weight');
+    overlay.className = 'fixed inset-0 z-[100000] flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] p-0 sm:p-4';
+    overlay.onclick = (e) => { if (e.target === overlay) window.closeWeightWheelPicker(); };
+
+    const kgItemsHtml = WEIGHT_KG_OPTIONS.map((v, i) => `
+      <button type="button" role="option" data-wheel-col="kg" data-wheel-idx="${i}" aria-selected="${i === initial.kgIdx}" class="w-full h-[44px] flex items-center justify-center snap-center transition-all duration-150 tabular-nums cursor-pointer ${i === initial.kgIdx ? 'text-[22px] font-bold text-[#031a38]' : 'text-[17px] font-medium text-[#031a38]/35'}">${v} kg</button>
+    `).join('');
+
+    const gItemsHtml = WEIGHT_G_OPTIONS.map((v, i) => `
+      <button type="button" role="option" data-wheel-col="g" data-wheel-idx="${i}" aria-selected="${i === initial.gIdx}" class="w-full h-[44px] flex items-center justify-center snap-center transition-all duration-150 tabular-nums cursor-pointer ${i === initial.gIdx ? 'text-[22px] font-bold text-[#031a38]' : 'text-[17px] font-medium text-[#031a38]/35'}">${String(v).padStart(3, '0')} g</button>
+    `).join('');
+
+    overlay.innerHTML = `
+      <div class="w-full sm:max-w-xs bg-[#faf8f5] rounded-t-3xl sm:rounded-2xl border border-[#e4e0d8] shadow-2xl overflow-hidden pb-[env(safe-area-inset-bottom)]">
+        <div class="px-5 pt-4 pb-2 text-center">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#484f5c]">${esc(label || 'Birth Weight')}</p>
+          <p id="weight-wheel-live-summary" class="mt-1 text-2xl font-extrabold text-[#031a38] tabular-nums tracking-tight">${esc(formatWeightValue(WEIGHT_KG_OPTIONS[initial.kgIdx], WEIGHT_G_OPTIONS[initial.gIdx]))}</p>
+          <p id="weight-wheel-live-sub" class="text-[11px] text-[#484f5c] tabular-nums">${WEIGHT_KG_OPTIONS[initial.kgIdx]} kg ${WEIGHT_G_OPTIONS[initial.gIdx]} g</p>
+        </div>
+
+        <div class="relative mx-4 my-2 h-[220px] select-none">
+          <div class="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-[44px] rounded-xl bg-[#031a38]/[0.06]"></div>
+          <div class="grid grid-cols-2 h-full">
+            <div id="weight-wheel-kg" role="listbox" aria-label="Kilograms" class="h-full overflow-y-auto snap-y snap-mandatory no-scrollbar" style="overscroll-behavior: contain;">
+              <div style="height: 88px;"></div>
+              ${kgItemsHtml}
+              <div style="height: 88px;"></div>
+            </div>
+            <div id="weight-wheel-g" role="listbox" aria-label="Grams" class="h-full overflow-y-auto snap-y snap-mandatory no-scrollbar" style="overscroll-behavior: contain;">
+              <div style="height: 88px;"></div>
+              ${gItemsHtml}
+              <div style="height: 88px;"></div>
+            </div>
+          </div>
+          <div class="pointer-events-none absolute inset-0" style="background: linear-gradient(to bottom, #faf8f5 0%, rgba(250,248,245,0) 28%, rgba(250,248,245,0) 72%, #faf8f5 100%);"></div>
+        </div>
+
+        <div class="px-5 pt-2 pb-5 flex items-center gap-2.5">
+          <button type="button" onclick="window.closeWeightWheelPicker()" class="px-4 min-h-[44px] rounded-xl text-xs font-bold text-[#484f5c] hover:text-[#031a38] hover:bg-[#031a38]/5 transition-colors cursor-pointer">
+            Cancel
+          </button>
+          <button type="button" onclick="window.confirmWeightWheelPicker()" class="flex-1 min-h-[44px] rounded-xl bg-[#031a38] hover:bg-[#082c59] text-white text-xs font-bold tracking-wide shadow-sm active:scale-[0.98] transition-all cursor-pointer">
+            OK
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', onWeightWheelKeydown);
+
+    const kgEl = document.getElementById('weight-wheel-kg');
+    const gEl = document.getElementById('weight-wheel-g');
+    const sumEl = document.getElementById('weight-wheel-live-summary');
+    const subEl = document.getElementById('weight-wheel-live-sub');
+
+    const updateColStyles = (colEl, activeIdx) => {
+      if (!colEl) return;
+      const items = colEl.querySelectorAll('[role="option"]');
+      items.forEach((btn, i) => {
+        const isActive = i === activeIdx;
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        btn.className = `w-full h-[44px] flex items-center justify-center snap-center transition-all duration-150 tabular-nums cursor-pointer ${
+          isActive ? 'text-[22px] font-bold text-[#031a38]' : 'text-[17px] font-medium text-[#031a38]/35'
+        }`;
+      });
+    };
+
+    const syncSummary = () => {
+      if (!_activeWeightState) return;
+      const kg = WEIGHT_KG_OPTIONS[_activeWeightState.kgIdx] ?? 3;
+      const g = WEIGHT_G_OPTIONS[_activeWeightState.gIdx] ?? 250;
+      if (sumEl) sumEl.textContent = formatWeightValue(kg, g);
+      if (subEl) subEl.textContent = `${kg} kg ${g} g`;
+    };
+
+    const wireCol = (colEl, key, maxIdx) => {
+      if (!colEl) return;
+      let scrollTimer = null;
+      colEl.addEventListener('scroll', () => {
+        if (scrollTimer) clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => {
+          const idx = Math.max(0, Math.min(maxIdx, Math.round(colEl.scrollTop / WEIGHT_ROW_H)));
+          if (_activeWeightState) _activeWeightState[key] = idx;
+          updateColStyles(colEl, idx);
+          syncSummary();
+        }, 40);
+      }, { passive: true });
+      colEl.querySelectorAll('[role="option"]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-wheel-idx') || 0);
+          colEl.scrollTo({ top: idx * WEIGHT_ROW_H, behavior: prefersReduced ? 'auto' : 'smooth' });
+          if (_activeWeightState) _activeWeightState[key] = idx;
+          updateColStyles(colEl, idx);
+          syncSummary();
+        });
+      });
+    };
+
+    wireCol(kgEl, 'kgIdx', WEIGHT_KG_OPTIONS.length - 1);
+    wireCol(gEl, 'gIdx', WEIGHT_G_OPTIONS.length - 1);
+    if (kgEl) kgEl.scrollTop = initial.kgIdx * WEIGHT_ROW_H;
+    if (gEl) gEl.scrollTop = initial.gIdx * WEIGHT_ROW_H;
+  };
 
   window.viewPrivateCustomOrderPhoto = async function (filePath, label = 'Custom Order Photo') {
     try {
