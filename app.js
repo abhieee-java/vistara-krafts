@@ -3643,7 +3643,7 @@ ${avgRating ? `
   // =========================================================================
   // PROFILE VIEW LAZY LOADER (loads ./profile-view.js on demand)
   // =========================================================================
-  const PROFILE_MODULE_SRC = '/profile-view.js?v=20261225_city_db';
+  const PROFILE_MODULE_SRC = '/profile-view.js?v=20261231_guest_name';
   let _profileLoadPromise = null;
   let _profileLoadError = '';
 

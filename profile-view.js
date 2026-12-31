@@ -91,6 +91,7 @@
     const auth = (typeof Store.getAuthSession === 'function' && Store.getAuthSession()) || {};
 
     const activeName = String((isAuth ? (auth.name || profile.name) : 'Vistāra Studio Guest') || '').trim();
+    const inputName = isAuth ? String(auth.name || profile.name || '').trim() : '';
     const activeEmail = isAuth ? String(auth.email || profile.email || '').trim() : '';
     const activePhone = isAuth ? String(auth.phone || profile.phone || '').trim() : '';
     const activeAddress = isAuth ? String(auth.address || profile.defaultAddress || '').trim() : '';
@@ -174,7 +175,7 @@
                 <label for="acc-prof-name" class="text-[11.5px] font-semibold text-gray-700 block">
                   Full Name <span class="text-[#9e3322]">*</span>
                 </label>
-                <input id="acc-prof-name" type="text" required value="${esc(activeName)}" placeholder="e.g. Meera Kapoor" style="height: 38px; min-height: 38px;" class="w-full h-[38px] min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
+                <input id="acc-prof-name" type="text" required value="${esc(inputName)}" placeholder="e.g. Meera Kapoor" style="height: 38px; min-height: 38px;" class="w-full h-[38px] min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white border border-[#d1d1d6] hover:border-gray-400 focus:border-primary focus:ring-1 focus:ring-primary/20 text-[13.5px] sm:text-[14px] text-gray-900 placeholder:text-gray-400 placeholder:text-[13px] transition-all outline-none box-border leading-normal">
               </div>
 
               <!-- Mobile / WhatsApp -->
