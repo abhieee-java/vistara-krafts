@@ -7316,11 +7316,11 @@ ${avgRating ? `
     overlay.onclick = (e) => { if (e.target === overlay) window.closeWeightWheelPicker(); };
 
     const kgItemsHtml = WEIGHT_KG_OPTIONS.map((v, i) => `
-      <button type="button" role="option" data-wheel-col="kg" data-wheel-idx="${i}" aria-selected="${i === initial.kgIdx}" class="w-full h-[44px] flex items-center justify-center snap-center transition-all duration-150 tabular-nums cursor-pointer ${i === initial.kgIdx ? 'text-[22px] font-bold text-[#031a38]' : 'text-[17px] font-medium text-[#031a38]/35'}">${v} kg</button>
+      <button type="button" role="option" data-wheel-col="kg" data-wheel-idx="${i}" aria-selected="${i === initial.kgIdx}" class="w-full h-[44px] flex items-center justify-center snap-center text-[20px] font-bold text-[#031a38] tabular-nums cursor-pointer" style="will-change: transform, opacity; transform-origin: center; transform: translate3d(0,0,0) scale(${i === initial.kgIdx ? 1.08 : 0.85}); opacity: ${i === initial.kgIdx ? 1 : 0.35};">${v} kg</button>
     `).join('');
 
     const gItemsHtml = WEIGHT_G_OPTIONS.map((v, i) => `
-      <button type="button" role="option" data-wheel-col="g" data-wheel-idx="${i}" aria-selected="${i === initial.gIdx}" class="w-full h-[44px] flex items-center justify-center snap-center transition-all duration-150 tabular-nums cursor-pointer ${i === initial.gIdx ? 'text-[22px] font-bold text-[#031a38]' : 'text-[17px] font-medium text-[#031a38]/35'}">${String(v).padStart(3, '0')} g</button>
+      <button type="button" role="option" data-wheel-col="g" data-wheel-idx="${i}" aria-selected="${i === initial.gIdx}" class="w-full h-[44px] flex items-center justify-center snap-center text-[20px] font-bold text-[#031a38] tabular-nums cursor-pointer" style="will-change: transform, opacity; transform-origin: center; transform: translate3d(0,0,0) scale(${i === initial.gIdx ? 1.08 : 0.85}); opacity: ${i === initial.gIdx ? 1 : 0.35};">${String(v).padStart(3, '0')} g</button>
     `).join('');
 
     overlay.innerHTML = `
@@ -7334,12 +7334,12 @@ ${avgRating ? `
         <div class="relative mx-4 my-2 h-[132px] select-none">
           <div class="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-[44px] rounded-xl bg-[#031a38]/[0.06]"></div>
           <div class="grid grid-cols-2 h-full">
-            <div id="weight-wheel-kg" role="listbox" aria-label="Kilograms" class="h-full overflow-y-auto snap-y snap-mandatory no-scrollbar" style="overscroll-behavior: contain;">
+            <div id="weight-wheel-kg" role="listbox" aria-label="Kilograms" class="h-full overflow-y-auto snap-y snap-mandatory no-scrollbar" style="overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; contain: layout paint; will-change: scroll-position;">
               <div style="height: 44px;"></div>
               ${kgItemsHtml}
               <div style="height: 44px;"></div>
             </div>
-            <div id="weight-wheel-g" role="listbox" aria-label="Grams" class="h-full overflow-y-auto snap-y snap-mandatory no-scrollbar" style="overscroll-behavior: contain;">
+            <div id="weight-wheel-g" role="listbox" aria-label="Grams" class="h-full overflow-y-auto snap-y snap-mandatory no-scrollbar" style="overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; contain: layout paint; will-change: scroll-position;">
               <div style="height: 44px;"></div>
               ${gItemsHtml}
               <div style="height: 44px;"></div>
@@ -7366,62 +7366,87 @@ ${avgRating ? `
     const gEl = document.getElementById('weight-wheel-g');
     const sumEl = document.getElementById('weight-wheel-live-summary');
     const subEl = document.getElementById('weight-wheel-live-sub');
+    const okBtn = document.getElementById('weight-wheel-ok-btn');
 
-    const updateColStyles = (colEl, activeIdx) => {
-      if (!colEl) return;
-      const items = colEl.querySelectorAll('[role="option"]');
-      items.forEach((btn, i) => {
-        const isActive = i === activeIdx;
-        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        btn.className = `w-full h-[44px] flex items-center justify-center snap-center transition-all duration-150 tabular-nums cursor-pointer ${
-          isActive ? 'text-[22px] font-bold text-[#031a38]' : 'text-[17px] font-medium text-[#031a38]/35'
-        }`;
-      });
-    };
-
+    let lastZero = null;
     const syncSummary = () => {
       if (!_activeWeightState) return;
       const kg = WEIGHT_KG_OPTIONS[_activeWeightState.kgIdx] ?? 3;
       const g = WEIGHT_G_OPTIONS[_activeWeightState.gIdx] ?? 250;
       const isZero = kg === 0 && g === 0;
-      const okBtn = document.getElementById('weight-wheel-ok-btn');
       if (sumEl) sumEl.textContent = formatWeightValue(kg, g);
       if (subEl) {
         subEl.textContent = isZero ? 'Weight must be greater than 0 kg' : `${kg} kg ${g} g`;
-        subEl.className = isZero
-          ? 'text-[11px] font-semibold text-[#9e3322] tabular-nums'
-          : 'text-[11px] text-[#484f5c] tabular-nums';
+        if (lastZero !== isZero) {
+          subEl.className = isZero
+            ? 'text-[11px] font-semibold text-[#9e3322] tabular-nums'
+            : 'text-[11px] text-[#484f5c] tabular-nums';
+          lastZero = isZero;
+        }
       }
-      if (okBtn) okBtn.disabled = isZero;
+      if (okBtn && okBtn.disabled !== isZero) okBtn.disabled = isZero;
     };
 
     const wireCol = (colEl, key, maxIdx) => {
       if (!colEl) return;
-      let scrollTimer = null;
-      colEl.addEventListener('scroll', () => {
-        if (scrollTimer) clearTimeout(scrollTimer);
-        scrollTimer = setTimeout(() => {
-          const idx = Math.max(0, Math.min(maxIdx, Math.round(colEl.scrollTop / WEIGHT_ROW_H)));
-          if (_activeWeightState) _activeWeightState[key] = idx;
-          updateColStyles(colEl, idx);
+      const items = Array.from(colEl.querySelectorAll('[role="option"]'));
+      let rafId = 0;
+      let lastActiveIdx = _activeWeightState ? _activeWeightState[key] : -1;
+
+      // GPU-only scale & opacity driven directly by continuous scroll offset (zero layout reflow)
+      const paintFrame = () => {
+        rafId = 0;
+        const floatIdx = Math.max(0, Math.min(maxIdx, colEl.scrollTop / WEIGHT_ROW_H));
+        for (let i = 0; i < items.length; i++) {
+          const dist = Math.abs(i - floatIdx);
+          if (dist <= 2.2) {
+            const clamped = Math.min(1, dist);
+            const scale = (1.08 - clamped * 0.23).toFixed(3);
+            const opacity = (1 - clamped * 0.65).toFixed(3);
+            items[i].style.transform = `translate3d(0,0,0) scale(${scale})`;
+            items[i].style.opacity = opacity;
+          }
+        }
+        const snappedIdx = Math.max(0, Math.min(maxIdx, Math.round(floatIdx)));
+        if (snappedIdx !== lastActiveIdx) {
+          if (lastActiveIdx >= 0 && items[lastActiveIdx]) {
+            items[lastActiveIdx].setAttribute('aria-selected', 'false');
+          }
+          if (items[snappedIdx]) {
+            items[snappedIdx].setAttribute('aria-selected', 'true');
+          }
+          lastActiveIdx = snappedIdx;
+          if (_activeWeightState) _activeWeightState[key] = snappedIdx;
           syncSummary();
-        }, 40);
-      }, { passive: true });
-      colEl.querySelectorAll('[role="option"]').forEach((btn) => {
+        }
+      };
+
+      const scheduleFrame = () => {
+        if (!rafId) rafId = window.requestAnimationFrame(paintFrame);
+      };
+
+      colEl.addEventListener('scroll', scheduleFrame, { passive: true });
+      colEl.addEventListener('scrollend', scheduleFrame, { passive: true });
+
+      items.forEach((btn, idx) => {
         btn.addEventListener('click', () => {
-          const idx = Number(btn.getAttribute('data-wheel-idx') || 0);
           colEl.scrollTo({ top: idx * WEIGHT_ROW_H, behavior: prefersReduced ? 'auto' : 'smooth' });
           if (_activeWeightState) _activeWeightState[key] = idx;
-          updateColStyles(colEl, idx);
+          scheduleFrame();
           syncSummary();
         });
       });
+
+      return paintFrame;
     };
 
-    wireCol(kgEl, 'kgIdx', WEIGHT_KG_OPTIONS.length - 1);
-    wireCol(gEl, 'gIdx', WEIGHT_G_OPTIONS.length - 1);
+    const paintKg = wireCol(kgEl, 'kgIdx', WEIGHT_KG_OPTIONS.length - 1);
+    const paintG = wireCol(gEl, 'gIdx', WEIGHT_G_OPTIONS.length - 1);
     if (kgEl) kgEl.scrollTop = initial.kgIdx * WEIGHT_ROW_H;
     if (gEl) gEl.scrollTop = initial.gIdx * WEIGHT_ROW_H;
+    if (paintKg) paintKg();
+    if (paintG) paintG();
+    syncSummary();
   };
 
   window.viewPrivateCustomOrderPhoto = async function (filePath, label = 'Custom Order Photo') {
