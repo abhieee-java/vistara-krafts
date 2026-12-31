@@ -7114,6 +7114,8 @@ ${avgRating ? `
         const val = String(entry.value || '').trim();
         if (field.required && !val) {
           errors[field.id] = `Please enter ${field.label}.`;
+        } else if (fieldType === 'weight' && val && /^0+(\.0+)?\s*kg$/i.test(val)) {
+          errors[field.id] = 'Please select a weight greater than 0 kg.';
         } else if (val) {
           personalization.push({
             fieldId: field.id,
@@ -7286,6 +7288,7 @@ ${avgRating ? `
     const { productId, fieldId, kgIdx, gIdx } = _activeWeightState;
     const kg = WEIGHT_KG_OPTIONS[kgIdx] ?? 3;
     const g = WEIGHT_G_OPTIONS[gIdx] ?? 250;
+    if (kg === 0 && g === 0) return;
     const formatted = formatWeightValue(kg, g);
     window.setCustomOrderDraftValue(productId, fieldId, formatted);
     window.closeWeightWheelPicker();
@@ -7328,28 +7331,28 @@ ${avgRating ? `
           <p id="weight-wheel-live-sub" class="text-[11px] text-[#484f5c] tabular-nums">${WEIGHT_KG_OPTIONS[initial.kgIdx]} kg ${WEIGHT_G_OPTIONS[initial.gIdx]} g</p>
         </div>
 
-        <div class="relative mx-4 my-2 h-[220px] select-none">
+        <div class="relative mx-4 my-2 h-[132px] select-none">
           <div class="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-[44px] rounded-xl bg-[#031a38]/[0.06]"></div>
           <div class="grid grid-cols-2 h-full">
             <div id="weight-wheel-kg" role="listbox" aria-label="Kilograms" class="h-full overflow-y-auto snap-y snap-mandatory no-scrollbar" style="overscroll-behavior: contain;">
-              <div style="height: 88px;"></div>
+              <div style="height: 44px;"></div>
               ${kgItemsHtml}
-              <div style="height: 88px;"></div>
+              <div style="height: 44px;"></div>
             </div>
             <div id="weight-wheel-g" role="listbox" aria-label="Grams" class="h-full overflow-y-auto snap-y snap-mandatory no-scrollbar" style="overscroll-behavior: contain;">
-              <div style="height: 88px;"></div>
+              <div style="height: 44px;"></div>
               ${gItemsHtml}
-              <div style="height: 88px;"></div>
+              <div style="height: 44px;"></div>
             </div>
           </div>
-          <div class="pointer-events-none absolute inset-0" style="background: linear-gradient(to bottom, #faf8f5 0%, rgba(250,248,245,0) 28%, rgba(250,248,245,0) 72%, #faf8f5 100%);"></div>
+          <div class="pointer-events-none absolute inset-0" style="background: linear-gradient(to bottom, #faf8f5 0%, rgba(250,248,245,0) 18%, rgba(250,248,245,0) 82%, #faf8f5 100%);"></div>
         </div>
 
         <div class="px-5 pt-2 pb-5 flex items-center gap-2.5">
           <button type="button" onclick="window.closeWeightWheelPicker()" class="px-4 min-h-[44px] rounded-xl text-xs font-bold text-[#484f5c] hover:text-[#031a38] hover:bg-[#031a38]/5 transition-colors cursor-pointer">
             Cancel
           </button>
-          <button type="button" onclick="window.confirmWeightWheelPicker()" class="flex-1 min-h-[44px] rounded-xl bg-[#031a38] hover:bg-[#082c59] text-white text-xs font-bold tracking-wide shadow-sm active:scale-[0.98] transition-all cursor-pointer">
+          <button id="weight-wheel-ok-btn" type="button" onclick="window.confirmWeightWheelPicker()" class="flex-1 min-h-[44px] rounded-xl bg-[#031a38] hover:bg-[#082c59] text-white text-xs font-bold tracking-wide shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
             OK
           </button>
         </div>
@@ -7380,8 +7383,16 @@ ${avgRating ? `
       if (!_activeWeightState) return;
       const kg = WEIGHT_KG_OPTIONS[_activeWeightState.kgIdx] ?? 3;
       const g = WEIGHT_G_OPTIONS[_activeWeightState.gIdx] ?? 250;
+      const isZero = kg === 0 && g === 0;
+      const okBtn = document.getElementById('weight-wheel-ok-btn');
       if (sumEl) sumEl.textContent = formatWeightValue(kg, g);
-      if (subEl) subEl.textContent = `${kg} kg ${g} g`;
+      if (subEl) {
+        subEl.textContent = isZero ? 'Weight must be greater than 0 kg' : `${kg} kg ${g} g`;
+        subEl.className = isZero
+          ? 'text-[11px] font-semibold text-[#9e3322] tabular-nums'
+          : 'text-[11px] text-[#484f5c] tabular-nums';
+      }
+      if (okBtn) okBtn.disabled = isZero;
     };
 
     const wireCol = (colEl, key, maxIdx) => {
