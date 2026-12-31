@@ -30,6 +30,11 @@ export default async function handler(req, res) {
 
     if (method === 'GET') {
       const includeDrafts = url.searchParams.get('includeDrafts') === '1' || url.searchParams.get('includeDrafts') === 'true';
+      if (!includeDrafts && !token) {
+        res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+      } else {
+        res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
+      }
       const pieces = await CustomStudioService.listPieces({ includeDrafts, adminToken: token });
       return res.status(200).json({ success: true, pieces });
     }

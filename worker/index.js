@@ -413,10 +413,18 @@ export default {
       if (apiRes.status >= 500 || durationMs > 1500) {
         console.log(JSON.stringify({ level: apiRes.status >= 500 ? 'error' : 'warn', route: pathname, status: apiRes.status, durationMs }));
       }
+      const isPublicStudioPiecesGet =
+        pathname === '/api/custom-studio/pieces' &&
+        request.method === 'GET' &&
+        url.searchParams.get('includeDrafts') !== '1' &&
+        url.searchParams.get('includeDrafts') !== 'true' &&
+        !request.headers.get('authorization') &&
+        !request.headers.get('x-admin-token');
+
       return applySecurityAndCacheHeaders(apiRes, pathname, url, env, {
         applyCacheRules: false,
         isApi: true,
-        publicApi: PUBLIC_CACHEABLE_APIS.has(pathname)
+        publicApi: PUBLIC_CACHEABLE_APIS.has(pathname) || isPublicStudioPiecesGet
       });
     }
 
