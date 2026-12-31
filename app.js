@@ -2112,7 +2112,7 @@ ${avgRating ? `
     return `
       <div class="route-view-enter flex flex-col w-full max-w-7xl mx-auto">
         <!-- 1. Atelier Iconic Category Circles Strip (Spacious, Original Size, Zero Congestion) -->
-        <section class="w-full px-3.5 sm:px-8 pt-2 pb-2 sm:pt-3 sm:pb-3 bg-white border-b border-[#e4e0d8]">
+        <section class="w-full px-3.5 sm:px-8 pt-2 pb-2 sm:pt-3 sm:pb-3 bg-[#faf8f5]">
           <div class="atelier-curation-strip flex items-center justify-start lg:justify-between gap-3 sm:gap-6 overflow-x-auto py-1 scroll-smooth [mask-image:linear-gradient(to_right,black_88%,transparent_100%)] lg:[mask-image:none] pr-6 lg:pr-0">
             ${categoryCircles.map(c => `
               <button type="button" onclick="window.navigateTo('${c.route}', ${c.param ? `'${c.param}'` : 'null'})" class="atelier-curation-item w-[84px] sm:w-[96px] lg:w-auto flex flex-col items-center gap-1.5 sm:gap-2 group cursor-pointer shrink-0 text-center snap-start">
@@ -2128,7 +2128,7 @@ ${avgRating ? `
         </section>
 
         <!-- 2. Dynamic Admin-Controlled Hero Carousel (Safe Fallback to Default Hero) -->
-        <section class="w-full px-3.5 sm:px-8 py-2.5 sm:py-4 bg-[#faf8f5] border-b border-[#e4e0d8]">
+        <section class="w-full px-3.5 sm:px-8 pt-1 pb-3 sm:pt-2 sm:pb-4 bg-[#faf8f5] border-b border-[#e4e0d8]">
           <div id="atelier-hero-carousel-container" class="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm border border-[#e4e0d8] bg-[#faf8f5]">
             ${renderHomeHeroInnerHtml()}
           </div>
