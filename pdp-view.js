@@ -882,7 +882,6 @@
                   <div class="flex items-center gap-1.5 text-xs text-primary min-w-0">
                     <span class="material-symbols-outlined text-sm text-[#266b4e] shrink-0" aria-hidden="true">local_shipping</span>
                     <span class="truncate"><strong>PIN ${esc(pinInfo.pin)}</strong> (${esc(pinInfo.city)})</span>
-                    <button type="button" onclick="window.togglePdpPincodeForm()" class="text-[11px] font-bold text-secondary hover:underline cursor-pointer shrink-0 ml-1">Change</button>
                   </div>
                 ` : `
                   <label for="pdp-pincode-input" class="text-xs font-bold text-primary flex items-center gap-1.5">

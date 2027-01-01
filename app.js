@@ -2949,7 +2949,6 @@ ${avgRating ? `
                 <span class="material-symbols-outlined text-secondary text-base" aria-hidden="true">verified</span>
                 <span>Tested &amp; Certified • Batch 2026-C</span>
               </div>
-              <span class="text-xs text-on-surface-variant font-medium hidden sm:inline">• ISO 9001:2015 Chemical Atelier Quality Assurance</span>
             </div>
             <button type="button" onclick="window.openTdsModal('tds')" class="self-start sm:self-auto text-xs text-secondary hover:underline font-semibold flex items-center gap-1">
               <span>View Full Lab COA Certificate</span>
