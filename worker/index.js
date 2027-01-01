@@ -328,20 +328,25 @@ async function handleStorageProxy(request, url, env, ctx, prefix) {
   return finalRes;
 }
 
-async function fetchAsset(env, request, targetPathname) {
+async function fetchAsset(env, request, targetPathname, opts = {}) {
   const assetUrl = new URL(request.url);
   assetUrl.pathname = targetPathname;
   assetUrl.search = '';
+  const headers = new Headers(request.headers);
+  if (opts.unconditional) {
+    headers.delete('if-none-match');
+    headers.delete('if-modified-since');
+  }
   const req = new Request(assetUrl.toString(), {
     method: request.method === 'HEAD' ? 'HEAD' : 'GET',
-    headers: request.headers
+    headers
   });
   return await env.ASSETS.fetch(req);
 }
 
 async function serve404(env, request, url, statusOverride = 404) {
-  let notFoundRes = await fetchAsset(env, request, '/404.html');
-  if (!notFoundRes.ok) {
+  let notFoundRes = await fetchAsset(env, request, '/404.html', { unconditional: true });
+  if (!notFoundRes.ok && notFoundRes.status !== 304) {
     notFoundRes = new Response('<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 - Page Not Found</h1></body></html>', {
       status: statusOverride,
       headers: { 'Content-Type': 'text/html; charset=utf-8' }
@@ -544,7 +549,7 @@ export default {
           const m = html.match(re);
           return m ? m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'") : '';
         };
-        const indexRes = await fetchAsset(env, request, '/index.html');
+        const indexRes = await fetchAsset(env, request, '/index.html', { unconditional: true });
         const injected = injectSeoHtml(indexRes, {
           title: pick(/<title>([^<]+)<\/title>/i),
           description: pick(/<meta name="description" content="([^"]*)"/i),
@@ -573,7 +578,7 @@ export default {
       const canonical = 'https://www.vistarakrafts.com/catalog';
       const title = 'Catalogue — Keepsakes, Custom Gifts & Craft Supplies | Vistāra Krafts';
       const desc = 'Browse handcrafted keepsakes, baby keepsakes, custom gifts, clear epoxy resin kits, silicone moulds, and craft supplies from Guwahati.';
-      const indexRes = await fetchAsset(env, request, '/index.html');
+      const indexRes = await fetchAsset(env, request, '/index.html', { unconditional: true });
       const injected = injectSeoHtml(indexRes, {
         title,
         description: desc,
@@ -597,7 +602,7 @@ export default {
       const canonical = 'https://www.vistarakrafts.com/custom-studio';
       const title = 'Custom Keepsakes & Personalised Gifts | Vistāra Krafts';
       const desc = 'Order personalised flower keepsakes, baby memory frames, and custom photo pieces made to order with safe delivery across India.';
-      const indexRes = await fetchAsset(env, request, '/index.html');
+      const indexRes = await fetchAsset(env, request, '/index.html', { unconditional: true });
       const injected = injectSeoHtml(indexRes, {
         title,
         description: desc,
@@ -627,7 +632,7 @@ export default {
       }
       const canonical = `https://www.vistarakrafts.com/category/${encodeURIComponent(rawSlug)}`;
       const title = `${catInfo.label} | Vistāra Krafts`;
-      const indexRes = await fetchAsset(env, request, '/index.html');
+      const indexRes = await fetchAsset(env, request, '/index.html', { unconditional: true });
       const injected = injectSeoHtml(indexRes, {
         title,
         description: catInfo.desc,
@@ -659,7 +664,7 @@ export default {
 
     // 3c. Private SPA routes (noindex, nofollow, no homepage canonical)
     if (/^\/(cart|checkout|orders|profile|account|wishlist|payment-failed)(\/|$)|^\/order\/[^/]+\/?$|^\/order-confirmed\/[^/]+\/?$/.test(pathname)) {
-      const indexRes = await fetchAsset(env, request, '/index.html');
+      const indexRes = await fetchAsset(env, request, '/index.html', { unconditional: true });
       const injected = injectSeoHtml(indexRes, { robots: 'noindex, nofollow', removeCanonical: true });
       return applySecurityAndCacheHeaders(injected, pathname, url, env, { isHtml: true });
     }
@@ -736,7 +741,7 @@ export default {
       const trimmedPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
       if (assetRes.status === 404 && trimmedPath && !trimmedPath.split('/').pop().includes('.')) {
         const cleanRes = await fetchAsset(env, request, `${trimmedPath}.html`);
-        if (cleanRes.ok) {
+        if (cleanRes.ok || cleanRes.status === 304) {
           if (trimmedPath !== pathname) {
             return Response.redirect(`${url.origin}${trimmedPath}${url.search}`, 301);
           }

@@ -106,6 +106,26 @@ test('Cloudflare Worker Adapter & vercel.json Parity Suite', async (t) => {
     assert.strictEqual(aboutSlashRes.status, 301);
     assert.strictEqual(aboutSlashRes.headers.get('location'), 'https://www.vistarakrafts.com/about');
 
+    // Conditional If-None-Match returning 304 must NEVER fall through to 404
+    const env304 = {
+      ...env,
+      ASSETS: {
+        async fetch(req) {
+          const u = new URL(req.url);
+          if (u.pathname === '/about.html' && req.headers.get('if-none-match') === '"etag-about-1"') {
+            return new Response(null, { status: 304, headers: { ETag: '"etag-about-1"' } });
+          }
+          return env.ASSETS.fetch(req);
+        }
+      }
+    };
+    const about304Res = await worker.fetch(
+      new Request('https://www.vistarakrafts.com/about', { headers: { 'If-None-Match': '"etag-about-1"' } }),
+      env304,
+      {}
+    );
+    assert.strictEqual(about304Res.status, 304);
+
     const verifyRes = await worker.fetch(new Request('https://www.vistarakrafts.com/auth/callback'), env, {});
     assert.strictEqual(verifyRes.status, 200);
     assert.ok((await verifyRes.text()).includes('Storefront SPA'));
