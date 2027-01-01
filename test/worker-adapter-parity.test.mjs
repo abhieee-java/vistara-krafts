@@ -102,6 +102,10 @@ test('Cloudflare Worker Adapter & vercel.json Parity Suite', async (t) => {
     assert.strictEqual(aboutRes.status, 200);
     assert.ok((await aboutRes.text()).includes('About Vistara Krafts'));
 
+    const aboutSlashRes = await worker.fetch(new Request('https://www.vistarakrafts.com/about/'), env, {});
+    assert.strictEqual(aboutSlashRes.status, 301);
+    assert.strictEqual(aboutSlashRes.headers.get('location'), 'https://www.vistarakrafts.com/about');
+
     const verifyRes = await worker.fetch(new Request('https://www.vistarakrafts.com/auth/callback'), env, {});
     assert.strictEqual(verifyRes.status, 200);
     assert.ok((await verifyRes.text()).includes('Storefront SPA'));

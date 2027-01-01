@@ -732,11 +732,15 @@ export default {
     if (env.ASSETS) {
       let assetRes = await env.ASSETS.fetch(request);
 
-      // Clean URL resolution (e.g., /about -> /about.html)
-      if (assetRes.status === 404 && !pathname.endsWith('/') && !pathname.split('/').pop().includes('.')) {
-        const cleanRes = await fetchAsset(env, request, `${pathname}.html`);
+      // Clean URL resolution (e.g., /about -> /about.html, /about/ -> 301 /about)
+      const trimmedPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+      if (assetRes.status === 404 && trimmedPath && !trimmedPath.split('/').pop().includes('.')) {
+        const cleanRes = await fetchAsset(env, request, `${trimmedPath}.html`);
         if (cleanRes.ok) {
-          return applySecurityAndCacheHeaders(cleanRes, `${pathname}.html`, url, env, { isHtml: true });
+          if (trimmedPath !== pathname) {
+            return Response.redirect(`${url.origin}${trimmedPath}${url.search}`, 301);
+          }
+          return applySecurityAndCacheHeaders(cleanRes, `${trimmedPath}.html`, url, env, { isHtml: true });
         }
       }
 
