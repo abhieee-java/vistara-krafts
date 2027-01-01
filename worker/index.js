@@ -463,7 +463,11 @@ export default {
           element(el) { el.setAttribute('content', seo.description); }
         });
       }
-      if (seo.canonical) {
+      if (seo.removeCanonical) {
+        rewriter = rewriter.on('link#link-canonical, link[rel="canonical"]', {
+          element(el) { el.remove(); }
+        });
+      } else if (seo.canonical) {
         rewriter = rewriter.on('link#link-canonical, link[rel="canonical"]', {
           element(el) { el.setAttribute('href', seo.canonical); }
         });
@@ -644,10 +648,19 @@ export default {
       return applySecurityAndCacheHeaders(injected, pathname, url, env, { isHtml: true });
     }
 
-    // 3c. Private SPA routes (noindex, nofollow)
+    // 3b. Canonical 301 redirects for duplicate/alias routes
+    if (/^\/catalogue(\/|$)/.test(pathname)) {
+      const targetPath = pathname.replace(/^\/catalogue/, '/catalog');
+      return Response.redirect(`${url.origin}${targetPath}${url.search}`, 301);
+    }
+    if (/^\/custom\/?$/.test(pathname)) {
+      return Response.redirect(`${url.origin}/custom-studio${url.search}`, 301);
+    }
+
+    // 3c. Private SPA routes (noindex, nofollow, no homepage canonical)
     if (/^\/(cart|checkout|orders|profile|account|wishlist|payment-failed)(\/|$)|^\/order\/[^/]+\/?$|^\/order-confirmed\/[^/]+\/?$/.test(pathname)) {
       const indexRes = await fetchAsset(env, request, '/index.html');
-      const injected = injectSeoHtml(indexRes, { robots: 'noindex, nofollow' });
+      const injected = injectSeoHtml(indexRes, { robots: 'noindex, nofollow', removeCanonical: true });
       return applySecurityAndCacheHeaders(injected, pathname, url, env, { isHtml: true });
     }
 

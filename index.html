@@ -555,7 +555,7 @@
             '<div class="flex items-center justify-between gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">' +
               '<div class="flex items-center gap-3 min-w-0">' +
                 '<div class="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[#efeae1] animate-pulse shrink-0"></div>' +
-                '<h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight truncate">Shopping Bag</h1>' +
+                '<h2 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight truncate">Shopping Bag</h2>' +
               '</div>' +
             '</div>';
           if (cachedCartCount > 0) {
@@ -578,7 +578,7 @@
                 '</div>';
             }
             root.innerHTML =
-              '<div id="route-loading-shell" class="cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-6 gap-4" aria-busy="true" aria-label="Loading your bag">' +
+              '<div class="route-loading-shell cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-6 gap-4" aria-busy="true" aria-label="Loading your bag">' +
                 headerShell +
                 '<div class="p-3 sm:p-3.5 rounded-2xl bg-[#f5f0e6] border border-[#e4e0d8] flex flex-col gap-2 animate-pulse">' +
                   '<div class="h-4 w-56 rounded bg-[#e8e1d3]"></div>' +
@@ -602,7 +602,7 @@
                 '</div>' +
               '</div>';
             root.innerHTML =
-              '<div id="route-loading-shell" class="cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-6 gap-4" aria-busy="true" aria-label="Loading your bag">' +
+              '<div class="route-loading-shell cart-scroll-content flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-5 sm:pt-4 sm:pb-6 gap-4" aria-busy="true" aria-label="Loading your bag">' +
                 headerShell +
                 '<div class="ram-card rounded-2xl border border-[#e4e0d8] bg-white px-6 py-8 sm:px-10 sm:py-12 text-center flex flex-col items-center gap-4 shadow-xs">' +
                   '<div class="relative w-52 h-48 sm:w-60 sm:h-52 flex items-center justify-center shrink-0 overflow-hidden"><div class="w-full h-full rounded-2xl bg-[#f5f2eb] animate-pulse"></div></div>' +
@@ -634,9 +634,9 @@
               '<div class="flex items-center justify-between pt-1"><div class="h-8 w-24 rounded-xl bg-[#efeae1]"></div><div class="h-8 w-24 rounded-xl bg-[#f5f2eb]"></div></div>' +
             '</div>';
           root.innerHTML =
-            '<div id="route-loading-shell" class="flex flex-col w-full max-w-4xl mx-auto px-4 sm:px-8 pt-2.5 pb-6 sm:pt-4 gap-4" aria-busy="true" aria-label="Loading orders">' +
+            '<div class="route-loading-shell flex flex-col w-full max-w-4xl mx-auto px-4 sm:px-8 pt-2.5 pb-6 sm:pt-4 gap-4" aria-busy="true" aria-label="Loading orders">' +
               '<div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 w-full min-h-[48px] sm:min-h-[52px] border-b border-[#e4e0d8] pb-3.5">' +
-                '<div class="flex items-center gap-3 min-w-0"><div class="w-10 h-10 rounded-full bg-[#efeae1] animate-pulse shrink-0"></div><h1 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight">My Orders</h1></div>' +
+                '<div class="flex items-center gap-3 min-w-0"><div class="w-10 h-10 rounded-full bg-[#efeae1] animate-pulse shrink-0"></div><h2 class="font-serif text-2xl sm:text-3xl text-primary font-bold tracking-tight leading-tight">My Orders</h2></div>' +
                 '<div class="w-full sm:w-72 h-10 rounded-[10px] bg-white border border-[#d1d1d6] animate-pulse"></div>' +
               '</div>' +
               '<div class="flex flex-col gap-3">' + orderCardSkel + orderCardSkel + orderCardSkel + '</div>' +
@@ -655,7 +655,7 @@
               '</div>' +
             '</div>';
           root.innerHTML =
-            '<div id="route-loading-shell" class="flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 pt-2.5 sm:pt-4 pb-44 sm:pb-28 gap-3" aria-busy="true" aria-label="Loading catalogue">' +
+            '<div class="route-loading-shell flex flex-col w-full max-w-7xl mx-auto px-3.5 sm:px-8 pt-2.5 sm:pt-4 pb-44 sm:pb-28 gap-3" aria-busy="true" aria-label="Loading catalogue">' +
               '<div class="h-8 w-64 sm:w-80 rounded-lg bg-[#ebe6dc] animate-pulse"></div>' +
               '<div class="flex items-center gap-2 w-full">' +
                 '<div class="flex-1 h-[44px] rounded-xl bg-white border border-[#d1d1d6] animate-pulse"></div>' +
@@ -666,7 +666,7 @@
               '</div>' +
             '</div>';
         } else if (h && h !== '#' && h !== '#/home' && h.indexOf('#/home?') !== 0) {
-          root.innerHTML = '<div id="route-loading-shell" class="flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-6 sm:pt-4 gap-4 animate-pulse" aria-busy="true">' +
+          root.innerHTML = '<div class="route-loading-shell flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 pb-6 sm:pt-4 gap-4 animate-pulse" aria-busy="true">' +
             '<div class="h-8 w-48 rounded-lg bg-[#ebe6dc]"></div>' +
             '<div class="h-40 rounded-2xl bg-[#efeae1]"></div>' +
             '<div class="h-40 rounded-2xl bg-[#efeae1]"></div>' +
@@ -734,6 +734,14 @@
             <span class="material-symbols-outlined text-sm" aria-hidden="true">description</span>
             <span>Terms of Service</span>
           </a>
+          <a href="/shipping-delivery" class="py-0.5 sm:py-1 text-left text-on-surface-variant hover:text-primary flex items-center gap-1 cursor-pointer">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">local_shipping</span>
+            <span>Shipping &amp; Delivery</span>
+          </a>
+          <a href="/returns-cancellations" class="py-0.5 sm:py-1 text-left text-on-surface-variant hover:text-primary flex items-center gap-1 cursor-pointer">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">assignment_return</span>
+            <span>Returns &amp; Cancellations</span>
+          </a>
           <button type="button" onclick="window.openDpdpModal('notice')" class="py-0.5 sm:py-1 text-left font-semibold text-[#725a19] hover:text-primary flex items-center gap-1 cursor-pointer">
             <span class="material-symbols-outlined text-sm" aria-hidden="true">gavel</span>
             <span>DPDP Act 2023 Notice &amp; Privacy</span>
@@ -765,7 +773,7 @@
 
       <div class="pt-6 border-t border-[#e4e0d8] flex flex-wrap items-center justify-between gap-3 text-xs text-on-surface-variant">
         <div class="flex items-center gap-3 flex-wrap">
-          <span class="break-words">© 2026 Vistāra Krafts (@resin.art.memories). All rights reserved.</span>
+          <span class="break-words">© 2027 Vistāra Krafts (@resin.art.memories). All rights reserved.</span>
           <span class="text-on-surface-variant/40 hidden min-[480px]:inline">•</span>
           <a href="/about" class="hover:text-primary underline">About Us</a>
           <span class="text-on-surface-variant/40">•</span>
@@ -774,6 +782,10 @@
           <a href="/privacy" class="hover:text-primary underline">Privacy Policy</a>
           <span class="text-on-surface-variant/40">•</span>
           <a href="/terms" class="hover:text-primary underline">Terms of Service</a>
+          <span class="text-on-surface-variant/40">•</span>
+          <a href="/shipping-delivery" class="hover:text-primary underline">Shipping &amp; Delivery</a>
+          <span class="text-on-surface-variant/40">•</span>
+          <a href="/returns-cancellations" class="hover:text-primary underline">Returns &amp; Cancellations</a>
         </div>
         <span class="font-spec-numeral break-words flex items-center gap-1.5">
           <span class="inline-flex items-center gap-1 text-emerald-800 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
@@ -1406,7 +1418,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
               <div class="p-3 rounded-xl bg-surface-container-low border border-[#e4e0d8]">
                 <strong class="text-primary block mb-1">📦 नाम एवं डिलीवरी का पता</strong>
-                <span>पूरा नाम, मोबाइल/व्हाट्सएप, पता, पिन कोड - ब्लू डार्ट डिलीवरी, व्हाट्सएप अपडेट एवं जीएसटी चालान के लिए।</span>
+                <span>पूरा नाम, मोबाइल/व्हाट्सएप, पता, पिन कोड - डीटीडीसी एक्सप्रेस और स्पीड पोस्ट डिलीवरी, व्हाट्सएप अपडेट एवं जीएसटी चालान के लिए।</span>
               </div>
               <div class="p-3 rounded-xl bg-surface-container-low border border-[#e4e0d8]">
                 <strong class="text-primary block mb-1">💐 दुल्हन की वरमाला/फूलों की तस्वीरें</strong>
@@ -2009,9 +2021,9 @@
 
         <p class="text-[11px] text-center text-on-surface-variant mt-1 leading-relaxed shrink-0">
           By continuing, you agree to Vistāra Krafts 
-          <a href="/terms" target="_blank" class="text-primary font-bold underline hover:text-secondary">Terms of Service</a> 
+          <a href="/terms" target="_blank" rel="noopener noreferrer" class="text-primary font-bold underline hover:text-secondary">Terms of Service</a> 
           &amp; 
-          <a href="/privacy" target="_blank" class="text-primary font-bold underline hover:text-secondary">Privacy Policy</a>.
+          <a href="/privacy" target="_blank" rel="noopener noreferrer" class="text-primary font-bold underline hover:text-secondary">Privacy Policy</a>.
         </p>
 
         <div id="cf-google-gis-button-slot" class="hidden justify-center shrink-0"></div>

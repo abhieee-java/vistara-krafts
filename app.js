@@ -4634,7 +4634,7 @@ ${avgRating ? `
     const prevScrollY = preserveScroll ? (window.pageYOffset || (document.documentElement ? document.documentElement.scrollTop : 0) || window.scrollY || 0) : 0;
 
     // Prevent viewport height collapse / visual jumping during innerHTML replacement (skip when replacing initial loading shell)
-    const isInitialShell = Boolean(document.getElementById('home-loading-shell') || document.getElementById('route-loading-shell'));
+    const isInitialShell = Boolean(document.getElementById('home-loading-shell') || document.querySelector('.route-loading-shell'));
     const prevHeight = isInitialShell ? 0 : root.offsetHeight;
     if (prevHeight > 0) {
       root.style.minHeight = prevHeight + 'px';

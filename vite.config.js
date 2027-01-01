@@ -37,6 +37,8 @@ const STATIC_ASSETS = [
   'terms.html',
   'about.html',
   'editorial-policy.html',
+  'shipping-delivery.html',
+  'returns-cancellations.html',
   '404.html'
 ];
 

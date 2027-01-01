@@ -811,10 +811,6 @@
                 <span class="truncate">Handcrafted in India</span>
               </span>
               <span class="inline-flex items-center gap-1 min-w-0">
-                <span class="material-symbols-outlined text-[14px] text-secondary shrink-0" aria-hidden="true">inventory_2</span>
-                <span class="truncate">Insured Packaging</span>
-              </span>
-              <span class="inline-flex items-center gap-1 min-w-0">
                 <span class="material-symbols-outlined text-[14px] text-secondary shrink-0" aria-hidden="true">autorenew</span>
                 <span class="truncate">Easy Replacement</span>
               </span>
@@ -894,7 +890,7 @@
                     <span>Express Delivery &amp; Pickup Estimation</span>
                   </label>
                 `}
-                <span class="text-[11px] text-secondary font-semibold shrink-0">${isResinCat ? 'Solvent Safe Sealed' : 'Insured Packaging'}</span>
+                ${isResinCat ? `<span class="text-[11px] text-secondary font-semibold shrink-0">Solvent Safe Sealed</span>` : ''}
               </div>
               <div id="pdp-pincode-form-wrap" class="${hasSavedPin ? 'hidden ' : ''}flex flex-col gap-2">
                 <form novalidate class="flex gap-2" onsubmit="event.preventDefault(); window.verifyPdpPincode();">

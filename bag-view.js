@@ -306,7 +306,6 @@
                     <p class="text-[11px] sm:text-xs text-on-surface-variant break-words leading-relaxed mt-0.5">${esc(pinInfo.courier)} • Guaranteed in ${esc(pinInfo.days)}</p>
                   </div>
                 </div>
-                <button type="button" onclick="window.promptChangePincode()" class="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-bold text-secondary underline hover:text-primary whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-center transition-colors">Change PIN</button>
               </div>
 
               <!-- Right Column: Voucher + Single Unified Invoice Summary (5 cols) -->
