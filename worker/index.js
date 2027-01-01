@@ -569,7 +569,7 @@ export default {
     }
 
     // 3b. Clean SEO landing routes: /catalog, /category/:slug, /custom-studio
-    if (pathname === '/catalog' || pathname === '/catalog/' || pathname === '/catalogue' || pathname === '/catalogue/') {
+    if (pathname === '/catalog' || pathname === '/catalog/') {
       const canonical = 'https://www.vistarakrafts.com/catalog';
       const title = 'Catalogue — Keepsakes, Custom Gifts & Craft Supplies | Vistāra Krafts';
       const desc = 'Browse handcrafted keepsakes, baby keepsakes, custom gifts, clear epoxy resin kits, silicone moulds, and craft supplies from Guwahati.';
